@@ -137,7 +137,12 @@
   .divider { display:flex; align-items:center; gap:12px; margin:26px 4px 18px; color:#C9A94E; }
   .divider::before, .divider::after { content:""; flex:1; border-top:1px dashed #D9C58A; }
   .divider svg { width:18px; height:18px; }
-  .thought { display:flex; gap:10px; margin-bottom:18px; }
+  .thought {
+    display:flex; gap:10px; margin-bottom:10px; padding:10px 12px;
+    border-radius:12px; transition:background .15s; cursor:text;
+  }
+  .thought:active { background:rgba(255,255,255,.6); }
+  .thought.editing { background:rgba(255,255,255,.85); }
   .thought .t-icon {
     width:26px; height:26px; border-radius:8px; flex-shrink:0;
     display:flex; align-items:center; justify-content:center; margin-top:2px;
@@ -145,20 +150,67 @@
   .thought.voice .t-icon { background:#E1F0E4; color:#0F6E56; }
   .thought.keyboard .t-icon { background:#F1EFE8; color:#5F5E5A; }
   .thought .t-icon svg { width:14px; height:14px; stroke:currentColor; fill:none; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+  .thought .t-body { flex:1; }
   .thought .t-body p { font-size:14px; line-height:1.8; color:#55524A; }
-  .thought .t-src { font-size:10px; color:#B49A5E; margin-top:6px; }
-  .dock {
-    position:absolute; bottom:34px; left:50%; transform:translateX(-50%);
-    display:flex; align-items:center; gap:14px; z-index:60;
-    background:rgba(44,44,42,.92); border-radius:999px; padding:10px 18px;
+  .thought .t-src { font-size:10px; color:#B49A5E; margin-top:6px; display:flex; justify-content:space-between; align-items:center; }
+  .thought .t-src .edit-hint { color:#C9A94E; opacity:0; transition:opacity .15s; }
+  .thought:hover .t-src .edit-hint, .thought.editing .t-src .edit-hint { opacity:1; }
+  .t-input {
+    width:100%; border:none; background:transparent; outline:none; resize:none;
+    font-family:inherit; font-size:14px; line-height:1.8; color:#55524A; padding:0;
+    min-height:26px; overflow:hidden;
   }
-  .dock button {
-    background:transparent; border:none; color:#FAEEDA; cursor:pointer;
-    width:44px; height:44px; border-radius:50%; display:flex; align-items:center; justify-content:center;
+  .add-thought {
+    width:100%; margin:6px 0 8px; border:1px dashed #D9C58A; background:rgba(255,255,255,.55);
+    border-radius:12px; padding:15px; font-size:14px; color:#854F0B; cursor:pointer;
+    display:flex; align-items:center; justify-content:center; gap:8px; font-family:inherit;
   }
-  .dock button.primary { background:#FAEEDA; color:#633806; width:56px; height:56px; }
-  .dock .icon { width:22px; height:22px; }
-  .dock button.primary .icon { width:26px; height:26px; }
+  .add-thought svg { width:16px; height:16px; stroke:currentColor; fill:none; stroke-width:2; stroke-linecap:round; }
+  .composer {
+    display:none; background:#fff; border:1px solid #D9A72E; border-radius:14px;
+    padding:10px 12px 8px; box-shadow:0 2px 10px rgba(133,79,11,.08);
+  }
+  .composer.on { display:block; }
+  .composer textarea {
+    width:100%; border:none; background:transparent; outline:none; resize:none;
+    font-family:inherit; font-size:14px; line-height:1.8; color:#3a3222; min-height:52px;
+  }
+  .composer .c-bar { display:flex; align-items:center; justify-content:space-between; margin-top:4px; }
+  .composer .c-hint { font-size:11px; color:#B4B2A9; }
+  .composer .c-btns { display:flex; gap:8px; align-items:center; }
+  .c-mic {
+    width:34px; height:34px; border-radius:50%; border:none; cursor:pointer;
+    background:#F1EFE8; color:#5F5E5A; display:flex; align-items:center; justify-content:center;
+  }
+  .c-mic svg { width:16px; height:16px; stroke:currentColor; fill:none; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+  .c-mic.rec { background:#A32D2D; color:#fff; animation:blink 1.2s ease-in-out infinite; }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:.65} }
+  .c-send {
+    border:none; border-radius:999px; background:#2C2C2A; color:#FAEEDA;
+    padding:8px 18px; font-size:13px; cursor:pointer; font-family:inherit;
+  }
+  .c-send:disabled { opacity:.35; }
+  .more-btn {
+    width:34px; height:34px; border-radius:50%; border:0.5px solid #D9C58A;
+    background:rgba(255,255,255,.6); color:#633806; cursor:pointer;
+    display:flex; align-items:center; justify-content:center; font-size:16px; line-height:1;
+  }
+  .kb-mock {
+    position:absolute; left:0; right:0; bottom:0; height:296px; z-index:90;
+    background:#D2D4DB; padding:7px 5px 0; display:none; flex-direction:column; gap:9px;
+    font-family:-apple-system,"PingFang SC",sans-serif;
+  }
+  .kb-mock.on { display:flex; }
+  .kb-row { display:flex; gap:6px; justify-content:center; }
+  .kb-key {
+    flex:1; max-width:34px; height:42px; background:#fff; border-radius:5px;
+    display:flex; align-items:center; justify-content:center;
+    font-size:15px; color:#222; box-shadow:0 1px 0 rgba(0,0,0,.25);
+  }
+  .kb-row.wide .kb-key { max-width:52px; font-size:13px; color:#333; }
+  .kb-row.space .kb-key { max-width:none; }
+  .kb-row.space .kb-key.spacebar { flex:4; max-width:none; font-size:13px; }
+
 
   /* ===== 快速录入面板 ===== */
   .read-bg {
@@ -309,8 +361,8 @@
 <body>
 
 <div class="proto-head">
-  <h1>阅读速记 · 交互原型 v2</h1>
-  <p>v2：列表无录音入口 · 月份分组 · 最小占用录入面板 · 多选导出</p>
+  <h1>阅读速记 · 交互原型 v3</h1>
+  <p>v3：取消悬浮操作坞 · 想法就地编辑 · 显眼的「新增想法」入口</p>
 </div>
 
 <div class="tabs">
@@ -391,26 +443,21 @@
     <div class="screen" id="scr-detail">
       <div class="detail-bg"></div>
       <div class="scroll detail-scroll" id="detail-body"></div>
-      <div class="dock">
-        <button onclick="openSheet()" title="键盘输入想法">
-          <svg class="icon" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M7 10h.01M11 10h.01M15 10h.01M7 14h.01M11 14h.01M15 14h.01M17.5 14H19"/></svg>
-        </button>
-        <button class="primary" onclick="recFrom='detail';go('record')" title="补录一段语音想法">
-          <svg class="icon" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/></svg>
-        </button>
-        <button onclick="alert('调起系统分享：导出为图片 / Markdown / 纯文本')" title="导出分享">
-          <svg class="icon" viewBox="0 0 24 24"><path d="M12 15V4"/><path d="M8 8l4-4 4 4"/><path d="M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg>
-        </button>
-      </div>
       <div class="overlay" id="shot-overlay" onclick="closeOverlay()">
         <div class="big-shot" id="big-shot"></div>
       </div>
-      <div class="sheet" id="thought-sheet">
-        <h3>记一条想法</h3>
-        <textarea id="sheet-input" placeholder="写下此刻的想法……"></textarea>
-        <div class="save-row">
-          <button class="btn" onclick="closeSheet()">取消</button>
-          <button class="btn primary" onclick="saveSheetThought()">保存想法</button>
+      <div class="kb-mock" id="kb-mock">
+        <div class="kb-row">
+          <div class="kb-key">的</div><div class="kb-key">病</div><div class="kb-key">疾病</div><div class="kb-key">细胞</div><div class="kb-key">和</div><div class="kb-key">之间</div><div class="kb-key">损伤</div>
+        </div>
+        <div class="kb-row">
+          <div class="kb-key">123</div><div class="kb-key">，。？！</div><div class="kb-key">ABC</div><div class="kb-key">DEF</div><div class="kb-key">GHI</div><div class="kb-key">JKL</div><div class="kb-key">MNO</div>
+        </div>
+        <div class="kb-row">
+          <div class="kb-key">#@¥</div><div class="kb-key">GHI</div><div class="kb-key">JKL</div><div class="kb-key">MNO</div><div class="kb-key">PQRS</div><div class="kb-key">TUV</div><div class="kb-key">WXYZ</div>
+        </div>
+        <div class="kb-row space">
+          <div class="kb-key">ABC</div><div class="kb-key">选拼音</div><div class="kb-key spacebar">空格</div><div class="kb-key">换行</div>
         </div>
       </div>
     </div>
@@ -489,11 +536,11 @@
 </div>
 
 <div class="proto-foot">
-  <b>v2 体验路径建议：</b><br>
+  <b>v3 体验路径建议：</b><br>
   ① 列表页：右上角「选择」→ 勾选笔记 →「导出」→ 可按 本月 / 最近 7 天 / 全部 快速选范围，选格式导出<br>
-  ② 切到「快速录入面板」：背后就是你的阅读 App，只有贴底一小块面板；试试小麦克风录完想法，点「完成」后焦点立即还给阅读页<br>
-  ③ 随手记场景：列表页右上角「＋」→ 贴底极简面板，写完保存即进月份列表（和分享面板同一套设计语言）<br>
-  ④ 录音入口只剩两处：快速面板内的小麦克风 + 详情页底部操作坞（补想法用）
+  ② 详情页：底部悬浮操作坞已取消。想法区末尾是「＋ 新增想法」按钮 → 就地展开输入框并调起系统键盘，内容自动上移不被遮挡；点任意想法文字可直接编辑<br>
+  ③ 快速录入面板：背后就是阅读 App，只有贴底一小块面板；点小麦克风说完，点「完成」焦点立即还给阅读页<br>
+  ④ 随手记场景：列表页右上角「＋」→ 贴底极简面板，写完保存即进月份列表
 </div>
 
 <script>
@@ -631,31 +678,132 @@
       src = '<div class="src-block"><div class="src-label">原 文</div><div class="src-text">' + esc(n.text) + '</div></div>';
     }
     const thoughts = n.thoughts.length
-      ? n.thoughts.map(t =>
-          '<div class="thought ' + t.type + '"><div class="t-icon">' + icon(t.type) + '</div><div class="t-body"><p>' + esc(t.text) + '</p><div class="t-src">' + esc(t.src) + '</div></div></div>'
-        ).join('')
-      : '<div class="thought"><div class="t-body"><p style="color:#B49A5E;font-size:13px">还没有想法，用底部麦克风说一句，或用键盘写一笔。</p></div></div>';
+      ? n.thoughts.map((t, i) => thoughtHTML(t, i)).join('')
+      : '<div class="thought"><div class="t-body"><p style="color:#B49A5E;font-size:13px">还没有想法。点下面的「新增想法」，写一句或说一句。</p></div></div>';
     document.getElementById('detail-body').innerHTML =
       '<div class="d-top"><button class="back-btn" onclick="go(\'list\')"><svg class="icon" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>'
-      + '<div class="d-time" style="text-align:right">' + esc(n.time) + '</div></div>'
+      + '<div style="display:flex; align-items:center; gap:10px"><div class="d-time" style="text-align:right">' + esc(n.time) + '</div>'
+      + '<button class="more-btn" onclick="noteMenu()">⋯</button></div></div>'
       + '<div class="d-tags"><span class="chip">#' + esc(n.book) + '</span><span class="chip"># 来自' + esc(n.src) + '</span></div>'
       + src
       + '<div class="divider"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M9 18h6"/><path d="M10 21h4"/><path d="M12 3a6 6 0 0 1 4 10c-.7.6-1 1.3-1 2h-6c0-.7-.3-1.4-1-2a6 6 0 0 1 4-10z"/></svg></div>'
-      + '<div class="src-label" style="margin-bottom:14px">我 的 想 法</div>'
-      + thoughts;
+      + '<div class="src-label" style="margin-bottom:8px">我 的 想 法' + (n.thoughts.length ? ' · ' + n.thoughts.length : '') + '</div>'
+      + '<div id="thought-list">' + thoughts + '</div>'
+      + '<button class="add-thought" id="add-thought-btn" onclick="openComposer()"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>新增想法</button>'
+      + '<div class="composer" id="composer">'
+      +   '<textarea id="composer-input" placeholder="写下此刻的想法…" oninput="composerInput()"></textarea>'
+      +   '<div class="c-bar"><span class="c-hint">可打字，也可点麦克风说</span>'
+      +     '<div class="c-btns">'
+      +       '<button class="c-mic" id="c-mic" onclick="composerMic()">'
+      +         '<svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/></svg>'
+      +       '</button>'
+      +       '<button class="c-send" id="c-send" disabled onclick="submitComposer()">保存</button>'
+      +     '</div></div>'
+      + '</div>'
+      + '<div style="height:20px"></div>';
     document.getElementById('big-shot').innerHTML = shotHTML(n, false);
     currentNote = n;
   }
+
+  function thoughtHTML(t, i) {
+    return '<div class="thought ' + t.type + '" id="th-' + i + '">'
+      + '<div class="t-icon">' + icon(t.type) + '</div>'
+      + '<div class="t-body"><p onclick="startEditThought(' + i + ')">' + esc(t.text) + '</p>'
+      + '<div class="t-src"><span>' + esc(t.src) + '</span>'
+      + '<span class="edit-hint" onclick="startEditThought(' + i + ')">点击编辑</span></div></div></div>';
+  }
+
+  let composerType = 'keyboard', composerRecording = false, composerTimer = null, composerSec = 0;
+
+  function autoGrow(el) { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; }
+
+  function showKeyboard() {
+    document.getElementById('kb-mock').classList.add('on');
+    const s = document.querySelector('.detail-scroll');
+    s.style.paddingBottom = '320px';
+  }
+  function hideKeyboard() {
+    document.getElementById('kb-mock').classList.remove('on');
+    document.querySelector('.detail-scroll').style.paddingBottom = '130px';
+  }
+
+  function openComposer() {
+    const c = document.getElementById('composer');
+    c.classList.add('on');
+    document.getElementById('add-thought-btn').style.display = 'none';
+    composerType = 'keyboard';
+    const ta = document.getElementById('composer-input');
+    ta.focus();
+    showKeyboard();
+    setTimeout(() => ta.scrollIntoView({ block: 'center', behavior: 'smooth' }), 120);
+  }
+  function composerInput() {
+    const ta = document.getElementById('composer-input');
+    composerType = 'keyboard';
+    document.getElementById('c-send').disabled = !ta.value.trim();
+    autoGrow(ta);
+  }
+  function composerMic() {
+    const mic = document.getElementById('c-mic');
+    const ta = document.getElementById('composer-input');
+    if (!composerRecording) {
+      composerRecording = true; composerSec = 0;
+      mic.classList.add('rec'); showKeyboard();
+      composerTimer = setInterval(() => {
+        composerSec++;
+        document.querySelector('.c-hint').textContent = '正在录音 00:' + String(composerSec % 60).padStart(2, '0') + ' · 点麦克风停止';
+      }, 1000);
+    } else {
+      composerRecording = false; clearInterval(composerTimer);
+      mic.classList.remove('rec');
+      document.querySelector('.c-hint').textContent = '可打字，也可点麦克风说';
+      composerType = 'voice';
+      ta.value = '这段话说的其实就是：不必记全，留住此刻的触动就够了。';
+      autoGrow(ta);
+      document.getElementById('c-send').disabled = false;
+      ta.focus();
+    }
+  }
+  function submitComposer() {
+    const ta = document.getElementById('composer-input');
+    const v = ta.value.trim();
+    if (!v) return;
+    currentNote.thoughts.push({
+      type: composerType, text: v,
+      src: (composerType === 'voice' ? '语音转写' : '键盘输入') + ' · 刚刚'
+    });
+    composerRecording = false; clearInterval(composerTimer);
+    hideKeyboard();
+    renderDetail(currentNote); renderList();
+  }
+  function startEditThought(i) {
+    const el = document.getElementById('th-' + i);
+    if (!el || el.classList.contains('editing')) return;
+    const t = currentNote.thoughts[i];
+    el.classList.add('editing');
+    el.querySelector('.t-body').innerHTML =
+      '<textarea class="t-input" id="edit-' + i + '">' + esc(t.text) + '</textarea>'
+      + '<div class="t-src"><span>' + esc(t.src) + '</span>'
+      + '<span class="edit-hint" style="opacity:1;cursor:pointer" onclick="commitEdit(' + i + ')">完成</span></div>';
+    const ta = document.getElementById('edit-' + i);
+    ta.focus();
+    ta.setSelectionRange(ta.value.length, ta.value.length);
+    autoGrow(ta);
+    ta.addEventListener('input', () => autoGrow(ta));
+    showKeyboard();
+    setTimeout(() => ta.scrollIntoView({ block: 'center', behavior: 'smooth' }), 120);
+  }
+  function commitEdit(i) {
+    const ta = document.getElementById('edit-' + i);
+    if (!ta) return;
+    const v = ta.value.trim();
+    if (v) currentNote.thoughts[i].text = v;
+    hideKeyboard();
+    renderDetail(currentNote); renderList();
+  }
+  function noteMenu() { alert('导出为图片 / 复制原文 / 编辑标签 / 删除这条笔记'); }
   function openShot(id) { document.getElementById('shot-overlay').style.display = 'flex'; }
   function closeOverlay() { document.getElementById('shot-overlay').style.display = 'none'; }
-  function openSheet() { document.getElementById('thought-sheet').style.display = 'block'; document.getElementById('sheet-input').value = ''; }
-  function closeSheet() { document.getElementById('thought-sheet').style.display = 'none'; }
-  function saveSheetThought() {
-    const v = document.getElementById('sheet-input').value.trim();
-    if (!v) return;
-    currentNote.thoughts.push({ type: 'keyboard', text: v, src: '键盘输入 · 刚刚' });
-    closeSheet(); renderDetail(currentNote); renderList();
-  }
 
   /* ===== 快速录入面板 ===== */
   const capData = {
@@ -836,7 +984,7 @@
     document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.s === name));
     if (name === 'record') startRecordingUI();
     if (name === 'capture') resetCap();
-    if (name !== 'detail') closeSheet(), closeOverlay();
+    if (name !== 'detail') closeOverlay(), hideKeyboard();
     if (name !== 'list') closeExport(), closeCompose();
   }
   document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => go(t.dataset.s)));

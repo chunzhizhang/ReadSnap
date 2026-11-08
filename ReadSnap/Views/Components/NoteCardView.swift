@@ -13,36 +13,40 @@ struct NoteCardView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .top, spacing: 6) {
-                FlowChips {
-                    ChipView(text: "#\(note.bookTitle)", style: .book)
-                    ChipView(text: "# 来自 \(note.source)", style: .source)
-                    if note.isScreenshot {
-                        ChipView(text: "截图", style: .badge)
-                    }
+            HStack(alignment: .top, spacing: 10) {
+                if isSelecting {
+                    selectionCheck
+                        .padding(.top, 2)
                 }
-                .padding(.trailing, isSelecting ? 30 : 0)
 
-                Spacer(minLength: 0)
+                VStack(alignment: .leading, spacing: 0) {
+                    FlowChips {
+                        ChipView(text: "#\(note.bookTitle)", style: .book)
+                        ChipView(text: "# 来自 \(note.source)", style: .source)
+                        if note.isScreenshot {
+                            ChipView(text: "截图", style: .badge)
+                        }
+                    }
+                    .padding(.bottom, 10)
+
+                    Text(note.excerpt)
+                        .font(AppTheme.serif(15))
+                        .foregroundStyle(AppTheme.excerpt)
+                        .lineSpacing(15 * 0.75)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.leading)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+
+                    HStack {
+                        Text(DateFormatters.noteCard.string(from: note.createdAt))
+                        Spacer()
+                        Text(thoughtLabel)
+                    }
+                    .font(AppTheme.sans(11))
+                    .foregroundStyle(AppTheme.inkFaint)
+                    .padding(.top, 12)
+                }
             }
-            .padding(.bottom, 10)
-
-            Text(note.excerpt)
-                .font(AppTheme.serif(15))
-                .foregroundStyle(AppTheme.excerpt)
-                .lineSpacing(15 * 0.75)
-                .lineLimit(2)
-                .multilineTextAlignment(.leading)
-                .frame(maxWidth: .infinity, alignment: .leading)
-
-            HStack {
-                Text(DateFormatters.noteCard.string(from: note.createdAt))
-                Spacer()
-                Text(thoughtLabel)
-            }
-            .font(AppTheme.sans(11))
-            .foregroundStyle(AppTheme.inkFaint)
-            .padding(.top, 12)
         }
         .padding(.horizontal, 18)
         .padding(.vertical, 16)
@@ -52,12 +56,6 @@ struct NoteCardView: View {
             RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .stroke(isSelecting ? AppTheme.selectBorder : AppTheme.cardBorder, lineWidth: 0.5)
         )
-        .overlay(alignment: .topTrailing) {
-            if isSelecting {
-                selectionCheck
-                    .padding(16)
-            }
-        }
         .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
