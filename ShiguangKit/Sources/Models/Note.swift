@@ -1,28 +1,23 @@
-//
-//  Note.swift
-//  ReadSnap
-//
-
 import Foundation
 import SwiftData
 
 @Model
-final class Note {
-    var id: UUID = UUID()
-    var createdAt: Date = Date()
+public final class Note {
+    public var id: UUID = UUID()
+    public var createdAt: Date = Date()
     /// 原文区：OCR 文本或选中文本；纯随手记时为用户输入的正文
-    var sourceText: String?
+    public var sourceText: String?
     /// 用户想法，一笔记可以有 0..n 条
     @Relationship(deleteRule: .cascade, inverse: \Thought.note)
-    var thoughts: [Thought] = []
+    public var thoughts: [Thought] = []
     /// 截图本地相对路径；nil 表示纯文本笔记
-    var imagePath: String?
+    public var imagePath: String?
     /// 自动/手动标签（含书名等）
-    var tags: [String] = []
+    public var tags: [String] = []
     /// 来源标识，如 "番茄小说" / "微信读书" / "随手记"
-    var source: String = ""
+    public var source: String = ""
 
-    init(
+    public init(
         id: UUID = UUID(),
         createdAt: Date = Date(),
         sourceText: String? = nil,
@@ -40,19 +35,19 @@ final class Note {
         self.source = source
     }
 
-    var bookTitle: String {
+    public var bookTitle: String {
         tags.first ?? "未命名"
     }
 
-    var isScreenshot: Bool {
+    public var isScreenshot: Bool {
         imagePath != nil
     }
 
-    var excerpt: String {
+    public var excerpt: String {
         sourceText ?? ""
     }
 
-    var sortedThoughts: [Thought] {
+    public var sortedThoughts: [Thought] {
         thoughts.sorted { $0.createdAt < $1.createdAt }
     }
 }

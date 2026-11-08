@@ -4,6 +4,7 @@
 //
 
 import SwiftUI
+import ShiguangKit
 
 struct NoteCardView: View {
     let note: Note

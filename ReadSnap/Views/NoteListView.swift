@@ -5,6 +5,7 @@
 
 import SwiftUI
 import SwiftData
+import ShiguangKit
 
 struct NoteListView: View {
     @Environment(\.modelContext) private var modelContext

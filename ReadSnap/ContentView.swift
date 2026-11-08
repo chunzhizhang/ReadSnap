@@ -2,11 +2,10 @@
 //  ContentView.swift
 //  ReadSnap
 //
-//  入口已迁至 NoteListView；保留此文件以免打断旧 Preview 引用。
-//
 
 import SwiftUI
 import SwiftData
+import ShiguangKit
 
 struct ContentView: View {
     var body: some View {

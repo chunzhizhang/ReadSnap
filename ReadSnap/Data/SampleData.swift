@@ -5,6 +5,7 @@
 
 import Foundation
 import SwiftData
+import ShiguangKit
 
 enum SampleData {
     static func seedIfNeeded(context: ModelContext) {

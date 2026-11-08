@@ -5,6 +5,7 @@
 
 import SwiftUI
 import SwiftData
+import ShiguangKit
 
 struct NoteDetailView: View {
     @Bindable var note: Note
@@ -380,26 +381,36 @@ private struct ThoughtRow: View {
 
 struct ScreenshotPreview: View {
     let note: Note
+    var fillsWidth = true
 
     var body: some View {
-        VStack(spacing: 0) {
-            Text(shotTitle)
-                .font(AppTheme.sans(10))
-                .foregroundStyle(AppTheme.goldMuted)
-                .tracking(1)
-                .padding(.bottom, 14)
+        Group {
+            if let path = note.imagePath, let image = ImageStore.load(relativePath: path) {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(maxWidth: .infinity)
+            } else {
+                VStack(spacing: 0) {
+                    Text(shotTitle)
+                        .font(AppTheme.sans(10))
+                        .foregroundStyle(AppTheme.goldMuted)
+                        .tracking(1)
+                        .padding(.bottom, 14)
 
-            Text(note.sourceText ?? "")
-                .font(AppTheme.serif(14.5))
-                .foregroundStyle(AppTheme.shotText)
-                .lineSpacing(14.5 * 0.9)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                    Text(note.sourceText ?? "")
+                        .font(AppTheme.serif(14.5))
+                        .foregroundStyle(AppTheme.shotText)
+                        .lineSpacing(14.5 * 0.9)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .padding(.horizontal, 24)
+                .padding(.top, 22)
+                .padding(.bottom, 26)
+                .frame(maxWidth: .infinity)
+                .background(AppTheme.shotBackground)
+            }
         }
-        .padding(.horizontal, 24)
-        .padding(.top, 22)
-        .padding(.bottom, 26)
-        .frame(maxWidth: .infinity)
-        .background(AppTheme.shotBackground)
         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 14, style: .continuous)
@@ -419,8 +430,15 @@ private struct ScreenshotFullscreenView: View {
     var body: some View {
         ZStack {
             Color.black.opacity(0.94).ignoresSafeArea()
-            ScreenshotPreview(note: note)
-                .padding(30)
+            if let path = note.imagePath, let image = ImageStore.load(relativePath: path) {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFit()
+                    .padding(20)
+            } else {
+                ScreenshotPreview(note: note)
+                    .padding(30)
+            }
         }
         .onTapGesture(perform: onClose)
         .preferredColorScheme(.dark)

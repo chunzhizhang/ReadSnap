@@ -1,21 +1,16 @@
-//
-//  Thought.swift
-//  ReadSnap
-//
-
 import Foundation
 import SwiftData
 
 @Model
-final class Thought {
-    var id: UUID = UUID()
-    var createdAt: Date = Date()
-    var text: String = ""
+public final class Thought {
+    public var id: UUID = UUID()
+    public var createdAt: Date = Date()
+    public var text: String = ""
     /// 决定详情页图标：麦克风 vs 键盘
-    var isVoice: Bool = false
-    var note: Note?
+    public var isVoice: Bool = false
+    public var note: Note?
 
-    init(
+    public init(
         id: UUID = UUID(),
         createdAt: Date = Date(),
         text: String = "",
