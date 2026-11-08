@@ -5,7 +5,7 @@
 
 import SwiftUI
 import UIKit
-import ShiguangKit
+import ReadSnapKit
 
 struct ShareSheet: UIViewControllerRepresentable {
     let items: [Any]

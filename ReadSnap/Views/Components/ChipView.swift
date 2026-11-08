@@ -4,7 +4,7 @@
 //
 
 import SwiftUI
-import ShiguangKit
+import ReadSnapKit
 
 struct ChipView: View {
     enum Style {

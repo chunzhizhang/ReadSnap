@@ -1,29 +1,54 @@
 import UIKit
 import SwiftUI
 import UniformTypeIdentifiers
-import SwiftData
-import ShiguangKit
+import ReadSnapShareSupport
 
+/// 轻量 Share Extension：只接收 → 写入 App Group → 立刻关闭。
+/// 禁止 OCR / 压缩 / SwiftData。
 final class ShareViewController: UIViewController {
-    private var hostingController: UIHostingController<CapturePanelRoot>?
-    private var model: CapturePanelModel?
-    private var container: ModelContainer?
+    private var hosting: UIHostingController<ShareRootView>?
+    private var payload: PendingPayload = .loading
+    private var isSaving = false
+
+    private enum PendingPayload {
+        case loading
+        case text(String, host: String?)
+        case image(Data, ext: String, preview: UIImage, host: String?)
+        case failed(String)
+    }
 
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = UIColor.black.withAlphaComponent(0.18)
+        render()
+        Task { await loadSharedContent() }
+    }
 
-        do {
-            let container = try Persistence.makeContainer()
-            self.container = container
-            let model = CapturePanelModel(container: container)
-            self.model = model
+    // MARK: - UI
 
-            let root = CapturePanelRoot(
-                model: model,
-                onClose: { [weak self] in self?.cancel() },
-                onDone: { [weak self] in self?.complete() }
-            )
+    private func render() {
+        let preview: SharePanelView.Preview
+        switch payload {
+        case .loading:
+            preview = .loading
+        case .failed(let message):
+            preview = .failed(message)
+        case .text(let text, _):
+            preview = .text(text)
+        case .image(_, _, let image, _):
+            preview = .image(image)
+        }
+
+        let root = ShareRootView(
+            preview: preview,
+            isSaving: isSaving,
+            onSave: { [weak self] in self?.saveAndClose() },
+            onCancel: { [weak self] in self?.cancel() }
+        )
+
+        if let hosting {
+            hosting.rootView = root
+        } else {
             let host = UIHostingController(rootView: root)
             host.view.backgroundColor = .clear
             addChild(host)
@@ -33,41 +58,20 @@ final class ShareViewController: UIViewController {
                 host.view.leadingAnchor.constraint(equalTo: view.leadingAnchor),
                 host.view.trailingAnchor.constraint(equalTo: view.trailingAnchor),
                 host.view.topAnchor.constraint(equalTo: view.topAnchor),
-                host.view.bottomAnchor.constraint(equalTo: view.bottomAnchor)
+                host.view.bottomAnchor.constraint(equalTo: view.bottomAnchor),
             ])
             host.didMove(toParent: self)
-            hostingController = host
-
-            Task { await loadSharedContent(into: model) }
-        } catch {
-            presentErrorAndClose("无法打开共享存储：\(error.localizedDescription)")
-        }
-
-        let tap = UITapGestureRecognizer(target: self, action: #selector(backgroundTapped(_:)))
-        tap.cancelsTouchesInView = false
-        view.addGestureRecognizer(tap)
-    }
-
-    @objc private func backgroundTapped(_ gesture: UITapGestureRecognizer) {
-        let point = gesture.location(in: view)
-        // 点到面板上方半透明区域视为放弃
-        if let panel = hostingController?.view.subviews.first(where: { $0.accessibilityIdentifier == "capture-panel" }) {
-            if !panel.frame.contains(point) && point.y < view.bounds.height * 0.55 {
-                cancel()
-            }
+            hosting = host
         }
     }
 
-    private func loadSharedContent(into model: CapturePanelModel) async {
-        let hostBundle = extensionContext?.inputItems
-        _ = hostBundle
-        let hostAppName = (extensionContext?.inputItems.first as? NSExtensionItem)?.attributedContentText?.string
-        // 尝试从 NSExtensionItem 附件取内容；宿主名用受限信息兜底
-        let bundleHint: String? = nil
-        let appNameHint = guessHostName() ?? hostAppName
+    // MARK: - Load (no OCR)
 
+    private func loadSharedContent() async {
+        let host = guessHostName()
         guard let items = extensionContext?.inputItems as? [NSExtensionItem] else {
-            presentErrorAndClose("没有可保存的内容")
+            payload = .failed("没有可保存的内容")
+            await MainActor.run { render() }
             return
         }
 
@@ -77,10 +81,11 @@ final class ShareViewController: UIViewController {
                 if provider.hasItemConformingToTypeIdentifier(UTType.image.identifier)
                     || provider.hasItemConformingToTypeIdentifier(UTType.jpeg.identifier)
                     || provider.hasItemConformingToTypeIdentifier(UTType.png.identifier) {
-                    if let image = await loadImage(from: provider) {
-                        await MainActor.run {
-                            model.configureImage(image, hostBundleID: bundleHint, hostAppName: appNameHint)
-                        }
+                    if let loaded = await loadImageData(from: provider) {
+                        // 缩略图仅用于 UI 预览；入库用原始 Data，避免二次压缩
+                        let preview = UIImage(data: loaded.data) ?? UIImage()
+                        payload = .image(loaded.data, ext: loaded.ext, preview: preview, host: host)
+                        await MainActor.run { render() }
                         return
                     }
                 }
@@ -88,51 +93,50 @@ final class ShareViewController: UIViewController {
                 if provider.hasItemConformingToTypeIdentifier(UTType.plainText.identifier)
                     || provider.hasItemConformingToTypeIdentifier(UTType.text.identifier)
                     || provider.hasItemConformingToTypeIdentifier(UTType.utf8PlainText.identifier) {
-                    if let text = await loadText(from: provider), !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                        await MainActor.run {
-                            model.configureText(text, hostBundleID: bundleHint, hostAppName: appNameHint)
-                        }
-                        return
-                    }
-                }
-
-                // URL 分享：取绝对字符串作为文本
-                if provider.hasItemConformingToTypeIdentifier(UTType.url.identifier) {
-                    if let url = await loadURL(from: provider) {
-                        await MainActor.run {
-                            model.configureText(url.absoluteString, hostBundleID: bundleHint, hostAppName: appNameHint)
-                        }
+                    if let text = await loadText(from: provider)?
+                        .trimmingCharacters(in: .whitespacesAndNewlines),
+                       !text.isEmpty {
+                        payload = .text(text, host: host)
+                        await MainActor.run { render() }
                         return
                     }
                 }
             }
         }
 
-        presentErrorAndClose("暂不支持该类型的分享内容")
+        payload = .failed("暂不支持该类型的分享内容")
+        await MainActor.run { render() }
     }
 
-    private func loadImage(from provider: NSItemProvider) async -> UIImage? {
+    private func loadImageData(from provider: NSItemProvider) async -> (data: Data, ext: String)? {
         await withCheckedContinuation { continuation in
             let type: String
-            if provider.hasItemConformingToTypeIdentifier(UTType.image.identifier) {
-                type = UTType.image.identifier
-            } else if provider.hasItemConformingToTypeIdentifier(UTType.jpeg.identifier) {
-                type = UTType.jpeg.identifier
+            let ext: String
+            if provider.hasItemConformingToTypeIdentifier(UTType.jpeg.identifier) {
+                type = UTType.jpeg.identifier; ext = "jpg"
+            } else if provider.hasItemConformingToTypeIdentifier(UTType.png.identifier) {
+                type = UTType.png.identifier; ext = "png"
             } else {
-                type = UTType.png.identifier
+                type = UTType.image.identifier; ext = "jpg"
             }
+
             provider.loadItem(forTypeIdentifier: type, options: nil) { item, _ in
-                let image: UIImage?
-                if let img = item as? UIImage {
-                    image = img
-                } else if let data = item as? Data {
-                    image = UIImage(data: data)
-                } else if let url = item as? URL, let data = try? Data(contentsOf: url) {
-                    image = UIImage(data: data)
+                let data: Data?
+                if let d = item as? Data {
+                    data = d
+                } else if let url = item as? URL, let d = try? Data(contentsOf: url, options: [.mappedIfSafe]) {
+                    data = d
+                } else if let image = item as? UIImage {
+                    // 宿主只给了 UIImage 时才编码一次；优先 jpeg 原数据路径
+                    data = image.jpegData(compressionQuality: 0.92)
                 } else {
-                    image = nil
+                    data = nil
                 }
-                continuation.resume(returning: image)
+                if let data {
+                    continuation.resume(returning: (data, ext))
+                } else {
+                    continuation.resume(returning: nil)
+                }
             }
         }
     }
@@ -161,21 +165,38 @@ final class ShareViewController: UIViewController {
         }
     }
 
-    private func loadURL(from provider: NSItemProvider) async -> URL? {
-        await withCheckedContinuation { continuation in
-            provider.loadItem(forTypeIdentifier: UTType.url.identifier, options: nil) { item, _ in
-                continuation.resume(returning: item as? URL)
-            }
-        }
-    }
-
     private func guessHostName() -> String? {
-        // Share Extension 拿不到完整宿主 bundle；部分系统会在输入项里带标题
         if let title = (extensionContext?.inputItems.first as? NSExtensionItem)?.attributedTitle?.string,
            !title.isEmpty {
             return title
         }
         return nil
+    }
+
+    // MARK: - Save / Close
+
+    private func saveAndClose() {
+        guard !isSaving else { return }
+        isSaving = true
+        render()
+
+        do {
+            switch payload {
+            case .text(let text, let host):
+                try ShareInbox.enqueueText(text, hostAppName: host)
+            case .image(let data, let ext, _, let host):
+                try ShareInbox.enqueueImageData(data, fileExtension: ext, hostAppName: host)
+            default:
+                isSaving = false
+                render()
+                return
+            }
+            complete()
+        } catch {
+            isSaving = false
+            payload = .failed("写入共享容器失败：\(error.localizedDescription)")
+            render()
+        }
     }
 
     private func cancel() {
@@ -185,32 +206,28 @@ final class ShareViewController: UIViewController {
     private func complete() {
         extensionContext?.completeRequest(returningItems: nil, completionHandler: nil)
     }
-
-    private func presentErrorAndClose(_ message: String) {
-        let alert = UIAlertController(title: "拾光", message: message, preferredStyle: .alert)
-        alert.addAction(UIAlertAction(title: "好", style: .default) { [weak self] _ in
-            self?.cancel()
-        })
-        present(alert, animated: true)
-    }
 }
 
-// MARK: - SwiftUI root（贴底面板）
+// MARK: - Root
 
-struct CapturePanelRoot: View {
-    @Bindable var model: CapturePanelModel
-    var onClose: () -> Void
-    var onDone: () -> Void
+private struct ShareRootView: View {
+    let preview: SharePanelView.Preview
+    var isSaving: Bool
+    var onSave: () -> Void
+    var onCancel: () -> Void
 
     var body: some View {
         ZStack(alignment: .bottom) {
             Color.clear
                 .contentShape(Rectangle())
-                .onTapGesture { onClose() }
+                .onTapGesture(perform: onCancel)
 
-            CapturePanelView(model: model, onClose: onClose, onDone: onDone)
-                .accessibilityIdentifier("capture-panel")
-                .padding(.horizontal, 0)
+            SharePanelView(
+                preview: preview,
+                isSaving: isSaving,
+                onSave: onSave,
+                onCancel: onCancel
+            )
         }
         .ignoresSafeArea()
     }

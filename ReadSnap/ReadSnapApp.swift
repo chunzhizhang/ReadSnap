@@ -5,10 +5,12 @@
 
 import SwiftUI
 import SwiftData
-import ShiguangKit
+import ReadSnapKit
 
 @main
 struct ReadSnapApp: App {
+    @Environment(\.scenePhase) private var scenePhase
+
     private let sharedModelContainer: ModelContainer = {
         do {
             return try Persistence.makeContainer()
@@ -23,6 +25,19 @@ struct ReadSnapApp: App {
                 .preferredColorScheme(.light)
                 .onAppear {
                     SampleData.seedIfNeeded(context: sharedModelContainer.mainContext)
+                    Task {
+                        await ShareInboxProcessor.processPending(
+                            modelContext: sharedModelContainer.mainContext
+                        )
+                    }
+                }
+                .onChange(of: scenePhase) { _, phase in
+                    guard phase == .active else { return }
+                    Task {
+                        await ShareInboxProcessor.processPending(
+                            modelContext: sharedModelContainer.mainContext
+                        )
+                    }
                 }
         }
         .modelContainer(sharedModelContainer)

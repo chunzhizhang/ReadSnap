@@ -5,7 +5,7 @@
 
 import SwiftUI
 import SwiftData
-import ShiguangKit
+import ReadSnapKit
 
 struct ContentView: View {
     var body: some View {

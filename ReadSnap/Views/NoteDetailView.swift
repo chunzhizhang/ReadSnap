@@ -7,7 +7,7 @@
 
 import SwiftUI
 import SwiftData
-import ShiguangKit
+import ReadSnapKit
 
 struct NoteDetailView: View {
     @Bindable var note: Note

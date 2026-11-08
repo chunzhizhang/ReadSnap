@@ -131,8 +131,8 @@ final class Thought {
 
 ## 5. 需要特别注意的实现细节
 
-1. **Share Extension 与主 App 共享数据**：使用 App Group（`suiteName: "group.com.yourname.shiguang"`），SwiftData 的 store 文件放在 App Group 容器内，主 App 与 Extension 都指向同一 store；图片同样写 App Group 容器。
-2. **OCR 时机**：收到分享内容后立即异步跑 Vision，UI 先显示进度态；OCR 结果直接写入 `sourceText`，用户在面板内不强制等待（保存时若 OCR 未完成则先占位，主 App 内后台补写并刷新）。
+1. **Share Extension 与主 App 共享数据**：使用 App Group（`suiteName: "group.chunzhi-zhang.ReadSnap"`）。Extension **只做中转**（共享 UserDefaults 队列 + ShareInbox 原图文件），禁止在 Extension 内 OCR / 压缩 / 写 SwiftData；主 App 在启动或 `scenePhase == .active` 时消费队列并入库。SwiftData store 与长期图片也放在同一 App Group 容器内。
+2. **OCR 时机**：主 App 消费 Inbox 时用 Vision 本地识别；Extension 侧只展示缩略图/文本预览并立刻 `completeRequest`。
 3. **语音权限**：`NSMicrophoneUsageDescription` + `NSSpeechRecognitionUsageDescription` 文案要强调"全程本地、不上传"，与产品定位一致。
 4. **键盘弹出**：面板内输入框聚焦时 Extension 高度自适应，收键盘后面板回到紧凑高度。
 5. **多语言**：所有 UI 文案用 `String Catalog`，首版支持简体中文 / English / 日文。

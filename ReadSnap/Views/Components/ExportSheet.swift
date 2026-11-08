@@ -4,7 +4,7 @@
 //
 
 import SwiftUI
-import ShiguangKit
+import ReadSnapKit
 
 enum ExportFormat: String, CaseIterable, Identifiable {
     case markdown = "Markdown"

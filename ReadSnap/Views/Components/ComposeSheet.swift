@@ -5,7 +5,7 @@
 
 import SwiftUI
 import SwiftData
-import ShiguangKit
+import ReadSnapKit
 
 struct ComposeSheet: View {
     @Environment(\.modelContext) private var modelContext

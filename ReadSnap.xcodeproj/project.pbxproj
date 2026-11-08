@@ -7,8 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		A10000000000000000000001 /* ShiguangKit in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000011 /* ShiguangKit */; };
-		A10000000000000000000002 /* ShiguangKit in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000012 /* ShiguangKit */; };
+		A10000000000000000000001 /* ReadSnapKit in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000011 /* ReadSnapKit */; };
+		A10000000000000000000002 /* ReadSnapShareSupport in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000012 /* ReadSnapShareSupport */; };
 		A10000000000000000000003 /* ShareExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A10000000000000000000022 /* ShareExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
@@ -39,9 +39,6 @@
 /* Begin PBXFileReference section */
 		512D111230A061C900FE0A5B /* ReadSnap.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ReadSnap.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A10000000000000000000022 /* ShareExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = ShareExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
-		A10000000000000000000023 /* ShareExtension.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = ShareExtension.entitlements; sourceTree = "<group>"; };
-		A10000000000000000000024 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
-		A10000000000000000000025 /* ReadSnap.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = ReadSnap.entitlements; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -52,21 +49,11 @@
 			);
 			target = A10000000000000000000040 /* ShareExtension */;
 		};
-		A10000000000000000000061 /* Exceptions for "ReadSnap" folder in "ReadSnap" target */ = {
-			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
-			membershipExceptions = (
-				ReadSnap.entitlements,
-			);
-			target = 512D111130A061C900FE0A5B /* ReadSnap */;
-		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		512D111430A061C900FE0A5B /* ReadSnap */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
-			exceptions = (
-				A10000000000000000000061 /* Exceptions for "ReadSnap" folder in "ReadSnap" target */,
-			);
 			path = ReadSnap;
 			sourceTree = "<group>";
 		};
@@ -85,7 +72,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				A10000000000000000000001 /* ShiguangKit in Frameworks */,
+				A10000000000000000000001 /* ReadSnapKit in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -93,7 +80,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				A10000000000000000000002 /* ShiguangKit in Frameworks */,
+				A10000000000000000000002 /* ReadSnapShareSupport in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -140,7 +127,7 @@
 			);
 			name = ReadSnap;
 			packageProductDependencies = (
-				A10000000000000000000011 /* ShiguangKit */,
+				A10000000000000000000011 /* ReadSnapKit */,
 			);
 			productName = ReadSnap;
 			productReference = 512D111230A061C900FE0A5B /* ReadSnap.app */;
@@ -163,7 +150,7 @@
 			);
 			name = ShareExtension;
 			packageProductDependencies = (
-				A10000000000000000000012 /* ShiguangKit */,
+				A10000000000000000000012 /* ReadSnapShareSupport */,
 			);
 			productName = ShareExtension;
 			productReference = A10000000000000000000022 /* ShareExtension.appex */;
@@ -197,7 +184,7 @@
 			mainGroup = 512D110930A061C900FE0A5B;
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
-				A100000000000000000000D0 /* XCLocalSwiftPackageReference "ShiguangKit" */,
+				A100000000000000000000D0 /* XCLocalSwiftPackageReference "ReadSnapKit" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 512D111330A061C900FE0A5B /* Products */;
@@ -535,22 +522,22 @@
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
-		A100000000000000000000D0 /* XCLocalSwiftPackageReference "ShiguangKit" */ = {
+		A100000000000000000000D0 /* XCLocalSwiftPackageReference "ReadSnapKit" */ = {
 			isa = XCLocalSwiftPackageReference;
-			relativePath = ShiguangKit;
+			relativePath = ReadSnapKit;
 		};
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
-		A10000000000000000000011 /* ShiguangKit */ = {
+		A10000000000000000000011 /* ReadSnapKit */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = A100000000000000000000D0 /* XCLocalSwiftPackageReference "ShiguangKit" */;
-			productName = ShiguangKit;
+			package = A100000000000000000000D0 /* XCLocalSwiftPackageReference "ReadSnapKit" */;
+			productName = ReadSnapKit;
 		};
-		A10000000000000000000012 /* ShiguangKit */ = {
+		A10000000000000000000012 /* ReadSnapShareSupport */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = A100000000000000000000D0 /* XCLocalSwiftPackageReference "ShiguangKit" */;
-			productName = ShiguangKit;
+			package = A100000000000000000000D0 /* XCLocalSwiftPackageReference "ReadSnapKit" */;
+			productName = ReadSnapShareSupport;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

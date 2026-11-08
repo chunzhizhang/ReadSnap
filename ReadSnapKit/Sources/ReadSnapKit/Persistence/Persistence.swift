@@ -1,5 +1,6 @@
 import Foundation
 import SwiftData
+import ReadSnapShareSupport
 
 public enum Persistence {
     public static func makeContainer() throws -> ModelContainer {
@@ -7,13 +8,12 @@ public enum Persistence {
 
         let storeURL: URL
         if let group = AppGroup.containerURL {
-            storeURL = group.appendingPathComponent("Shiguang.store")
+            storeURL = group.appendingPathComponent("ReadSnap.store")
         } else {
-            // 未开通 App Group 时回退到 App Support，保证主 App 可跑
             let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
                 ?? FileManager.default.temporaryDirectory
             try? FileManager.default.createDirectory(at: support, withIntermediateDirectories: true)
-            storeURL = support.appendingPathComponent("Shiguang.store")
+            storeURL = support.appendingPathComponent("ReadSnap.store")
         }
 
         let configuration = ModelConfiguration(schema: schema, url: storeURL)
