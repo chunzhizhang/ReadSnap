@@ -49,11 +49,21 @@
 			);
 			target = A10000000000000000000040 /* ShareExtension */;
 		};
+		A10000000000000000000061 /* Exceptions for "ReadSnap" folder in "ReadSnap" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = 512D111130A061C900FE0A5B /* ReadSnap */;
+		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		512D111430A061C900FE0A5B /* ReadSnap */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				A10000000000000000000061 /* Exceptions for "ReadSnap" folder in "ReadSnap" target */,
+			);
 			path = ReadSnap;
 			sourceTree = "<group>";
 		};
@@ -372,7 +382,10 @@
 				DEVELOPMENT_TEAM = XFK5M5K3GT;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = ReadSnap/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "拾光";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "用于在主 App 内录制语音想法，全程本地处理、不上传。";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "用于将语音想法转成文字，仅设备本地识别、不上传。";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -406,7 +419,10 @@
 				DEVELOPMENT_TEAM = XFK5M5K3GT;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = ReadSnap/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "拾光";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "用于在主 App 内录制语音想法，全程本地处理、不上传。";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "用于将语音想法转成文字，仅设备本地识别、不上传。";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;

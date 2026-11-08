@@ -1,6 +1,6 @@
 //
 //  ComposeSheet.swift
-//  ReadSnap
+//  ReadSnap — §5.5 纯文字新建：一框两用 + 智能切分预览
 //
 
 import SwiftUI
@@ -13,6 +13,10 @@ struct ComposeSheet: View {
 
     @State private var text = ""
     @State private var tag = ""
+
+    private var split: SmartSplit.Result {
+        SmartSplit.split(text)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -34,28 +38,40 @@ struct ComposeSheet: View {
             }
             .padding(.bottom, 14)
 
-            TextEditor(text: $text)
-                .font(AppTheme.sans(15))
-                .foregroundStyle(AppTheme.ink)
-                .scrollContentBackground(.hidden)
-                .frame(height: 180)
-                .padding(10)
-                .background(Color.white)
-                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .stroke(AppTheme.buttonBorder, lineWidth: 0.5)
-                )
-                .overlay(alignment: .topLeading) {
-                    if text.isEmpty {
-                        Text("今天想记点什么…\n（不需要标题，写完直接保存）")
-                            .font(AppTheme.sans(15))
-                            .foregroundStyle(AppTheme.inkFaint)
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 18)
-                            .allowsHitTesting(false)
+            ZStack(alignment: .topLeading) {
+                TextEditor(text: $text)
+                    .font(AppTheme.sans(15))
+                    .foregroundStyle(AppTheme.ink)
+                    .scrollContentBackground(.hidden)
+                    .frame(height: 160)
+                    .padding(10)
+
+                if text.isEmpty {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("给这段文字起个名")
+                            .font(AppTheme.sans(14))
+                            .foregroundStyle(Color(hex: 0x98937F))
+                        Text("换行写想法…")
+                            .font(AppTheme.sans(11))
+                            .foregroundStyle(Color(hex: 0xBEBAAE))
                     }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 18)
+                    .allowsHitTesting(false)
                 }
+            }
+            .background(Color.white)
+            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .stroke(AppTheme.buttonBorder, lineWidth: 0.5)
+            )
+
+            Text(split.previewLine)
+                .font(AppTheme.sans(11))
+                .foregroundStyle(AppTheme.inkMuted)
+                .padding(.top, 8)
+                .frame(minHeight: 17)
 
             HStack(spacing: 10) {
                 TextField("标签（默认 #随手记）", text: $tag)
@@ -69,7 +85,6 @@ struct ComposeSheet: View {
                             .stroke(AppTheme.buttonBorder, lineWidth: 0.5)
                     )
 
-                // 语音入口留给 M4；视觉保留与原型一致
                 Circle()
                     .fill(AppTheme.ink)
                     .frame(width: 44, height: 44)
@@ -109,11 +124,18 @@ struct ComposeSheet: View {
         if label.isEmpty { label = "随手记" }
         if label.hasPrefix("#") { label = String(label.dropFirst()) }
 
+        let parts = SmartSplit.split(body)
         let note = Note(
-            sourceText: body,
+            title: parts.title,
+            sourceText: parts.thought ?? parts.title,
             tags: [label],
             source: "随手记"
         )
+        if let thought = parts.thought, !thought.isEmpty, parts.title != nil {
+            // 有明确想法时写入 thoughts；仅标题时 sourceText 已是标题内容
+            note.thoughts = [Thought(text: thought, isVoice: false)]
+            note.sourceText = thought
+        }
         modelContext.insert(note)
         try? modelContext.save()
         onDismiss()

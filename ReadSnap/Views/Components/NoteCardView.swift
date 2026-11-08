@@ -1,6 +1,6 @@
 //
 //  NoteCardView.swift
-//  ReadSnap
+//  ReadSnap — 对齐原型 .note-card：标签 → 标题 → 摘要 → 底栏
 //
 
 import SwiftUI
@@ -13,40 +13,57 @@ struct NoteCardView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .top, spacing: 10) {
-                if isSelecting {
-                    selectionCheck
-                        .padding(.top, 2)
+            // 标签行（最多 3 个）
+            ChipFlowLayout(spacing: 6) {
+                ChipView(text: "#\(note.bookTitle)", style: .book)
+                if !note.source.isEmpty {
+                    ChipView(text: "#\(note.source)", style: .source)
                 }
-
-                VStack(alignment: .leading, spacing: 0) {
-                    FlowChips {
-                        ChipView(text: "#\(note.bookTitle)", style: .book)
-                        ChipView(text: "# 来自 \(note.source)", style: .source)
-                        if note.isScreenshot {
-                            ChipView(text: "截图", style: .badge)
-                        }
-                    }
-                    .padding(.bottom, 10)
-
-                    Text(note.excerpt)
-                        .font(AppTheme.serif(15))
-                        .foregroundStyle(AppTheme.excerpt)
-                        .lineSpacing(15 * 0.75)
-                        .lineLimit(2)
-                        .multilineTextAlignment(.leading)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-
-                    HStack {
-                        Text(DateFormatters.noteCard.string(from: note.createdAt))
-                        Spacer()
-                        Text(thoughtLabel)
-                    }
-                    .font(AppTheme.sans(11))
-                    .foregroundStyle(AppTheme.inkFaint)
-                    .padding(.top, 12)
+                if note.isScreenshot {
+                    ChipView(text: "#截图", style: .badge)
                 }
             }
+            .padding(.trailing, isSelecting ? 30 : 0)
+            .padding(.bottom, 8)
+
+            // 标题：15pt 中等字重，语音带话筒
+            HStack(alignment: .top, spacing: 6) {
+                if note.titleIsFromVoice {
+                    Image(systemName: "mic")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(AppTheme.voiceIconInk)
+                        .padding(.top, 3)
+                }
+                Text(note.displayTitle)
+                    .font(AppTheme.sans(15, weight: .medium))
+                    .foregroundStyle(AppTheme.ink)
+                    .lineSpacing(15 * 0.5)
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(.trailing, isSelecting ? 28 : 0)
+            .padding(.bottom, 5)
+
+            // 摘要：浅灰 13pt，最多 2 行
+            if !note.cardSummary.isEmpty {
+                Text(note.cardSummary)
+                    .font(AppTheme.sans(13))
+                    .foregroundStyle(AppTheme.inkMuted)
+                    .lineSpacing(13 * 0.65)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+
+            HStack {
+                Text(DateFormatters.noteCard.string(from: note.createdAt))
+                    .foregroundStyle(AppTheme.inkFaint)
+                Spacer()
+                Text(thoughtLabel)
+                    .foregroundStyle(note.thoughts.isEmpty ? AppTheme.dividerGold : AppTheme.inkFaint)
+            }
+            .font(AppTheme.sans(11))
+            .padding(.top, 10)
         }
         .padding(.horizontal, 18)
         .padding(.vertical, 16)
@@ -56,6 +73,13 @@ struct NoteCardView: View {
             RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .stroke(isSelecting ? AppTheme.selectBorder : AppTheme.cardBorder, lineWidth: 0.5)
         )
+        .overlay(alignment: .topTrailing) {
+            if isSelecting {
+                selectionCheck
+                    .padding(.top, 16)
+                    .padding(.trailing, 16)
+            }
+        }
         .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
@@ -81,25 +105,11 @@ struct NoteCardView: View {
     }
 }
 
-/// 简易横向换行 chips
-private struct FlowChips<Content: View>: View {
-    @ViewBuilder var content: Content
-
-    var body: some View {
-        // iOS 16+ Layout；用 LazyVGrid 单列 flow 简化为 HStack wrap 近似
-        // 原型卡片 chips 通常一行内放得下，用自适应换行
-        ChipFlowLayout(spacing: 6) {
-            content
-        }
-    }
-}
-
 private struct ChipFlowLayout: Layout {
     var spacing: CGFloat = 6
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let result = arrange(proposal: proposal, subviews: subviews)
-        return result.size
+        arrange(proposal: proposal, subviews: subviews).size
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLName</key>
+			<string>chunzhi-zhang.ReadSnap</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>readsnap</string>
+			</array>
+		</dict>
+	</array>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>用于在主 App 内录制语音想法，全程本地处理、不上传。</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>用于将语音想法转成文字，仅设备本地识别、不上传。</string>
+</dict>
+</plist>

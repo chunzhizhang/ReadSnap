@@ -15,9 +15,9 @@ enum SampleData {
 
         let cal = Calendar.current
 
-        // 1. 截图笔记 · 《认知觉醒》
         let n1 = Note(
             createdAt: date(cal, 2026, 11, 8, 22, 0),
+            title: "舒适区边缘的刻意练习",
             sourceText: "真正的成长不是焦虑地追赶，而是舒适区边缘的刻意练习。每一次把知识转化为行动，神经元之间的连接才会真正建立。",
             imagePath: "sample/shot-cognitive",
             tags: ["《认知觉醒》"],
@@ -30,9 +30,9 @@ enum SampleData {
         )
         n1.thoughts = [t1]
 
-        // 2. 文本笔记 · 《纳瓦尔宝典》
         let n2 = Note(
             createdAt: date(cal, 2026, 11, 7, 8, 30),
+            title: "把自己产品化",
             sourceText: "把自己产品化：找到独属于你的知识、热情和责任感的交集，然后放大它。",
             tags: ["《纳瓦尔宝典》"],
             source: "微信读书"
@@ -44,18 +44,18 @@ enum SampleData {
         )
         n2.thoughts = [t2]
 
-        // 3. 截图笔记 · 《三体》，无想法
         let n3 = Note(
             createdAt: date(cal, 2026, 11, 6, 21, 15),
+            title: "无数偶然汇成的洪流",
             sourceText: "整个人类历史也是偶然，无数偶然汇成的洪流造就了眼前的一切。",
             imagePath: "sample/shot-santi",
             tags: ["《三体》"],
             source: "截图"
         )
 
-        // 4. 文本笔记 · 《置身事内》，十月
         let n4 = Note(
             createdAt: date(cal, 2026, 10, 30, 9, 12),
+            title: "土地金融的本质",
             sourceText: "土地金融的本质，是把未来的土地收益贴现到今天，用于当期的城市化和工业投资。",
             tags: ["《置身事内》"],
             source: "微信读书"

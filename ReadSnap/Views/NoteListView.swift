@@ -92,10 +92,10 @@ struct NoteListView: View {
     private var header: some View {
         HStack(alignment: .bottom) {
             VStack(alignment: .leading, spacing: 4) {
-                Text("拾光")
+                Text("秒记书摘")
                     .font(AppTheme.sans(24, weight: .medium))
                     .foregroundStyle(AppTheme.ink)
-                Text("共 \(notes.count) 条 · 全部保存在本地")
+                Text("ReadSnap · 共 \(notes.count) 条 · 全部本地保存")
                     .font(AppTheme.sans(12))
                     .foregroundStyle(AppTheme.inkMuted)
             }
@@ -139,13 +139,10 @@ struct NoteListView: View {
 
     private func monthHeader(_ title: String, count: Int) -> some View {
         HStack(alignment: .firstTextBaseline) {
-            Text(title)
+            Text("\(title) · \(count) 条")
                 .font(AppTheme.sans(13, weight: .medium))
                 .foregroundStyle(AppTheme.inkSecondary)
             Spacer()
-            Text("\(count) 条")
-                .font(AppTheme.sans(11))
-                .foregroundStyle(AppTheme.inkFaint)
         }
         .padding(.horizontal, 22)
         .padding(.top, 24)
@@ -193,7 +190,22 @@ struct NoteListView: View {
                     Text("全选")
                         .font(AppTheme.sans(13))
                         .foregroundStyle(AppTheme.cream)
-                        .padding(.horizontal, 16)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 9)
+                        .background(AppTheme.cream.opacity(0.14))
+                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                }
+                .buttonStyle(.plain)
+
+                Button {
+                    // 按时间：选中最近 7 天
+                    let cutoff = Calendar.current.date(byAdding: .day, value: -7, to: Date()) ?? Date()
+                    selectedIDs = Set(notes.filter { $0.createdAt >= cutoff }.map(\.id))
+                } label: {
+                    Text("按时间")
+                        .font(AppTheme.sans(13))
+                        .foregroundStyle(AppTheme.cream)
+                        .padding(.horizontal, 14)
                         .padding(.vertical, 9)
                         .background(AppTheme.cream.opacity(0.14))
                         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -207,7 +219,7 @@ struct NoteListView: View {
                     Text("导出")
                         .font(AppTheme.sans(13, weight: .medium))
                         .foregroundStyle(AppTheme.goldInk)
-                        .padding(.horizontal, 16)
+                        .padding(.horizontal, 14)
                         .padding(.vertical, 9)
                         .background(AppTheme.cream)
                         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))

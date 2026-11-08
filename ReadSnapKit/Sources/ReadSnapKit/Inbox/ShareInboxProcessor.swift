@@ -12,28 +12,35 @@ public enum ShareInboxProcessor {
 
         for item in items {
             do {
-                try await ingest(item, into: modelContext)
+                _ = try await ingest(item, into: modelContext)
             } catch {
-                // 单条失败不阻塞其余；图片失败时尝试把文件留在 Inbox 便于排查
                 print("[ShareInboxProcessor] failed \(item.id): \(error)")
+                ShareInbox.appendDebug("ingest failed \(item.id): \(error)")
             }
         }
         try? modelContext.save()
     }
 
-    private static func ingest(_ item: ShareInboxItem, into context: ModelContext) async throws {
+    private static func ingest(
+        _ item: ShareInboxItem,
+        into context: ModelContext
+    ) async throws -> Note {
+        let note: Note
         switch item.kind {
         case .text:
             let text = (item.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !text.isEmpty else { return }
+            guard !text.isEmpty else {
+                throw ProcessorError.emptyContent
+            }
             let inferred = SourceInference.infer(
                 hostBundleID: nil,
                 hostAppName: item.hostAppName,
                 textSample: text,
                 isImage: false
             )
-            let note = Note(
+            note = Note(
                 createdAt: item.createdAt,
+                title: item.title,
                 sourceText: text,
                 tags: inferred.tags.isEmpty ? ["未命名摘录"] : inferred.tags,
                 source: inferred.sourceName
@@ -44,10 +51,9 @@ public enum ShareInboxProcessor {
             guard let relative = item.imageRelativePath,
                   let fileURL = AppGroup.absoluteURL(forRelativePath: relative),
                   FileManager.default.fileExists(atPath: fileURL.path) else {
-                return
+                throw ProcessorError.missingImage
             }
 
-            // 先 OCR（主 App 内存充足），再挪到永久目录
             var ocrText = ""
             if let image = UIImage(contentsOfFile: fileURL.path) {
                 ocrText = (try? await OCRService.recognize(image: image)) ?? ""
@@ -61,8 +67,9 @@ public enum ShareInboxProcessor {
                 isImage: true
             )
 
-            let note = Note(
+            note = Note(
                 createdAt: item.createdAt,
+                title: item.title,
                 sourceText: ocrText.isEmpty ? "（未能识别文字，可手动编辑）" : ocrText,
                 imagePath: permanentPath,
                 tags: inferred.tags.isEmpty ? ["未命名截图"] : inferred.tags,
@@ -70,5 +77,30 @@ public enum ShareInboxProcessor {
             )
             context.insert(note)
         }
+
+        if note.title == nil || note.title?.isEmpty == true {
+            // 无面板标题时，从原文兜底切一段
+            if let src = note.sourceText, !src.isEmpty {
+                note.title = SmartSplit.split(src).title
+            }
+        }
+
+        // 音频：晋升到 Audio/；有音频时不立刻写 thoughts，留给后台转写
+        if let audioRel = item.audioRelativePath {
+            let permanentAudio = try ImageStore.promoteAudioFromInbox(relativePath: audioRel)
+            note.audioPath = permanentAudio
+            note.pendingKeyboardThought = item.userThought
+            // thoughts 保持空 → 主 App 启动转写任务可命中
+        } else if let thought = item.userThought?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  !thought.isEmpty {
+            note.thoughts.append(Thought(text: thought, isVoice: false))
+        }
+
+        return note
+    }
+
+    public enum ProcessorError: Error {
+        case emptyContent
+        case missingImage
     }
 }

@@ -8,10 +8,19 @@ public enum AppGroup {
     }
 
     public static var sharedDefaults: UserDefaults {
-        UserDefaults(suiteName: suiteName) ?? .standard
+        // 绝不能回退到 .standard：主 App 与 Extension 会写成两套数据
+        if let defaults = UserDefaults(suiteName: suiteName) {
+            return defaults
+        }
+        assertionFailure("App Group \(suiteName) 不可用，请检查 Signing & Capabilities")
+        return UserDefaults.standard
     }
 
-    /// 暂存区：Extension 写入的原图
+    public static var isAvailable: Bool {
+        containerURL != nil && UserDefaults(suiteName: suiteName) != nil
+    }
+
+    /// 暂存区：Extension 写入的原图 / 录音
     public static var inboxDirectory: URL? {
         guard let base = containerURL else { return nil }
         let dir = base.appendingPathComponent("ShareInbox", isDirectory: true)
@@ -23,6 +32,14 @@ public enum AppGroup {
     public static var imagesDirectory: URL? {
         guard let base = containerURL else { return nil }
         let dir = base.appendingPathComponent("Images", isDirectory: true)
+        ensureDirectory(dir)
+        return dir
+    }
+
+    /// 长期音频目录：转写前后保留 m4a
+    public static var audioDirectory: URL? {
+        guard let base = containerURL else { return nil }
+        let dir = base.appendingPathComponent("Audio", isDirectory: true)
         ensureDirectory(dir)
         return dir
     }

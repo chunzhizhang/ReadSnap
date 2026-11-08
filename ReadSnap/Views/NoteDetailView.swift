@@ -1,8 +1,6 @@
 //
 //  NoteDetailView.swift
-//  ReadSnap
-//
-//  v3：取消悬浮操作坞；想法就地编辑；「＋ 新增想法」内联入口。
+//  ReadSnap — 对齐 DEV-SPEC §5.3 / 原型详情页
 //
 
 import SwiftUI
@@ -22,65 +20,69 @@ struct NoteDetailView: View {
     @State private var composerIsVoice = false
     @State private var editingThoughtID: UUID?
     @State private var editDraft = ""
+    @State private var isEditingTitle = false
+    @State private var titleDraft = ""
     @FocusState private var ocrFocused: Bool
     @FocusState private var composerFocused: Bool
     @FocusState private var editingFocused: Bool
+    @FocusState private var titleFocused: Bool
 
     var body: some View {
-        ZStack {
-            AppTheme.detailBackground.ignoresSafeArea()
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    topBar
+                    tagsRow
+                        .padding(.top, 14)
 
-            ScrollViewReader { proxy in
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 0) {
-                        topBar
-                        tagsRow
-                            .padding(.top, 14)
-                        sourceBlock
-                            .padding(.top, 20)
-                        thoughtsDivider
-                            .padding(.top, 26)
-                            .padding(.horizontal, 4)
+                    titleBlock
+                        .padding(.top, 16)
 
-                        thoughtsHeader
-                            .padding(.top, 18)
-                            .padding(.bottom, 8)
+                    sourceBlock
+                        .padding(.top, 16)
 
-                        thoughtsSection
+                    thoughtsDivider
+                        .padding(.top, 24)
+                        .padding(.horizontal, 4)
 
-                        if isComposing {
-                            composerBox
-                                .id("composer")
-                                .padding(.top, 6)
-                        } else {
-                            addThoughtButton
-                                .padding(.top, 6)
-                        }
+                    thoughtsHeader
+                        .padding(.top, 16)
+                        .padding(.bottom, 8)
 
-                        Color.clear.frame(height: 20)
+                    thoughtsSection
+
+                    if isComposing {
+                        composerBox
+                            .id("composer")
+                            .padding(.top, 6)
                     }
-                    .padding(.horizontal, 22)
-                    .padding(.bottom, 130)
+
+                    Color.clear.frame(height: 24)
                 }
-                .scrollDismissesKeyboard(.interactively)
-                .onChange(of: isComposing) { _, on in
-                    if on {
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) {
-                            withAnimation {
-                                proxy.scrollTo("composer", anchor: .center)
-                            }
-                            composerFocused = true
+                .padding(.horizontal, 22)
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .background(AppTheme.detailBackground.ignoresSafeArea())
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                bottomBar
+            }
+            .onChange(of: isComposing) { _, on in
+                if on {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) {
+                        withAnimation {
+                            proxy.scrollTo("composer", anchor: .center)
                         }
+                        composerFocused = true
                     }
                 }
-                .onChange(of: editingThoughtID) { _, id in
-                    if let id {
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) {
-                            withAnimation {
-                                proxy.scrollTo(id, anchor: .center)
-                            }
-                            editingFocused = true
+            }
+            .onChange(of: editingThoughtID) { _, id in
+                if let id {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) {
+                        withAnimation {
+                            proxy.scrollTo(id, anchor: .center)
                         }
+                        editingFocused = true
                     }
                 }
             }
@@ -97,9 +99,17 @@ struct NoteDetailView: View {
                 .presentationDetents([.medium, .large])
         }
         .confirmationDialog("更多", isPresented: $showMoreMenu, titleVisibility: .hidden) {
-            Button("导出分享") { showShare = true }
-            Button("复制原文") {
-                UIPasteboard.general.string = note.sourceText ?? ""
+            Button("编辑标题") {
+                titleDraft = note.title ?? note.displayTitle
+                isEditingTitle = true
+                titleFocused = true
+            }
+            Button("分享卡片") { showShare = true }
+            Button("导出本条") { showShare = true }
+            Button("删除", role: .destructive) {
+                modelContext.delete(note)
+                try? modelContext.save()
+                dismiss()
             }
             Button("取消", role: .cancel) {}
         }
@@ -127,7 +137,6 @@ struct NoteDetailView: View {
                 Text(DateFormatters.noteCard.string(from: note.createdAt))
                     .font(AppTheme.sans(11))
                     .foregroundStyle(AppTheme.goldMuted)
-                    .multilineTextAlignment(.trailing)
 
                 Button { showMoreMenu = true } label: {
                     Text("⋯")
@@ -147,8 +156,45 @@ struct NoteDetailView: View {
     private var tagsRow: some View {
         HStack(spacing: 8) {
             ChipView(text: "#\(note.bookTitle)", style: .detail)
-            ChipView(text: "# 来自\(note.source)", style: .detail)
+            if !note.source.isEmpty {
+                ChipView(text: "#来自\(note.source)", style: .detail)
+            }
             Spacer(minLength: 0)
+        }
+    }
+
+    private var titleBlock: some View {
+        Group {
+            if isEditingTitle {
+                TextField("标题", text: $titleDraft)
+                    .font(AppTheme.sans(20, weight: .medium))
+                    .foregroundStyle(AppTheme.ink)
+                    .focused($titleFocused)
+                    .onSubmit {
+                        note.title = titleDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+                        try? modelContext.save()
+                        isEditingTitle = false
+                    }
+            } else {
+                HStack(alignment: .top, spacing: 8) {
+                    if note.titleIsFromVoice {
+                        Image(systemName: "mic")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(AppTheme.voiceIconInk)
+                            .padding(.top, 6)
+                    }
+                    Text(note.displayTitle)
+                        .font(AppTheme.sans(20, weight: .medium))
+                        .foregroundStyle(AppTheme.ink)
+                        .lineSpacing(20 * 0.5)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .onTapGesture {
+                            titleDraft = note.title ?? note.displayTitle
+                            isEditingTitle = true
+                            titleFocused = true
+                        }
+                }
+            }
         }
     }
 
@@ -166,54 +212,45 @@ struct NoteDetailView: View {
                 ScreenshotPreview(note: note)
                     .onTapGesture { showShotFullscreen = true }
 
-                ocrEditableBlock
-                    .padding(.top, 12)
+                Text("OCR · 识别文字，点击可编辑")
+                    .font(AppTheme.sans(10))
+                    .foregroundStyle(AppTheme.goldMuted)
+                    .padding(.top, 16)
+
+                TextField("", text: Binding(
+                    get: { note.sourceText ?? "" },
+                    set: { note.sourceText = $0 }
+                ), axis: .vertical)
+                .font(AppTheme.serif(17.5))
+                .foregroundStyle(AppTheme.sourceText)
+                .lineSpacing(17.5 * 1.05)
+                .focused($ocrFocused)
+                .padding(.top, 8)
             } else {
-                Text(note.sourceText ?? "")
-                    .font(AppTheme.serif(17))
-                    .foregroundStyle(AppTheme.sourceText)
-                    .lineSpacing(17)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                TextField("", text: Binding(
+                    get: { note.sourceText ?? "" },
+                    set: { note.sourceText = $0 }
+                ), axis: .vertical)
+                .font(AppTheme.serif(17))
+                .foregroundStyle(AppTheme.sourceText)
+                .lineSpacing(17)
             }
         }
         .padding(.vertical, 20)
         .padding(.horizontal, 18)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(AppTheme.sourceBlockBackground)
-        .clipShape(UnevenRoundedRectangle(topLeadingRadius: 0, bottomLeadingRadius: 0, bottomTrailingRadius: 12, topTrailingRadius: 12, style: .continuous))
+        .clipShape(UnevenRoundedRectangle(
+            topLeadingRadius: 0,
+            bottomLeadingRadius: 0,
+            bottomTrailingRadius: 12,
+            topTrailingRadius: 12,
+            style: .continuous
+        ))
         .overlay(alignment: .leading) {
             Rectangle()
                 .fill(AppTheme.gold)
                 .frame(width: 2.5)
-        }
-    }
-
-    private var ocrEditableBlock: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .top, spacing: 6) {
-                Text("OCR · 可编辑")
-                    .font(AppTheme.sans(10))
-                    .foregroundStyle(AppTheme.goldMuted)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 1)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 4)
-                            .stroke(AppTheme.ocrBorder, lineWidth: 0.5)
-                    )
-
-                TextField("", text: Binding(
-                    get: { note.sourceText ?? "" },
-                    set: { note.sourceText = $0 }
-                ), axis: .vertical)
-                .font(AppTheme.sans(12))
-                .foregroundStyle(Color(hex: 0x8A8378))
-                .lineLimit(1...8)
-                .focused($ocrFocused)
-            }
-
-            Text("点击截图可全屏查看 · OCR 文本可编辑")
-                .font(AppTheme.sans(10))
-                .foregroundStyle(AppTheme.ocrHint)
         }
     }
 
@@ -257,7 +294,7 @@ struct NoteDetailView: View {
     private var thoughtsSection: some View {
         let items = note.sortedThoughts
         if items.isEmpty && !isComposing {
-            Text("还没有想法。点下面的「新增想法」，写一句或说一句。")
+            Text("还没有想法。点下方「新增想法」，写一句或说一句。")
                 .font(AppTheme.sans(13))
                 .foregroundStyle(AppTheme.goldMuted)
                 .padding(.vertical, 10)
@@ -275,41 +312,11 @@ struct NoteDetailView: View {
                         editingThoughtID = thought.id
                         editDraft = thought.text
                     },
-                    onCommit: {
-                        commitEdit(of: thought)
-                    }
+                    onCommit: { commitEdit(of: thought) }
                 )
                 .id(thought.id)
             }
         }
-    }
-
-    private var addThoughtButton: some View {
-        Button {
-            commitCurrentEditIfNeeded()
-            composerDraft = ""
-            composerIsVoice = false
-            withAnimation(.easeInOut(duration: 0.15)) {
-                isComposing = true
-            }
-        } label: {
-            HStack(spacing: 8) {
-                Image(systemName: "plus")
-                    .font(.system(size: 13, weight: .semibold))
-                Text("新增想法")
-                    .font(AppTheme.sans(14))
-            }
-            .foregroundStyle(AppTheme.chipInk)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 15)
-            .background(Color.white.opacity(0.55))
-            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .strokeBorder(AppTheme.goldSoft, style: StrokeStyle(lineWidth: 1, dash: [5, 4]))
-            )
-        }
-        .buttonStyle(.plain)
     }
 
     private var composerBox: some View {
@@ -321,12 +328,6 @@ struct NoteDetailView: View {
                     .scrollContentBackground(.hidden)
                     .frame(minHeight: 52, maxHeight: 140)
                     .focused($composerFocused)
-                    .onChange(of: composerDraft) { _, _ in
-                        // 手动改字则视为键盘输入
-                        if composerIsVoice, !composerDraft.isEmpty {
-                            // 保留 voice 标记直到保存；用户继续编辑仍可 isVoice
-                        }
-                    }
 
                 if composerDraft.isEmpty {
                     Text("写下此刻的想法…")
@@ -342,38 +343,24 @@ struct NoteDetailView: View {
                 Text(composerIsVoice ? "语音转写可继续编辑" : "可打字，也可点麦克风说")
                     .font(AppTheme.sans(11))
                     .foregroundStyle(AppTheme.inkFaint)
-
                 Spacer()
-
-                HStack(spacing: 8) {
-                    Button {
-                        // M4 接真实录音；此处模拟就地转写，保证交互闭环
-                        insertMockVoiceTranscription()
-                    } label: {
-                        Image(systemName: "mic")
-                            .font(.system(size: 14, weight: .medium))
-                            .foregroundStyle(AppTheme.inkSecondary)
-                            .frame(width: 34, height: 34)
-                            .background(AppTheme.chipGrayFill)
-                            .clipShape(Circle())
-                    }
-                    .buttonStyle(.plain)
-
-                    Button {
-                        submitComposer()
-                    } label: {
-                        Text("保存")
-                            .font(AppTheme.sans(13))
-                            .foregroundStyle(AppTheme.cream)
-                            .padding(.horizontal, 18)
-                            .padding(.vertical, 8)
-                            .background(AppTheme.ink)
-                            .clipShape(Capsule())
-                            .opacity(composerDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.35 : 1)
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(composerDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                Button("取消") { closeComposer() }
+                    .font(AppTheme.sans(12))
+                    .foregroundStyle(AppTheme.inkMuted)
+                Button {
+                    submitComposer()
+                } label: {
+                    Text("保存")
+                        .font(AppTheme.sans(13))
+                        .foregroundStyle(AppTheme.cream)
+                        .padding(.horizontal, 18)
+                        .padding(.vertical, 8)
+                        .background(AppTheme.ink)
+                        .clipShape(Capsule())
+                        .opacity(composerDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.35 : 1)
                 }
+                .buttonStyle(.plain)
+                .disabled(composerDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
         }
         .padding(.horizontal, 12)
@@ -388,13 +375,67 @@ struct NoteDetailView: View {
         .shadow(color: AppTheme.chipInk.opacity(0.08), radius: 5, y: 2)
     }
 
+    /// §5.3：safeAreaInset 吸底，禁止 ZStack overlay
+    private var bottomBar: some View {
+        HStack(spacing: 10) {
+            Button {
+                commitCurrentEditIfNeeded()
+                composerDraft = ""
+                composerIsVoice = false
+                withAnimation(.easeInOut(duration: 0.15)) {
+                    isComposing = true
+                }
+            } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "plus")
+                        .font(.system(size: 13, weight: .semibold))
+                    Text("新增想法")
+                        .font(AppTheme.sans(14))
+                }
+                .foregroundStyle(AppTheme.chipInk)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 13)
+                .background(Color(hex: 0xFFFDF7).opacity(0.94))
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .strokeBorder(AppTheme.goldSoft, style: StrokeStyle(lineWidth: 1, dash: [5, 4]))
+                )
+            }
+            .buttonStyle(.plain)
+
+            Button {
+                // M4：沉浸式录音；现用就地模拟保证交互
+                commitCurrentEditIfNeeded()
+                composerIsVoice = true
+                composerDraft = "这段话说的其实就是：不必记全，留住此刻的触动就够了。"
+                withAnimation { isComposing = true }
+            } label: {
+                Image(systemName: "mic")
+                    .font(.system(size: 17, weight: .medium))
+                    .foregroundStyle(AppTheme.cream)
+                    .frame(width: 46, height: 46)
+                    .background(AppTheme.ink)
+                    .clipShape(Circle())
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.horizontal, 18)
+        .padding(.top, 10)
+        .padding(.bottom, 10)
+        .background(
+            AppTheme.detailBackground
+                .shadow(color: Color.black.opacity(0.04), radius: 8, y: -2)
+                .ignoresSafeArea(edges: .bottom)
+        )
+    }
+
     // MARK: - Actions
 
     private func submitComposer() {
         let v = composerDraft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !v.isEmpty else { return }
-        let thought = Thought(text: v, isVoice: composerIsVoice)
-        note.thoughts.append(thought)
+        note.thoughts.append(Thought(text: v, isVoice: composerIsVoice))
         try? modelContext.save()
         closeComposer()
     }
@@ -404,12 +445,6 @@ struct NoteDetailView: View {
         composerDraft = ""
         composerIsVoice = false
         composerFocused = false
-    }
-
-    private func insertMockVoiceTranscription() {
-        composerIsVoice = true
-        composerDraft = "这段话说的其实就是：不必记全，留住此刻的触动就够了。"
-        composerFocused = true
     }
 
     private func commitEdit(of thought: Thought) {
@@ -430,7 +465,7 @@ struct NoteDetailView: View {
     }
 }
 
-// MARK: - Thought row（可就地编辑）
+// MARK: - Thought row
 
 private struct ThoughtRow: View {
     @Bindable var thought: Thought
@@ -506,49 +541,67 @@ private struct ThoughtRow: View {
     }
 }
 
-// MARK: - Screenshot preview / fullscreen
+// MARK: - Screenshot · 74% 宽 × 172pt 高 + 放大图标
 
 struct ScreenshotPreview: View {
     let note: Note
-    var fillsWidth = true
 
     var body: some View {
-        Group {
-            if let path = note.imagePath, let image = ImageStore.load(relativePath: path) {
-                Image(uiImage: image)
-                    .resizable()
-                    .scaledToFit()
-                    .frame(maxWidth: .infinity)
-            } else {
-                VStack(spacing: 0) {
-                    Text(shotTitle)
-                        .font(AppTheme.sans(10))
-                        .foregroundStyle(AppTheme.goldMuted)
-                        .tracking(1)
-                        .padding(.bottom, 14)
+        GeometryReader { geo in
+            let cardWidth = min(geo.size.width * 0.74, 270)
+            HStack {
+                Spacer(minLength: 0)
+                ZStack(alignment: .bottomTrailing) {
+                    Group {
+                        if let path = note.imagePath, let image = ImageStore.load(relativePath: path) {
+                            Image(uiImage: image)
+                                .resizable()
+                                .scaledToFill()
+                        } else {
+                            VStack(spacing: 0) {
+                                Text("\(note.source) · \(note.bookTitle)")
+                                    .font(AppTheme.sans(8))
+                                    .foregroundStyle(AppTheme.goldMuted)
+                                    .tracking(1)
+                                    .padding(.bottom, 8)
+                                Text(note.sourceText ?? "")
+                                    .font(AppTheme.serif(11.5))
+                                    .foregroundStyle(AppTheme.shotText)
+                                    .lineSpacing(11.5 * 0.8)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .lineLimit(6)
+                            }
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 14)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                            .background(AppTheme.shotBackground)
+                        }
+                    }
+                    .frame(width: cardWidth, height: 172)
+                    .clipped()
 
-                    Text(note.sourceText ?? "")
-                        .font(AppTheme.serif(14.5))
-                        .foregroundStyle(AppTheme.shotText)
-                        .lineSpacing(14.5 * 0.9)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                    ZStack {
+                        Circle()
+                            .fill(Color(hex: 0x1E1C16).opacity(0.55))
+                            .frame(width: 26, height: 26)
+                        Image(systemName: "plus.magnifyingglass")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(AppTheme.cream)
+                    }
+                    .padding(8)
                 }
-                .padding(.horizontal, 24)
-                .padding(.top, 22)
-                .padding(.bottom, 26)
-                .frame(maxWidth: .infinity)
+                .frame(width: cardWidth, height: 172)
                 .background(AppTheme.shotBackground)
+                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .stroke(AppTheme.ocrBorder, lineWidth: 0.5)
+                )
+                .shadow(color: Color(hex: 0x3C341C).opacity(0.08), radius: 5, y: 2)
+                Spacer(minLength: 0)
             }
         }
-        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .stroke(AppTheme.ocrBorder, lineWidth: 0.5)
-        )
-    }
-
-    private var shotTitle: String {
-        "\(note.source) · \(note.bookTitle)"
+        .frame(height: 172)
     }
 }
 
@@ -565,7 +618,9 @@ private struct ScreenshotFullscreenView: View {
                     .scaledToFit()
                     .padding(20)
             } else {
-                ScreenshotPreview(note: note)
+                Text(note.sourceText ?? "")
+                    .font(AppTheme.serif(16))
+                    .foregroundStyle(AppTheme.cream)
                     .padding(30)
             }
         }
@@ -577,6 +632,7 @@ private struct ScreenshotFullscreenView: View {
 #Preview {
     NavigationStack {
         NoteDetailView(note: Note(
+            title: "把自己产品化",
             sourceText: "把自己产品化：找到独属于你的知识、热情和责任感的交集，然后放大它。",
             thoughts: [
                 Thought(text: "产品化 = 代码 + 媒体", isVoice: false)
