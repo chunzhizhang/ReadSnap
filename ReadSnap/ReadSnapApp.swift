@@ -12,20 +12,37 @@ import SwiftData
 struct ReadSnapApp: App {
     var sharedModelContainer: ModelContainer = {
         let schema = Schema([
-            Item.self,
+            Note.self,
+            Thought.self,
         ])
-        let modelConfiguration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: false)
+        let configuration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: false)
 
         do {
-            return try ModelContainer(for: schema, configurations: [modelConfiguration])
+            return try ModelContainer(for: schema, configurations: [configuration])
         } catch {
-            fatalError("Could not create ModelContainer: \(error)")
+            // 模板工程 Item 模型切换到 Note/Thought 时，旧 store 可能不兼容；清掉后重建
+            let url = configuration.url
+            try? FileManager.default.removeItem(at: url)
+            let wal = URL(fileURLWithPath: url.path + "-wal")
+            let shm = URL(fileURLWithPath: url.path + "-shm")
+            try? FileManager.default.removeItem(at: wal)
+            try? FileManager.default.removeItem(at: shm)
+
+            do {
+                return try ModelContainer(for: schema, configurations: [configuration])
+            } catch {
+                fatalError("Could not create ModelContainer: \(error)")
+            }
         }
     }()
 
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            NoteListView()
+                .preferredColorScheme(.light)
+                .onAppear {
+                    SampleData.seedIfNeeded(context: sharedModelContainer.mainContext)
+                }
         }
         .modelContainer(sharedModelContainer)
     }
