@@ -4,8 +4,8 @@ import UniformTypeIdentifiers
 import ImageIO
 import ReadSnapShareSupport
 
-/// 轻量 Share Extension：贴底半屏；可在扩展内录 m4a。
-/// 禁止 OCR / SFSpeechRecognizer / SwiftData（转写在主 App）。
+/// 轻量 Share Extension：贴底半屏，仅文本输入 + 保存。
+/// 禁止 OCR / AVAudioRecorder / SFSpeechRecognizer / SwiftData。
 final class ShareViewController: UIViewController {
     private var panelHost: UIHostingController<SharePanelView>?
     private var dimmingView: UIControl?
@@ -14,7 +14,6 @@ final class ShareViewController: UIViewController {
     private var draft = ""
     private var isBusy = false
     private var thoughtFocusTick = 0
-    private let recorder = ExtensionAudioRecorder()
 
     private enum PendingPayload {
         case loading
@@ -34,7 +33,7 @@ final class ShareViewController: UIViewController {
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        let targetHeight = min(max(panelHost?.view.intrinsicContentSize.height ?? 300, 260), view.bounds.height * 0.55)
+        let targetHeight = min(max(panelHost?.view.intrinsicContentSize.height ?? 300, 260), view.bounds.height * 0.48)
         let size = CGSize(width: view.bounds.width, height: targetHeight)
         if preferredContentSize != size {
             preferredContentSize = size
@@ -75,14 +74,13 @@ final class ShareViewController: UIViewController {
             host.view.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             host.view.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             bottom,
-            host.view.heightAnchor.constraint(lessThanOrEqualTo: view.heightAnchor, multiplier: 0.55),
+            host.view.heightAnchor.constraint(lessThanOrEqualTo: view.heightAnchor, multiplier: 0.48),
         ])
         host.didMove(toParent: self)
         panelHost = host
     }
 
     @objc private func dimmingTapped() {
-        if recorder.isRecording { return }
         if thoughtFocusTick > 0 {
             thoughtFocusTick = 0
             render()
@@ -111,7 +109,6 @@ final class ShareViewController: UIViewController {
             ),
             isBusy: isBusy,
             requestFocus: thoughtFocusTick > 0,
-            recorder: recorder,
             onEditingBegan: { [weak self] in
                 self?.thoughtFocusTick = 1
             },
@@ -253,7 +250,6 @@ final class ShareViewController: UIViewController {
         isBusy = true
         render()
 
-        let audioURL = recorder.prepareFileForSave()
         let split = ShareSmartSplit.split(draft)
 
         do {
@@ -263,8 +259,7 @@ final class ShareViewController: UIViewController {
                     text,
                     hostAppName: host,
                     title: split.title,
-                    userThought: split.thought,
-                    audioFileURL: audioURL
+                    userThought: split.thought
                 )
             case .image(let data, let ext, _, let host):
                 _ = try ShareInbox.enqueueImageData(
@@ -272,15 +267,13 @@ final class ShareViewController: UIViewController {
                     fileExtension: ext,
                     hostAppName: host,
                     title: split.title,
-                    userThought: split.thought,
-                    audioFileURL: audioURL
+                    userThought: split.thought
                 )
             default:
                 isBusy = false
                 render()
                 return
             }
-            recorder.reset()
             complete()
         } catch {
             isBusy = false
@@ -290,7 +283,6 @@ final class ShareViewController: UIViewController {
     }
 
     private func cancel() {
-        recorder.reset()
         extensionContext?.completeRequest(returningItems: nil, completionHandler: nil)
     }
 

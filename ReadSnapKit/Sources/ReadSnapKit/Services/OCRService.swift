@@ -20,7 +20,8 @@ public enum OCRService {
                 }
                 let observations = (request.results as? [VNRecognizedTextObservation]) ?? []
                 let lines = observations.compactMap { $0.topCandidates(1).first?.string }
-                let text = lines.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+                // Vision 纯文本 → cleanOCRText → 供写入 Note.sourceText
+                let text = lines.joined(separator: "\n").cleanOCRText()
                 if text.isEmpty {
                     continuation.resume(throwing: OCRError.emptyResult)
                 } else {

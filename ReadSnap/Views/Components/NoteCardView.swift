@@ -13,20 +13,19 @@ struct NoteCardView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            // 标签行（最多 3 个）
-            ChipFlowLayout(spacing: 6) {
-                ChipView(text: "#\(note.bookTitle)", style: .book)
-                if !note.source.isEmpty {
-                    ChipView(text: "#\(note.source)", style: .source)
+            if !note.displayTags.isEmpty {
+                ChipFlowLayout(spacing: 6) {
+                    ForEach(Array(note.displayTags.enumerated()), id: \.offset) { index, tag in
+                        ChipView(
+                            text: "#\(tag)",
+                            style: style(for: tag, index: index)
+                        )
+                    }
                 }
-                if note.isScreenshot {
-                    ChipView(text: "#截图", style: .badge)
-                }
+                .padding(.trailing, isSelecting ? 30 : 0)
+                .padding(.bottom, 8)
             }
-            .padding(.trailing, isSelecting ? 30 : 0)
-            .padding(.bottom, 8)
 
-            // 标题：15pt 中等字重，语音带话筒
             HStack(alignment: .top, spacing: 6) {
                 if note.titleIsFromVoice {
                     Image(systemName: "mic")
@@ -34,17 +33,22 @@ struct NoteCardView: View {
                         .foregroundStyle(AppTheme.voiceIconInk)
                         .padding(.top, 3)
                 }
-                Text(note.displayTitle)
-                    .font(AppTheme.sans(15, weight: .medium))
-                    .foregroundStyle(AppTheme.ink)
-                    .lineSpacing(15 * 0.5)
-                    .multilineTextAlignment(.leading)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                if note.displayTitle.isEmpty {
+                    Text("纯图片")
+                        .font(AppTheme.sans(15, weight: .medium))
+                        .foregroundStyle(AppTheme.inkFaint)
+                } else {
+                    Text(note.displayTitle)
+                        .font(AppTheme.sans(15, weight: .medium))
+                        .foregroundStyle(AppTheme.ink)
+                        .lineSpacing(15 * 0.5)
+                        .multilineTextAlignment(.leading)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
             }
             .padding(.trailing, isSelecting ? 28 : 0)
             .padding(.bottom, 5)
 
-            // 摘要：浅灰 13pt，最多 2 行
             if !note.cardSummary.isEmpty {
                 Text(note.cardSummary)
                     .font(AppTheme.sans(13))
@@ -81,6 +85,12 @@ struct NoteCardView: View {
             }
         }
         .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+
+    private func style(for tag: String, index: Int) -> ChipView.Style {
+        if tag == "截图" { return .badge }
+        if index == 0 { return .book }
+        return .source
     }
 
     private var thoughtLabel: String {

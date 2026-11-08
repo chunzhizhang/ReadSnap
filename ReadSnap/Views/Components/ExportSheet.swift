@@ -153,7 +153,8 @@ enum NoteExporter {
         notes.map { note in
             var lines: [String] = []
             let date = DateFormatters.noteCard.string(from: note.createdAt)
-            lines.append("## \(date) · \(note.bookTitle) · 来自 \(note.source)")
+            let book = note.bookTitle ?? (note.displayTitle.isEmpty ? "纯图片" : note.displayTitle)
+            lines.append("## \(date) · \(book) · 来自 \(note.source)")
             if note.isScreenshot, let path = note.imagePath {
                 lines.append("> 原文（截图已附：\(path.components(separatedBy: "/").last ?? path)）")
             } else {
@@ -176,7 +177,8 @@ enum NoteExporter {
     static func plainText(for notes: [Note]) -> String {
         notes.map { note in
             var lines: [String] = []
-            lines.append("\(DateFormatters.noteCard.string(from: note.createdAt)) · \(note.bookTitle) · 来自 \(note.source)")
+            let book = note.bookTitle ?? (note.displayTitle.isEmpty ? "纯图片" : note.displayTitle)
+            lines.append("\(DateFormatters.noteCard.string(from: note.createdAt)) · \(book) · 来自 \(note.source)")
             lines.append(String(repeating: "—", count: 24))
             if let text = note.sourceText, !text.isEmpty {
                 lines.append(text)

@@ -18,6 +18,8 @@ public struct ShareInboxItem: Codable, Identifiable, Equatable, Sendable {
     /// 智能切分后的标题（≤15 字）
     public let title: String?
     public let userThought: String?
+    /// 扩展无法录音时：标记主 App 打开后补录
+    public let wantsVoiceCapture: Bool
 
     public init(
         id: UUID = UUID(),
@@ -28,7 +30,8 @@ public struct ShareInboxItem: Codable, Identifiable, Equatable, Sendable {
         audioRelativePath: String? = nil,
         hostAppName: String? = nil,
         title: String? = nil,
-        userThought: String? = nil
+        userThought: String? = nil,
+        wantsVoiceCapture: Bool = false
     ) {
         self.id = id
         self.createdAt = createdAt
@@ -39,6 +42,26 @@ public struct ShareInboxItem: Codable, Identifiable, Equatable, Sendable {
         self.hostAppName = hostAppName
         self.title = title
         self.userThought = userThought
+        self.wantsVoiceCapture = wantsVoiceCapture
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case id, createdAt, kind, text, imageRelativePath, audioRelativePath
+        case hostAppName, title, userThought, wantsVoiceCapture
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        createdAt = try c.decode(Date.self, forKey: .createdAt)
+        kind = try c.decode(Kind.self, forKey: .kind)
+        text = try c.decodeIfPresent(String.self, forKey: .text)
+        imageRelativePath = try c.decodeIfPresent(String.self, forKey: .imageRelativePath)
+        audioRelativePath = try c.decodeIfPresent(String.self, forKey: .audioRelativePath)
+        hostAppName = try c.decodeIfPresent(String.self, forKey: .hostAppName)
+        title = try c.decodeIfPresent(String.self, forKey: .title)
+        userThought = try c.decodeIfPresent(String.self, forKey: .userThought)
+        wantsVoiceCapture = try c.decodeIfPresent(Bool.self, forKey: .wantsVoiceCapture) ?? false
     }
 }
 
@@ -46,6 +69,7 @@ public enum ShareInbox {
     public static let queueKey = "pendingShareInboxItems"
     public static let debugLogKey = "shareExtensionDebugLog"
     public static let transcriptionDoneCategory = "READSNAP_TRANSCRIPTION_DONE"
+    public static let voicePendingCategory = "READSNAP_VOICE_PENDING"
 
     // MARK: - Debug
 
@@ -71,19 +95,22 @@ public enum ShareInbox {
         hostAppName: String?,
         title: String? = nil,
         userThought: String? = nil,
-        audioFileURL: URL? = nil
+        audioFileURL: URL? = nil,
+        wantsVoiceCapture: Bool = false
     ) throws -> UUID {
         let audioPath = try moveAudioIntoInboxIfNeeded(audioFileURL)
+        let deferVoice = wantsVoiceCapture && audioPath == nil
         let item = ShareInboxItem(
             kind: .text,
             text: text,
             audioRelativePath: audioPath,
             hostAppName: hostAppName,
             title: normalized(title),
-            userThought: normalized(userThought)
+            userThought: normalized(userThought),
+            wantsVoiceCapture: deferVoice
         )
         try append(item)
-        appendDebug("enqueue text id=\(item.id) title=\(title ?? "nil") audio=\(audioPath ?? "nil")")
+        appendDebug("enqueue text id=\(item.id) audio=\(audioPath ?? "nil") deferVoice=\(deferVoice)")
         return item.id
     }
 
@@ -94,7 +121,8 @@ public enum ShareInbox {
         hostAppName: String?,
         title: String? = nil,
         userThought: String? = nil,
-        audioFileURL: URL? = nil
+        audioFileURL: URL? = nil,
+        wantsVoiceCapture: Bool = false
     ) throws -> UUID {
         guard let dir = AppGroup.inboxDirectory else {
             appendDebug("enqueue image FAILED: no App Group container")
@@ -105,16 +133,18 @@ public enum ShareInbox {
         try data.write(to: url, options: .atomic)
 
         let audioPath = try moveAudioIntoInboxIfNeeded(audioFileURL)
+        let deferVoice = wantsVoiceCapture && audioPath == nil
         let item = ShareInboxItem(
             kind: .image,
             imageRelativePath: "ShareInbox/\(name)",
             audioRelativePath: audioPath,
             hostAppName: hostAppName,
             title: normalized(title),
-            userThought: normalized(userThought)
+            userThought: normalized(userThought),
+            wantsVoiceCapture: deferVoice
         )
         try append(item)
-        appendDebug("enqueue image id=\(item.id) title=\(title ?? "nil") audio=\(audioPath ?? "nil")")
+        appendDebug("enqueue image id=\(item.id) audio=\(audioPath ?? "nil") deferVoice=\(deferVoice)")
         return item.id
     }
 

@@ -1,0 +1,125 @@
+import Foundation
+
+public extension String {
+    /// Vision OCR 原文清洗：去网文 UI 噪音 → 合并软折行 → 压缩空行。
+    /// 清洗结果应写入 `Note.sourceText`。
+    func cleanOCRText() -> String {
+        // 1) 统一换行
+        let normalized = replacingOccurrences(of: "\r\n", with: "\n")
+            .replacingOccurrences(of: "\r", with: "\n")
+
+        // 2) 按行过滤无意义内容（第X章、得X金币、时间条等）
+        let rawLines = normalized.components(separatedBy: "\n")
+        let kept: [String] = rawLines.compactMap { line in
+            let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty else { return nil }
+            let stripped = Self.stripInlineNoise(trimmed)
+            guard !stripped.isEmpty else { return nil }
+            guard !Self.isJunkOCRLine(stripped) else { return nil }
+            return stripped
+        }
+
+        // 3) 未以句末标点结尾的折行合并（去掉中间的 \n）
+        var paragraphs: [String] = []
+        var current = ""
+        for line in kept {
+            if current.isEmpty {
+                current = line
+                continue
+            }
+            if Self.endsWithSentenceTerminator(current) {
+                paragraphs.append(current)
+                current = line
+            } else {
+                // 软折行：直接拼接成完整句子/段落
+                current += line
+            }
+        }
+        if !current.isEmpty {
+            paragraphs.append(current)
+        }
+
+        // 4) 段落之间单换行；再压掉连续空行
+        var text = paragraphs.joined(separator: "\n")
+        if let regex = try? NSRegularExpression(pattern: #"\n{2,}"#) {
+            let range = NSRange(text.startIndex..., in: text)
+            text = regex.stringByReplacingMatches(in: text, range: range, withTemplate: "\n")
+        }
+        return text.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// 是否仍像未清洗的网文 OCR（用于打开旧笔记时补洗）
+    var looksLikeDirtyOCR: Bool {
+        if contains("金币") { return true }
+        if range(of: #"第\s*\d+\s*章"#, options: .regularExpression) != nil { return true }
+        if range(of: #"得\s*\d+\s*金币"#, options: .regularExpression) != nil { return true }
+        if contains("\n\n\n") { return true }
+        // 大量短行、很少句末标点 → 多半是软折行未合并
+        let lines = components(separatedBy: "\n").filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
+        if lines.count >= 6 {
+            let terminated = lines.filter { Self.endsWithSentenceTerminator($0) }.count
+            if terminated * 3 < lines.count { return true }
+        }
+        return false
+    }
+
+    // MARK: - Helpers
+
+    private static let sentenceTerminators: Set<Character> = [
+        "。", "！", "？", "!", "?", "…", "」", "』", "”", "\"",
+    ]
+
+    private static func endsWithSentenceTerminator(_ s: String) -> Bool {
+        guard let last = s.trimmingCharacters(in: .whitespacesAndNewlines).last else { return false }
+        return sentenceTerminators.contains(last)
+    }
+
+    private static func isJunkOCRLine(_ s: String) -> Bool {
+        // 第X章 / 章节标题行
+        if s.range(of: #"第\s*\d+\s*章"#, options: .regularExpression) != nil { return true }
+        // 得X金币 / 含金币的 UI 行
+        if s.range(of: #"得\s*\d+\s*金币"#, options: .regularExpression) != nil { return true }
+        if s.contains("金币") { return true }
+        // 〈…〉 顶栏
+        if s.contains("〈") || s.contains("〉") { return true }
+        // 纯时间 / 时间+少量符号
+        if s.range(of: #"^\d{1,2}:\d{2}$"#, options: .regularExpression) != nil { return true }
+        if s.range(of: #"^\d{1,2}:\d{2}\s*.{0,4}$"#, options: .regularExpression) != nil { return true }
+        // 阅读进度 1195/10894
+        if s.range(of: #"^\d+\s*/\s*\d+$"#, options: .regularExpression) != nil { return true }
+        // 过短且无汉字
+        let han = s.unicodeScalars.filter { (0x4E00...0x9FFF).contains($0.value) }.count
+        if han == 0, s.count <= 8 { return true }
+        return false
+    }
+
+    private static func stripInlineNoise(_ s: String) -> String {
+        var result = s
+        let patterns = [
+            #"\(\d+\s*$"#,
+            #"\(\d+\)"#,
+            #"[（(]\s*\d+\s*[)）]"#,
+            #"[“\"]?[⑥⑦⑧⑨①②③④⑤⑩]\s*$"#,
+            #"[（(][A-Za-z®]+[)）]?\s*$"#,
+        ]
+        for pattern in patterns {
+            guard let regex = try? NSRegularExpression(pattern: pattern) else { continue }
+            let range = NSRange(result.startIndex..., in: result)
+            result = regex.stringByReplacingMatches(in: result, range: range, withTemplate: "")
+        }
+        return result
+            .replacingOccurrences(of: "  ", with: " ")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+}
+
+/// 兼容旧调用点
+public enum OCRTextCleaner {
+    public static func clean(_ raw: String) -> String {
+        raw.cleanOCRText()
+    }
+
+    public static func looksDirty(_ text: String) -> Bool {
+        text.looksLikeDirtyOCR
+    }
+}

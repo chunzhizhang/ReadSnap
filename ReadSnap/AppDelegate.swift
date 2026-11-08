@@ -14,13 +14,19 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         let center = UNUserNotificationCenter.current()
         center.delegate = self
 
-        let category = UNNotificationCategory(
+        let transcription = UNNotificationCategory(
             identifier: ShareInbox.transcriptionDoneCategory,
             actions: [],
             intentIdentifiers: [],
             options: []
         )
-        center.setNotificationCategories([category])
+        let voicePending = UNNotificationCategory(
+            identifier: ShareInbox.voicePendingCategory,
+            actions: [],
+            intentIdentifiers: [],
+            options: []
+        )
+        center.setNotificationCategories([transcription, voicePending])
 
         center.requestAuthorization(options: [.alert, .sound, .badge]) { granted, error in
             ShareInbox.appendDebug(

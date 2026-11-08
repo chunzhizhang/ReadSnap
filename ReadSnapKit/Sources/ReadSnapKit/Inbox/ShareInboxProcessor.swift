@@ -42,7 +42,7 @@ public enum ShareInboxProcessor {
                 createdAt: item.createdAt,
                 title: item.title,
                 sourceText: text,
-                tags: inferred.tags.isEmpty ? ["未命名摘录"] : inferred.tags,
+                tags: inferred.tags,
                 source: inferred.sourceName
             )
             context.insert(note)
@@ -56,7 +56,8 @@ public enum ShareInboxProcessor {
 
             var ocrText = ""
             if let image = UIImage(contentsOfFile: fileURL.path) {
-                ocrText = (try? await OCRService.recognize(image: image)) ?? ""
+                // recognize 内部已 cleanOCRText；再兜底一次保证入库干净
+                ocrText = ((try? await OCRService.recognize(image: image)) ?? "").cleanOCRText()
             }
 
             let permanentPath = try ImageStore.promoteFromInbox(relativePath: relative)
@@ -70,17 +71,17 @@ public enum ShareInboxProcessor {
             note = Note(
                 createdAt: item.createdAt,
                 title: item.title,
-                sourceText: ocrText.isEmpty ? "（未能识别文字，可手动编辑）" : ocrText,
+                sourceText: ocrText.isEmpty ? nil : ocrText,
                 imagePath: permanentPath,
-                tags: inferred.tags.isEmpty ? ["未命名截图"] : inferred.tags,
+                tags: inferred.tags,
                 source: inferred.sourceName
             )
             context.insert(note)
         }
 
         if note.title == nil || note.title?.isEmpty == true {
-            // 无面板标题时，从原文兜底切一段
-            if let src = note.sourceText, !src.isEmpty {
+            // 无面板标题时，从有效原文兜底；纯图不硬塞「未命名」
+            if let src = note.sourceText, !src.isEmpty, !src.hasPrefix("（未能") {
                 note.title = SmartSplit.split(src).title
             }
         }
@@ -94,6 +95,11 @@ public enum ShareInboxProcessor {
         } else if let thought = item.userThought?.trimmingCharacters(in: .whitespacesAndNewlines),
                   !thought.isEmpty {
             note.thoughts.append(Thought(text: thought, isVoice: false))
+        }
+
+        // 扩展麦克风被系统拦截时：标记主 App 补录
+        if item.wantsVoiceCapture, note.audioPath == nil {
+            note.needsInAppVoice = true
         }
 
         return note

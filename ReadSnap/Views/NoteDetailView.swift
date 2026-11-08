@@ -22,6 +22,7 @@ struct NoteDetailView: View {
     @State private var editDraft = ""
     @State private var isEditingTitle = false
     @State private var titleDraft = ""
+    @State private var ocrExpanded = false
     @FocusState private var ocrFocused: Bool
     @FocusState private var composerFocused: Bool
     @FocusState private var editingFocused: Bool
@@ -85,6 +86,10 @@ struct NoteDetailView: View {
                         editingFocused = true
                     }
                 }
+            }
+            .onAppear { scrubExistingOCRIfNeeded() }
+            .onChange(of: ocrFocused) { _, focused in
+                if focused { ocrExpanded = true }
             }
         }
         .navigationBarBackButtonHidden(true)
@@ -155,9 +160,9 @@ struct NoteDetailView: View {
 
     private var tagsRow: some View {
         HStack(spacing: 8) {
-            ChipView(text: "#\(note.bookTitle)", style: .detail)
-            if !note.source.isEmpty {
-                ChipView(text: "#来自\(note.source)", style: .detail)
+            ForEach(Array(note.displayTags.enumerated()), id: \.offset) { _, tag in
+                let label = tag == "截图" ? "#截图" : (tag.hasPrefix("《") ? "#\(tag)" : "#\(tag)")
+                ChipView(text: label, style: .detail)
             }
             Spacer(minLength: 0)
         }
@@ -183,10 +188,10 @@ struct NoteDetailView: View {
                             .foregroundStyle(AppTheme.voiceIconInk)
                             .padding(.top, 6)
                     }
-                    Text(note.displayTitle)
+                    Text(note.displayTitle.isEmpty ? "纯图片" : note.displayTitle)
                         .font(AppTheme.sans(20, weight: .medium))
-                        .foregroundStyle(AppTheme.ink)
-                        .lineSpacing(20 * 0.5)
+                        .foregroundStyle(note.displayTitle.isEmpty ? AppTheme.inkFaint : AppTheme.ink)
+                        .lineSpacing(6)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .onTapGesture {
                             titleDraft = note.title ?? note.displayTitle
@@ -212,20 +217,20 @@ struct NoteDetailView: View {
                 ScreenshotPreview(note: note)
                     .onTapGesture { showShotFullscreen = true }
 
-                Text("OCR · 识别文字，点击可编辑")
-                    .font(AppTheme.sans(10))
-                    .foregroundStyle(AppTheme.goldMuted)
-                    .padding(.top, 16)
+                if let text = note.sourceText, !text.isEmpty {
+                    Text("OCR · 识别文字，点击可编辑")
+                        .font(AppTheme.sans(10))
+                        .foregroundStyle(AppTheme.goldMuted)
+                        .padding(.top, 16)
 
-                TextField("", text: Binding(
-                    get: { note.sourceText ?? "" },
-                    set: { note.sourceText = $0 }
-                ), axis: .vertical)
-                .font(AppTheme.serif(17.5))
-                .foregroundStyle(AppTheme.sourceText)
-                .lineSpacing(17.5 * 1.05)
-                .focused($ocrFocused)
-                .padding(.top, 8)
+                    ocrBody(text: text)
+                        .padding(.top, 8)
+                } else {
+                    Text("未识别到可用文字 · 可点截图查看原图")
+                        .font(AppTheme.sans(12))
+                        .foregroundStyle(AppTheme.inkFaint)
+                        .padding(.top, 14)
+                }
             } else {
                 TextField("", text: Binding(
                     get: { note.sourceText ?? "" },
@@ -233,7 +238,7 @@ struct NoteDetailView: View {
                 ), axis: .vertical)
                 .font(AppTheme.serif(17))
                 .foregroundStyle(AppTheme.sourceText)
-                .lineSpacing(17)
+                .lineSpacing(6)
             }
         }
         .padding(.vertical, 20)
@@ -252,6 +257,76 @@ struct NoteDetailView: View {
                 .fill(AppTheme.gold)
                 .frame(width: 2.5)
         }
+    }
+
+    @ViewBuilder
+    private func ocrBody(text: String) -> some View {
+        let shouldCollapse = text.count > 100 && !ocrExpanded && !ocrFocused
+
+        VStack(alignment: .leading, spacing: 8) {
+            if shouldCollapse {
+                ZStack(alignment: .bottom) {
+                    Text(text)
+                        .font(AppTheme.serif(17.5))
+                        .foregroundStyle(AppTheme.sourceText)
+                        .lineSpacing(6)
+                        .lineLimit(3)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
+                        .onTapGesture {
+                            withAnimation { ocrExpanded = true }
+                        }
+
+                    LinearGradient(
+                        colors: [
+                            AppTheme.sourceBlockBackground.opacity(0),
+                            AppTheme.sourceBlockBackground.opacity(0.95),
+                            AppTheme.sourceBlockBackground
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                    .frame(height: 40)
+                    .allowsHitTesting(false)
+                }
+            } else {
+                TextField("", text: Binding(
+                    get: { note.sourceText ?? "" },
+                    set: { note.sourceText = $0 }
+                ), axis: .vertical)
+                .font(AppTheme.serif(17.5))
+                .foregroundStyle(AppTheme.sourceText)
+                .lineSpacing(6)
+                .focused($ocrFocused)
+            }
+
+            if text.count > 100 {
+                Button {
+                    withAnimation(.easeInOut(duration: 0.2)) {
+                        if ocrExpanded {
+                            ocrFocused = false
+                            ocrExpanded = false
+                        } else {
+                            ocrExpanded = true
+                        }
+                    }
+                } label: {
+                    Text(ocrExpanded || ocrFocused ? "收起原文" : "展开全文")
+                        .font(AppTheme.sans(12, weight: .medium))
+                        .foregroundStyle(AppTheme.chipInk)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    private func scrubExistingOCRIfNeeded() {
+        guard let raw = note.sourceText, raw.looksLikeDirtyOCR else { return }
+        let cleaned = raw.cleanOCRText()
+        guard cleaned != raw else { return }
+        note.sourceText = cleaned.isEmpty ? nil : cleaned
+        note.tags.removeAll { ["未命名", "未命名截图", "未命名摘录"].contains($0) }
+        try? modelContext.save()
     }
 
     // MARK: - Thoughts
@@ -545,13 +620,15 @@ private struct ThoughtRow: View {
 
 struct ScreenshotPreview: View {
     let note: Note
+    /// 长截图限高，保证首屏能看到 OCR
+    private let maxCardHeight: CGFloat = 260
 
     var body: some View {
         GeometryReader { geo in
             let cardWidth = min(geo.size.width * 0.74, 270)
             HStack {
                 Spacer(minLength: 0)
-                ZStack(alignment: .bottomTrailing) {
+                ZStack(alignment: .bottom) {
                     Group {
                         if let path = note.imagePath, let image = ImageStore.load(relativePath: path) {
                             Image(uiImage: image)
@@ -559,7 +636,7 @@ struct ScreenshotPreview: View {
                                 .scaledToFill()
                         } else {
                             VStack(spacing: 0) {
-                                Text("\(note.source) · \(note.bookTitle)")
+                                Text(placeholderCaption)
                                     .font(AppTheme.sans(8))
                                     .foregroundStyle(AppTheme.goldMuted)
                                     .tracking(1)
@@ -567,9 +644,9 @@ struct ScreenshotPreview: View {
                                 Text(note.sourceText ?? "")
                                     .font(AppTheme.serif(11.5))
                                     .foregroundStyle(AppTheme.shotText)
-                                    .lineSpacing(11.5 * 0.8)
+                                    .lineSpacing(4)
                                     .frame(maxWidth: .infinity, alignment: .leading)
-                                    .lineLimit(6)
+                                    .lineLimit(8)
                             }
                             .padding(.horizontal, 16)
                             .padding(.vertical, 14)
@@ -577,20 +654,32 @@ struct ScreenshotPreview: View {
                             .background(AppTheme.shotBackground)
                         }
                     }
-                    .frame(width: cardWidth, height: 172)
+                    .frame(width: cardWidth, height: maxCardHeight)
                     .clipped()
 
-                    ZStack {
-                        Circle()
-                            .fill(Color(hex: 0x1E1C16).opacity(0.55))
-                            .frame(width: 26, height: 26)
-                        Image(systemName: "plus.magnifyingglass")
-                            .font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(AppTheme.cream)
+                    // 底边渐隐：暗示还有更多，点放大镜看全图
+                    LinearGradient(
+                        colors: [.clear, Color(hex: 0x1E1C16).opacity(0.35)],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                    .frame(height: 48)
+                    .allowsHitTesting(false)
+
+                    HStack {
+                        Spacer()
+                        ZStack {
+                            Circle()
+                                .fill(Color(hex: 0x1E1C16).opacity(0.55))
+                                .frame(width: 26, height: 26)
+                            Image(systemName: "plus.magnifyingglass")
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundStyle(AppTheme.cream)
+                        }
+                        .padding(8)
                     }
-                    .padding(8)
                 }
-                .frame(width: cardWidth, height: 172)
+                .frame(width: cardWidth, height: maxCardHeight)
                 .background(AppTheme.shotBackground)
                 .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                 .overlay(
@@ -601,7 +690,13 @@ struct ScreenshotPreview: View {
                 Spacer(minLength: 0)
             }
         }
-        .frame(height: 172)
+        .frame(height: maxCardHeight)
+    }
+
+    private var placeholderCaption: String {
+        let book = note.bookTitle ?? ""
+        if book.isEmpty { return note.source.isEmpty ? "截图" : note.source }
+        return "\(note.source) · \(book)"
     }
 }
 

@@ -18,6 +18,8 @@ public final class Note {
     public var audioPath: String?
     /// 有 audio 入库时暂存键盘想法，转写完成后再写入 thoughts
     public var pendingKeyboardThought: String?
+    /// 扩展无法录音：主 App 打开后提示补录
+    public var needsInAppVoice: Bool = false
     /// 自动/手动标签（含书名等）
     public var tags: [String] = []
     /// 来源标识，如 "番茄小说" / "微信读书" / "随手记"
@@ -32,6 +34,7 @@ public final class Note {
         imagePath: String? = nil,
         audioPath: String? = nil,
         pendingKeyboardThought: String? = nil,
+        needsInAppVoice: Bool = false,
         tags: [String] = [],
         source: String = ""
     ) {
@@ -43,16 +46,29 @@ public final class Note {
         self.imagePath = imagePath
         self.audioPath = audioPath
         self.pendingKeyboardThought = pendingKeyboardThought
+        self.needsInAppVoice = needsInAppVoice
         self.tags = tags
         self.source = source
     }
 
-    public var bookTitle: String {
-        tags.first ?? "未命名"
+    private static let genericTagNames: Set<String> = [
+        "未命名", "未命名截图", "未命名摘录", "截图", "选中文本"
+    ]
+
+    public var bookTitle: String? {
+        tags.first { !Self.genericTagNames.contains($0) }
     }
 
     public var isScreenshot: Bool {
         imagePath != nil
+    }
+
+    /// 无有效标题/OCR 的纯截图
+    public var isPureImage: Bool {
+        guard isScreenshot else { return false }
+        let t = title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let src = sourceText?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return t.isEmpty && (src.isEmpty || src.hasPrefix("（未能"))
     }
 
     public var excerpt: String {
@@ -68,35 +84,60 @@ public final class Note {
         return thoughts.isEmpty
     }
 
-    /// 列表/详情展示用标题（含语音提炼回退）
+    /// 列表芯片：书名 / 来源 / 至多一个「截图」，去掉「未命名*」重复
+    public var displayTags: [String] {
+        var result: [String] = []
+        for raw in tags {
+            let t = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !t.isEmpty, !Self.genericTagNames.contains(t) else { continue }
+            if !result.contains(t) { result.append(t) }
+        }
+        let src = source.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !src.isEmpty, !Self.genericTagNames.contains(src), !result.contains(src) {
+            result.append(src)
+        }
+        if isScreenshot, !result.contains("截图") {
+            // 有书名/来源时仍可带一个截图标记；纯图则只留这一个
+            if result.isEmpty || result.count < 3 {
+                result.append("截图")
+            }
+        }
+        return Array(result.prefix(3))
+    }
+
+    /// 列表/详情展示用标题；纯图返回空，由 UI 显示「纯图片」
     public var displayTitle: String {
         if let title, !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            return String(title.prefix(15))
+            let t = title.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !Self.genericTagNames.contains(t) {
+                return String(t.prefix(15))
+            }
         }
         if let voice = sortedThoughts.first(where: \.isVoice)?
             .text.trimmingCharacters(in: .whitespacesAndNewlines),
            !voice.isEmpty {
             return String(voice.prefix(15))
         }
-        if let src = sourceText?.trimmingCharacters(in: .whitespacesAndNewlines), !src.isEmpty {
+        if let src = sourceText?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !src.isEmpty, !src.hasPrefix("（未能") {
             return String(src.prefix(15))
         }
-        return bookTitle
+        return ""
     }
 
-    /// 标题是否来自语音想法（用于话筒图标）
     public var titleIsFromVoice: Bool {
         let t = title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         if !t.isEmpty { return false }
         return sortedThoughts.contains(where: \.isVoice)
     }
 
-    /// 卡片摘要：优先最新想法，否则原文；最多两行由 View 限制
     public var cardSummary: String {
         if let latest = sortedThoughts.last?.text.trimmingCharacters(in: .whitespacesAndNewlines),
            !latest.isEmpty {
             return latest
         }
-        return sourceText?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let src = sourceText?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if src.hasPrefix("（未能") { return "" }
+        return src
     }
 }

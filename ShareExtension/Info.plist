@@ -4,8 +4,6 @@
 <dict>
 	<key>CFBundleDisplayName</key>
 	<string>ReadSnap</string>
-	<key>NSMicrophoneUsageDescription</key>
-	<string>用于在分享时直接录制语音想法，音频仅保存在本机 App Group，不上传。</string>
 	<key>NSExtension</key>
 	<dict>
 		<key>NSExtensionAttributes</key>

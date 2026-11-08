@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-/// 对齐 DEV-SPEC §5.2 / 原型「分享扩展面板」三态
+/// 分享扩展半屏面板：缩略图 + 一框两用文本 + 保存（无录音，扩展无权用麦克风）。
 struct SharePanelView: View {
     enum Preview {
         case text(String)
@@ -14,7 +14,6 @@ struct SharePanelView: View {
     @Binding var draft: String
     var isBusy: Bool
     var requestFocus: Bool
-    @ObservedObject var recorder: ExtensionAudioRecorder
     var onEditingBegan: () -> Void
     var onSave: () -> Void
     var onCancel: () -> Void
@@ -57,26 +56,7 @@ struct SharePanelView: View {
             .padding(.horizontal, 20)
             .padding(.bottom, 10)
 
-            // 录音中状态行
-            if case .recording(let seconds) = recorder.phase {
-                HStack(spacing: 7) {
-                    Circle()
-                        .fill(Color(hex: 0xD64545))
-                        .frame(width: 7, height: 7)
-                    Text(format(seconds))
-                        .font(.system(size: 12, weight: .semibold).monospacedDigit())
-                        .foregroundStyle(Color(hex: 0xA32D2D))
-                    Text("正在录音 · 本地转写，不联网")
-                        .font(.system(size: 10.5))
-                        .foregroundStyle(Color(hex: 0xB98A87))
-                    Spacer(minLength: 0)
-                }
-                .padding(.horizontal, 20)
-                .padding(.bottom, 10)
-            }
-
-            // 主行：缩略图 | 输入 | 麦克风
-            HStack(alignment: .center, spacing: 10) {
+            HStack(alignment: .top, spacing: 10) {
                 if case .image(let image) = preview {
                     Image(uiImage: image)
                         .resizable()
@@ -87,24 +67,12 @@ struct SharePanelView: View {
                             RoundedRectangle(cornerRadius: 10, style: .continuous)
                                 .stroke(Color(hex: 0xE3D6AC), lineWidth: 0.5)
                         )
-                        .opacity(recorder.isRecording ? 0.5 : 1)
                 }
 
                 inputField
-                    .opacity(recorder.isRecording ? 0.5 : 1)
-
-                micButton
             }
             .padding(.horizontal, 20)
 
-            // 已录音提示条
-            if case .recorded(let seconds) = recorder.phase {
-                recordedBanner(seconds: seconds)
-                    .padding(.horizontal, 20)
-                    .padding(.top, 8)
-            }
-
-            // 智能切分预览
             splitPreview
                 .padding(.horizontal, 20)
                 .padding(.top, 8)
@@ -118,28 +86,18 @@ struct SharePanelView: View {
                     .padding(.top, 6)
             }
 
-            if case .failed(let message) = recorder.phase {
-                Text(message)
-                    .font(.system(size: 12))
-                    .foregroundStyle(.red.opacity(0.85))
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 20)
-                    .padding(.top, 6)
-            }
-
-            // 整宽保存
             Button(action: onSave) {
                 HStack(spacing: 8) {
                     if isBusy {
                         ProgressView().tint(Color(hex: 0xFAEEDA))
                     }
-                    Text(saveTitle)
+                    Text(isBusy ? "保存中…" : "保存")
                         .font(.system(size: 15, weight: .medium))
                 }
                 .frame(maxWidth: .infinity)
                 .frame(height: 50)
                 .foregroundStyle(Color(hex: 0xFAEEDA))
-                .background(recorder.isRecording ? Color(hex: 0xA32D2D) : Color(hex: 0x2C2C2A))
+                .background(Color(hex: 0x2C2C2A))
                 .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
             }
             .buttonStyle(.plain)
@@ -202,60 +160,6 @@ struct SharePanelView: View {
         )
     }
 
-    private var micButton: some View {
-        Button {
-            recorder.toggleOrStart()
-        } label: {
-            ZStack {
-                Circle()
-                    .fill(recorder.isRecording ? Color(hex: 0xD64545) : Color(hex: 0x2C2C2A))
-                    .frame(width: 42, height: 42)
-                    .shadow(
-                        color: recorder.isRecording ? Color(hex: 0xD64545).opacity(0.15) : .clear,
-                        radius: 4
-                    )
-                Image(systemName: recorder.isRecording ? "stop.fill" : "mic")
-                    .font(.system(size: recorder.isRecording ? 14 : 17, weight: .medium))
-                    .foregroundStyle(Color(hex: 0xFAEEDA))
-            }
-        }
-        .buttonStyle(.plain)
-        .disabled(isBusy || !canAct)
-    }
-
-    private func recordedBanner(seconds: Int) -> some View {
-        HStack(spacing: 8) {
-            ZStack {
-                Circle()
-                    .fill(Color(hex: 0x2C2C2A))
-                    .frame(width: 22, height: 22)
-                Image(systemName: "play.fill")
-                    .font(.system(size: 8))
-                    .foregroundStyle(Color(hex: 0xFAEEDA))
-            }
-            Text("语音已录入 (\(format(seconds)))")
-                .font(.system(size: 12))
-                .foregroundStyle(Color(hex: 0x55524A))
-            Spacer()
-            Button {
-                recorder.start()
-            } label: {
-                Image(systemName: "xmark")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(Color(hex: 0xA8A296))
-            }
-            .buttonStyle(.plain)
-        }
-        .padding(.horizontal, 10)
-        .frame(height: 34)
-        .background(Color(hex: 0xF1EFE8))
-        .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 11, style: .continuous)
-                .stroke(Color(hex: 0xE4E0D4), lineWidth: 0.5)
-        )
-    }
-
     private var splitPreview: some View {
         let split = ShareSmartSplit.split(draft)
         return Group {
@@ -278,16 +182,6 @@ struct SharePanelView: View {
         .frame(minHeight: 17)
     }
 
-    private var saveTitle: String {
-        if isBusy { return "保存中…" }
-        if recorder.isRecording { return "完成录音并保存" }
-        return "保存"
-    }
-
-    private func format(_ seconds: Int) -> String {
-        String(format: "%02d:%02d", seconds / 60, seconds % 60)
-    }
-
     private var canAct: Bool {
         switch preview {
         case .text, .image: return true
@@ -296,7 +190,6 @@ struct SharePanelView: View {
     }
 }
 
-/// 扩展侧轻量切分（与主 App SmartSplit 规则一致，避免链 ReadSnapKit）
 enum ShareSmartSplit {
     struct Result {
         var title: String?
