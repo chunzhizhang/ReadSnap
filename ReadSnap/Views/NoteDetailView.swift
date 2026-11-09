@@ -106,6 +106,12 @@ struct NoteDetailView: View {
                     }
                 }
             }
+            // 失焦即保存（键盘工具栏「完成」或点空白收起键盘）
+            .onChange(of: editingFocused) { _, focused in
+                if !focused, editingThoughtID != nil {
+                    commitCurrentEditIfNeeded()
+                }
+            }
             .onAppear { scrubExistingOCRIfNeeded() }
             .onChange(of: ocrFocused) { _, focused in
                 if focused { ocrExpanded = true }
@@ -407,8 +413,7 @@ struct NoteDetailView: View {
                         closeComposer()
                         editingThoughtID = thought.id
                         editDraft = thought.text
-                    },
-                    onCommit: { commitEdit(of: thought) }
+                    }
                 )
                 .id(thought.id)
             }
@@ -580,7 +585,6 @@ private struct ThoughtRow: View {
     @Binding var editDraft: String
     var editingFocused: FocusState<Bool>.Binding
     var onBeginEdit: () -> Void
-    var onCommit: () -> Void
 
     var body: some View {
         Group {
@@ -629,7 +633,7 @@ private struct ThoughtRow: View {
         .padding(.vertical, 10)
     }
 
-    /// 编辑态：整宽白卡片；TextEditor 必须显式 minHeight 96 / maxHeight 180，禁用 fixedSize
+    /// 编辑态：整宽白卡片；保存靠键盘工具栏「完成」或失焦，卡片内不再放完成按钮
     private var editorCard: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
@@ -662,20 +666,6 @@ private struct ThoughtRow: View {
                     .frame(height: 32)
                     .allowsHitTesting(false)
                 }
-            }
-
-            HStack {
-                Spacer()
-                Button(action: onCommit) {
-                    Text("完成")
-                        .font(AppTheme.sans(14, weight: .medium))
-                        .foregroundStyle(AppTheme.cream)
-                        .padding(.horizontal, 20)
-                        .padding(.vertical, 10)
-                        .background(AppTheme.ink)
-                        .clipShape(Capsule())
-                }
-                .buttonStyle(.plain)
             }
         }
         .padding(.horizontal, 14)
