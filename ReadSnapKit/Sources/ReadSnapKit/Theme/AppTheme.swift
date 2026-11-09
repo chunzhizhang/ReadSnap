@@ -59,31 +59,16 @@ public extension Color {
 }
 
 public enum DateFormatters {
-    public static let monthHeader: DateFormatter = {
+    /// 跟随系统偏好语言与地区，不用写死 zh_CN
+    private static func make(_ template: String) -> DateFormatter {
         let f = DateFormatter()
-        f.locale = Locale(identifier: "zh_CN")
-        f.dateFormat = "yyyy年M月"
+        f.locale = .autoupdatingCurrent
+        f.setLocalizedDateFormatFromTemplate(template)
         return f
-    }()
+    }
 
-    public static let noteCard: DateFormatter = {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "zh_CN")
-        f.dateFormat = "yyyy年M月d日 HH:mm"
-        return f
-    }()
-
-    public static let thoughtSource: DateFormatter = {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "zh_CN")
-        f.dateFormat = "M月d日 HH:mm"
-        return f
-    }()
-
-    public static let timeOnly: DateFormatter = {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "zh_CN")
-        f.dateFormat = "HH:mm"
-        return f
-    }()
+    public static let monthHeader: DateFormatter = make("yMMMM")
+    public static let noteCard: DateFormatter = make("yMMMdjm")
+    public static let thoughtSource: DateFormatter = make("MMMdjm")
+    public static let timeOnly: DateFormatter = make("jm")
 }

@@ -173,7 +173,7 @@ final class ShareViewController: UIViewController {
     private func loadSharedContent() async {
         let hostName = guessHostName()
         guard let items = extensionContext?.inputItems as? [NSExtensionItem] else {
-            payload = .failed("没有可保存的内容")
+            payload = .failed(String(localized: "没有可保存的内容"))
             await MainActor.run { render() }
             return
         }
@@ -208,7 +208,7 @@ final class ShareViewController: UIViewController {
             }
         }
 
-        payload = .failed("暂不支持该类型的分享内容")
+        payload = .failed(String(localized: "暂不支持该类型的分享内容"))
         await MainActor.run { render() }
     }
 
@@ -322,7 +322,7 @@ final class ShareViewController: UIViewController {
             complete()
         } catch {
             isBusy = false
-            payload = .failed("写入共享容器失败：\(error.localizedDescription)")
+            payload = .failed(String(localized: "写入共享容器失败：\(error.localizedDescription)"))
             render()
         }
     }

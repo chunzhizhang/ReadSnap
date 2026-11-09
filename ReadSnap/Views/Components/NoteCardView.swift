@@ -17,7 +17,7 @@ struct NoteCardView: View {
                 ChipFlowLayout(spacing: 6) {
                     ForEach(Array(note.displayTags.enumerated()), id: \.offset) { index, tag in
                         ChipView(
-                            text: "#\(tag)",
+                            text: "#\(L10n.displayTag(tag))",
                             style: style(for: tag, index: index)
                         )
                     }
@@ -89,7 +89,9 @@ struct NoteCardView: View {
 
     private var thoughtLabel: String {
         let count = note.thoughts.count
-        return count > 0 ? "\(count) 条想法" : "待补充想法"
+        return count > 0
+            ? String(localized: "\(count) 条想法")
+            : String(localized: "待补充想法")
     }
 
     private var selectionCheck: some View {

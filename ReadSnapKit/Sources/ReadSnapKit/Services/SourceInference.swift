@@ -19,9 +19,12 @@ public struct InferredSource: Equatable {
 
     public var headerLabel: String {
         switch kind {
-        case .screenshot: return "来自 \(sourceName) 的截图"
-        case .text: return "来自 \(sourceName) 的选中文本"
-        case .jot: return "随手记一笔"
+        case .screenshot:
+            String(localized: "来自 \(sourceName) 的截图", bundle: .main)
+        case .text:
+            String(localized: "来自 \(sourceName) 的选中文本", bundle: .main)
+        case .jot:
+            String(localized: "随手记一笔", bundle: .main)
         }
     }
 
@@ -55,6 +58,7 @@ public enum SourceInference {
         let id = (bundleID ?? "").lowercased()
         let name = (appName ?? "").lowercased()
 
+        // 入库稳定中文哨兵；展示时再经 L10n.displayTag 本地化
         if id.contains("weread") || name.contains("微信读书") { return "微信读书" }
         if id.contains("fanqie") || id.contains("dragonread") || name.contains("番茄") { return "番茄小说" }
         if id.contains("apple.mobilenotes") || name.contains("备忘录") { return "备忘录" }

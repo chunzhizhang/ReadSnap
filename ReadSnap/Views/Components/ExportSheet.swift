@@ -7,11 +7,19 @@ import SwiftUI
 import ReadSnapKit
 
 enum ExportFormat: String, CaseIterable, Identifiable {
-    case markdown = "Markdown"
-    case plain = "纯文本"
-    case image = "长图"
+    case markdown
+    case plain
+    case image
 
     var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .markdown: String(localized: "Markdown")
+        case .plain: String(localized: "纯文本")
+        case .image: String(localized: "长图")
+        }
+    }
 }
 
 struct ExportSheet: View {
@@ -39,7 +47,7 @@ struct ExportSheet: View {
                     Button {
                         format = fmt
                     } label: {
-                        Text(fmt.rawValue)
+                        Text(fmt.title)
                             .font(AppTheme.sans(13))
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 12)

@@ -7,11 +7,19 @@ import SwiftUI
 import ReadSnapKit
 
 enum TimeSelectRange: String, CaseIterable, Identifiable {
-    case month = "本月"
-    case week = "最近 7 天"
-    case all = "全部笔记"
+    case month
+    case week
+    case all
 
     var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .month: String(localized: "本月")
+        case .week: String(localized: "最近 7 天")
+        case .all: String(localized: "全部笔记")
+        }
+    }
 }
 
 struct TimeRangeSheet: View {
@@ -38,7 +46,7 @@ struct TimeRangeSheet: View {
                         onPick(range, ids)
                     } label: {
                         HStack {
-                            Text(range.rawValue)
+                            Text(range.title)
                                 .font(AppTheme.sans(14))
                                 .foregroundStyle(AppTheme.ink)
                             Spacer()

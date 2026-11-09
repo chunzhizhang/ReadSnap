@@ -282,7 +282,8 @@ struct NoteDetailView: View {
     private var tagsRow: some View {
         HStack(spacing: 8) {
             ForEach(Array(note.displayTags.enumerated()), id: \.offset) { _, tag in
-                let label = tag == "截图" ? "#截图" : (tag.hasPrefix("《") ? "#\(tag)" : "#\(tag)")
+                let shown = L10n.displayTag(tag)
+                let label = shown.hasPrefix("《") || shown.hasPrefix("#") ? "#\(shown)" : "#\(shown)"
                 ChipView(text: label, style: .detail)
             }
             Spacer(minLength: 0)
@@ -303,7 +304,7 @@ struct NoteDetailView: View {
                     }
             } else {
                 HStack(alignment: .top, spacing: 8) {
-                    Text(note.displayTitle.isEmpty ? "纯图片" : note.displayTitle)
+                    Text(note.displayTitle.isEmpty ? String(localized: "纯图片") : note.displayTitle)
                         .font(AppTheme.sans(20, weight: .medium))
                         .foregroundStyle(note.displayTitle.isEmpty ? AppTheme.inkFaint : AppTheme.ink)
                         .lineSpacing(6)
@@ -484,7 +485,9 @@ struct NoteDetailView: View {
 
     private var thoughtsHeader: some View {
         let count = note.thoughts.count
-        let title = count > 0 ? "我 的 想 法 · \(count)" : "我 的 想 法"
+        let title = count > 0
+            ? String(localized: "我 的 想 法 · \(count)")
+            : String(localized: "我 的 想 法")
         return Text(title)
             .font(AppTheme.sans(11))
             .foregroundStyle(AppTheme.goldMuted)
@@ -793,7 +796,7 @@ private struct ThoughtRow: View {
     }
 
     private var sourceLabel: String {
-        "键盘输入 · \(DateFormatters.thoughtSource.string(from: thought.createdAt))"
+        String(localized: "键盘输入 · \(DateFormatters.thoughtSource.string(from: thought.createdAt))")
     }
 
     /// 约超过 6 行可编高度时显示底部白渐变，暗示还能滚
@@ -881,8 +884,12 @@ struct ScreenshotPreview: View {
 
     private var placeholderCaption: String {
         let book = note.bookTitle ?? ""
-        if book.isEmpty { return note.source.isEmpty ? "截图" : note.source }
-        return "\(note.source) · \(book)"
+        if book.isEmpty {
+            return note.source.isEmpty
+                ? String(localized: "截图")
+                : L10n.displayTag(note.source)
+        }
+        return "\(L10n.displayTag(note.source)) · \(book)"
     }
 }
 

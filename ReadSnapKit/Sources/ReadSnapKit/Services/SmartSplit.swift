@@ -7,8 +7,10 @@ public enum SmartSplit {
         public let thought: String?
 
         public var previewLine: String {
-            let t = title.map { "标题：\($0)" } ?? "标题：—"
-            let th = thought.map { "想法：\($0)" } ?? "想法：—"
+            let t = title.map { String(localized: "标题：\($0)", bundle: .main) }
+                ?? String(localized: "标题：—", bundle: .main)
+            let th = thought.map { String(localized: "想法：\($0)", bundle: .main) }
+                ?? String(localized: "想法：—", bundle: .main)
             return "\(t) · \(th)"
         }
     }

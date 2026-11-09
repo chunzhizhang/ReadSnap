@@ -28,7 +28,9 @@ struct SharePanelView: View {
     }
 
     private var placeholderTitle: String {
-        hasThumb ? "给截图起个名" : "给这段文字起个名"
+        hasThumb
+            ? String(localized: "给截图起个名")
+            : String(localized: "给这段文字起个名")
     }
 
     var body: some View {
@@ -99,7 +101,7 @@ struct SharePanelView: View {
                     if isBusy {
                         ProgressView().tint(Color(hex: 0xFAEEDA))
                     }
-                    Text(isBusy ? "保存中…" : "保存")
+                    Text(isBusy ? String(localized: "保存中…") : String(localized: "保存"))
                         .font(.system(size: 15, weight: .medium))
                 }
                 .frame(maxWidth: .infinity)
@@ -149,7 +151,7 @@ struct SharePanelView: View {
                     Text(placeholderTitle)
                         .font(.system(size: 14))
                         .foregroundStyle(Color(hex: 0x98937F))
-                    Text("换行写想法…")
+                    Text(String(localized: "换行写想法…"))
                         .font(.system(size: 11))
                         .foregroundStyle(Color(hex: 0xBEBAAE))
                 }
@@ -171,14 +173,14 @@ struct SharePanelView: View {
         let split = ShareSmartSplit.split(draft)
         return Group {
             if draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                Text("标题：— · 想法：—")
+                Text(String(localized: "标题：— · 想法：—"))
                     .font(.system(size: 11))
                     .foregroundStyle(Color(hex: 0xB4B2A9))
             } else {
                 (
-                    Text("标题：").foregroundColor(Color(hex: 0x888780))
+                    Text(String(localized: "标题：")).foregroundColor(Color(hex: 0x888780))
                     + Text(split.title ?? "—").foregroundColor(Color(hex: 0x854F0B))
-                    + Text(" · 想法：").foregroundColor(Color(hex: 0x888780))
+                    + Text(String(localized: " · 想法：")).foregroundColor(Color(hex: 0x888780))
                     + Text(split.thought ?? "—").foregroundColor(Color(hex: 0x854F0B))
                 )
                 .font(.system(size: 11))
@@ -204,7 +206,8 @@ struct SharePanelView: View {
     private var tagsRow: some View {
         HStack(spacing: 6) {
             ForEach(displayTags, id: \.self) { tag in
-                Text(tag.hasPrefix("#") ? tag : "#\(tag)")
+                let shown = localizedTag(tag)
+                Text(shown.hasPrefix("#") ? shown : "#\(shown)")
                     .font(.system(size: 11))
                     .foregroundStyle(Color(hex: 0x854F0B))
                     .padding(.horizontal, 8)
@@ -212,7 +215,7 @@ struct SharePanelView: View {
                     .background(Color(hex: 0xF5EDD6))
                     .clipShape(Capsule())
             }
-            Text("本地识别 · 详情页可改")
+            Text(String(localized: "本地识别 · 详情页可改"))
                 .font(.system(size: 10))
                 .foregroundStyle(Color(hex: 0xB4B2A9))
             Spacer(minLength: 0)
@@ -225,6 +228,16 @@ struct SharePanelView: View {
             tags.append("截图")
         }
         return Array(tags.prefix(3))
+    }
+
+    private func localizedTag(_ tag: String) -> String {
+        switch tag {
+        case "截图": String(localized: "截图")
+        case "随手记": String(localized: "随手记")
+        case "选中文本": String(localized: "选中文本")
+        case "备忘录": String(localized: "备忘录")
+        default: tag
+        }
     }
 }
 

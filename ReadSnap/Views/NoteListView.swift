@@ -7,6 +7,10 @@ import SwiftUI
 import SwiftData
 import ReadSnapKit
 
+private enum SiteDocLang {
+    case zh, ja, en
+}
+
 struct NoteListView: View {
     @Environment(\.modelContext) private var modelContext
     @Query(sort: \Note.createdAt, order: .reverse) private var notes: [Note]
@@ -46,7 +50,9 @@ struct NoteListView: View {
                             }
                         }
 
-                        Color.clear.frame(height: isSelecting ? 120 : 40)
+                        listFooter
+                            .padding(.top, notes.isEmpty ? 36 : 28)
+                            .padding(.bottom, isSelecting ? 120 : 36)
                     }
                 }
 
@@ -121,6 +127,48 @@ struct NoteListView: View {
         !notes.isEmpty && selectedIDs.count == notes.count
     }
 
+    private var appVersion: String {
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
+    }
+
+    /// 与 App 实际运行语言一致（系统偏好语言 ∩ App 已支持语言）
+    private var siteDocLang: SiteDocLang {
+        let matched = Bundle.main.preferredLocalizations.first ?? "en"
+        if matched.hasPrefix("zh") { return .zh }
+        if matched.hasPrefix("ja") { return .ja }
+        return .en
+    }
+
+    private var privacyURL: URL {
+        switch siteDocLang {
+        case .zh: URL(string: "https://readsnap.dopabits.com/privacy")!
+        case .ja: URL(string: "https://readsnap.dopabits.com/ja/privacy")!
+        case .en: URL(string: "https://readsnap.dopabits.com/en/privacy")!
+        }
+    }
+
+    private var supportURL: URL {
+        switch siteDocLang {
+        case .zh: URL(string: "https://readsnap.dopabits.com/support")!
+        case .ja: URL(string: "https://readsnap.dopabits.com/ja/support")!
+        case .en: URL(string: "https://readsnap.dopabits.com/en/support")!
+        }
+    }
+
+    private var listFooter: some View {
+        HStack(spacing: 6) {
+            Text("ReadSnap v\(appVersion)")
+            Text("·")
+            Link("隐私政策", destination: privacyURL)
+            Text("·")
+            Link("技术支持", destination: supportURL)
+        }
+        .font(AppTheme.sans(12))
+        .foregroundStyle(AppTheme.inkFaint)
+        .tint(AppTheme.inkFaint)
+        .frame(maxWidth: .infinity)
+    }
+
     // MARK: - Header
 
     private var header: some View {
@@ -173,7 +221,7 @@ struct NoteListView: View {
 
     private func monthHeader(_ title: String, count: Int) -> some View {
         HStack(alignment: .firstTextBaseline) {
-            Text("\(title) · \(count) 条")
+            Text(String(localized: "\(title) · \(count) 条"))
                 .font(AppTheme.sans(13, weight: .medium))
                 .foregroundStyle(AppTheme.inkSecondary)
             Spacer()
@@ -213,7 +261,9 @@ struct NoteListView: View {
 
     private var selectionBar: some View {
         HStack {
-            Text(selectedIDs.isEmpty ? "未选择笔记" : "已选 \(selectedIDs.count) 条")
+            Text(selectedIDs.isEmpty
+                   ? String(localized: "未选择笔记")
+                   : String(localized: "已选 \(selectedIDs.count) 条"))
                 .font(AppTheme.sans(13))
                 .foregroundStyle(AppTheme.cream)
             Spacer()

@@ -62,9 +62,10 @@ enum NoteExporter {
 
         let html = htmlDocument(sections: htmlSections, stamp: stamp)
         guard let htmlData = html.data(using: .utf8) else { throw ExportError.encodeFailed }
-        entries.insert((path: "\(rootName)/打开预览.html", data: htmlData), at: 0)
+        let previewName = String(localized: "打开预览.html")
+        entries.insert((path: "\(rootName)/\(previewName)", data: htmlData), at: 0)
 
-        let htmlURL = try tempURL(named: "ReadSnap-\(stamp)-预览.html")
+        let htmlURL = try tempURL(named: String(localized: "ReadSnap-\(stamp)-预览.html"))
         try htmlData.write(to: htmlURL, options: .atomic)
 
         let zipURL = try tempURL(named: "ReadSnap-\(stamp).zip")
@@ -77,34 +78,37 @@ enum NoteExporter {
     private static func markdownBlock(for note: Note, imageRelativePath: String?) -> String {
         let title = note.title?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
             ?? note.displayTitle.nilIfEmpty
-            ?? "未命名"
-        let tags = note.displayTags.isEmpty ? "—" : note.displayTags.map { "#\($0)" }.joined(separator: " ")
+            ?? String(localized: "未命名")
+        let tags = note.displayTags.isEmpty
+            ? "—"
+            : note.displayTags.map { "#\(L10n.displayTag($0))" }.joined(separator: " ")
         let time = DateFormatters.noteCard.string(from: note.createdAt)
+        let shotLabel = String(localized: "截图")
 
         var lines: [String] = []
         lines.append("# \(title)")
-        lines.append("标签：\(tags)")
-        lines.append("时间：\(time)")
+        lines.append(String(localized: "标签：\(tags)"))
+        lines.append(String(localized: "时间：\(time)"))
         if !note.source.isEmpty {
-            lines.append("来源：\(note.source)")
+            lines.append(String(localized: "来源：\(L10n.displayTag(note.source))"))
         }
         lines.append("")
-        lines.append("## 原文/截图")
+        lines.append("## \(String(localized: "原文/截图"))")
         // 与详情页一致：先截图，再 OCR 文字
         if let imageRelativePath {
-            lines.append("![截图](./\(imageRelativePath))")
+            lines.append("![\(shotLabel)](./\(imageRelativePath))")
             lines.append("")
         }
         if let text = note.sourceText?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty {
             lines.append(text)
         } else if imageRelativePath == nil {
-            lines.append("（无文字）")
+            lines.append(String(localized: "（无文字）"))
         }
         lines.append("")
-        lines.append("## 我的想法")
+        lines.append("## \(String(localized: "我的想法"))")
         let thoughts = note.sortedThoughts
         if thoughts.isEmpty {
-            lines.append("（暂无想法）")
+            lines.append(String(localized: "（暂无想法）"))
         } else {
             for thought in thoughts {
                 let t = DateFormatters.timeOnly.string(from: thought.createdAt)
@@ -117,36 +121,37 @@ enum NoteExporter {
     private static func htmlBlock(for note: Note, imageJPEG: Data?) -> String {
         let title = (note.title?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
             ?? note.displayTitle.nilIfEmpty
-            ?? "未命名").htmlEscaped
+            ?? String(localized: "未命名")).htmlEscaped
         let tags = note.displayTags.isEmpty
             ? "—"
-            : note.displayTags.map { "#\($0)" }.joined(separator: " ")
+            : note.displayTags.map { "#\(L10n.displayTag($0))" }.joined(separator: " ")
         let time = DateFormatters.noteCard.string(from: note.createdAt)
-        let source = note.source.htmlEscaped
+        let source = L10n.displayTag(note.source).htmlEscaped
+        let shotLabel = String(localized: "截图")
 
         var body = ""
         body += "<article>\n"
         body += "<h1>\(title)</h1>\n"
-        body += "<p class=\"meta\">标签：\(tags.htmlEscaped) · 时间：\(time)"
+        var meta = String(localized: "标签：\(tags) · 时间：\(time)")
         if !note.source.isEmpty {
-            body += " · 来源：\(source)"
+            meta += String(localized: " · 来源：\(source)")
         }
-        body += "</p>\n"
-        body += "<h2>原文/截图</h2>\n"
+        body += "<p class=\"meta\">\(meta.htmlEscaped)</p>\n"
+        body += "<h2>\(String(localized: "原文/截图").htmlEscaped)</h2>\n"
         // 与详情页一致：先截图，再 OCR 文字
         if let imageJPEG {
             let b64 = imageJPEG.base64EncodedString()
-            body += "<img class=\"shot\" alt=\"截图\" src=\"data:image/jpeg;base64,\(b64)\">\n"
+            body += "<img class=\"shot\" alt=\"\(shotLabel.htmlEscaped)\" src=\"data:image/jpeg;base64,\(b64)\">\n"
         }
         if let text = note.sourceText?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty {
             body += "<p class=\"body\">\(text.htmlEscaped.replacingOccurrences(of: "\n", with: "<br>"))</p>\n"
         } else if imageJPEG == nil {
-            body += "<p class=\"muted\">（无文字）</p>\n"
+            body += "<p class=\"muted\">\(String(localized: "（无文字）").htmlEscaped)</p>\n"
         }
-        body += "<h2>我的想法</h2>\n"
+        body += "<h2>\(String(localized: "我的想法").htmlEscaped)</h2>\n"
         let thoughts = note.sortedThoughts
         if thoughts.isEmpty {
-            body += "<p class=\"muted\">（暂无想法）</p>\n"
+            body += "<p class=\"muted\">\(String(localized: "（暂无想法）").htmlEscaped)</p>\n"
         } else {
             body += "<ul>\n"
             for thought in thoughts {
@@ -160,16 +165,18 @@ enum NoteExporter {
     }
 
     private static func htmlDocument(sections: [String], stamp: String) -> String {
-        """
+        let lang = Locale.current.language.languageCode?.identifier ?? "en"
+        let tip = String(localized: "这是可直接查看截图的预览页。同目录（或压缩包内）的 notes.md + images/ 可用于导入笔记软件。")
+        return """
         <!DOCTYPE html>
-        <html lang="zh-Hans">
+        <html lang="\(lang)">
         <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <title>ReadSnap \(stamp)</title>
         <style>
           :root { color-scheme: light; }
-          body { margin: 0; padding: 28px 20px 48px; font: 16px/1.65 -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; color: #2c2c2a; background: #fbf4de; }
+          body { margin: 0; padding: 28px 20px 48px; font: 16px/1.65 -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans", sans-serif; color: #2c2c2a; background: #fbf4de; }
           article { max-width: 720px; margin: 0 auto 36px; padding-bottom: 28px; border-bottom: 1px dashed #d9c58a; }
           article:last-child { border-bottom: 0; }
           h1 { font-size: 22px; margin: 0 0 8px; }
@@ -185,7 +192,7 @@ enum NoteExporter {
         </style>
         </head>
         <body>
-        <p class="tip">这是可直接查看截图的预览页。同目录（或压缩包内）的 notes.md + images/ 可用于导入笔记软件。</p>
+        <p class="tip">\(tip.htmlEscaped)</p>
         \(sections.joined(separator: "\n"))
         </body>
         </html>
@@ -197,8 +204,11 @@ enum NoteExporter {
     private static func makePlainTextFile(notes: [Note]) throws -> URL {
         let body = notes.map { note -> String in
             var lines: [String] = []
-            let book = note.bookTitle ?? (note.displayTitle.isEmpty ? "纯图片" : note.displayTitle)
-            lines.append("\(DateFormatters.noteCard.string(from: note.createdAt)) · \(book) · 来自 \(note.source)")
+            let book = note.bookTitle
+                ?? (note.displayTitle.isEmpty ? String(localized: "纯图片") : note.displayTitle)
+            let when = DateFormatters.noteCard.string(from: note.createdAt)
+            let source = L10n.displayTag(note.source)
+            lines.append(String(localized: "\(when) · \(book) · 来自 \(source)"))
             lines.append(String(repeating: "—", count: 24))
             if let text = note.sourceText, !text.isEmpty {
                 lines.append(text)
@@ -377,7 +387,7 @@ enum NoteExporter {
     private static func displayTitle(_ note: Note) -> String {
         note.title?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
             ?? note.displayTitle.nilIfEmpty
-            ?? "纯图片"
+            ?? String(localized: "纯图片")
     }
 
     // MARK: - Temp files
