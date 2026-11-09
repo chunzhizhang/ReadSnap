@@ -25,8 +25,7 @@ enum SampleData {
         )
         let t1 = Thought(
             createdAt: date(cal, 2026, 11, 8, 22, 3),
-            text: "这段让我想到最近学英语的事，我总是停在“收藏了就算学会了”，其实行动才是关键。明天开始每天用新学的表达造三个句子。",
-            isVoice: true
+            text: "这段让我想到最近学英语的事，我总是停在“收藏了就算学会了”，其实行动才是关键。明天开始每天用新学的表达造三个句子。"
         )
         n1.thoughts = [t1]
 
@@ -39,8 +38,7 @@ enum SampleData {
         )
         let t2 = Thought(
             createdAt: date(cal, 2026, 11, 7, 8, 41),
-            text: "“产品化” = 代码 + 媒体，边际成本为零的杠杆，跟现在的公众号实验正好对上。",
-            isVoice: false
+            text: "“产品化” = 代码 + 媒体，边际成本为零的杠杆，跟现在的公众号实验正好对上。"
         )
         n2.thoughts = [t2]
 
@@ -62,8 +60,7 @@ enum SampleData {
         )
         let t4 = Thought(
             createdAt: date(cal, 2026, 10, 30, 9, 20),
-            text: "地方政府扩张的逻辑听懂了，回头把第二章的城投债部分再读一遍。",
-            isVoice: true
+            text: "地方政府扩张的逻辑听懂了，回头把第二章的城投债部分再读一遍。"
         )
         n4.thoughts = [t4]
 

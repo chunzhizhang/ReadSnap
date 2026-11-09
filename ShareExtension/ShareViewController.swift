@@ -138,6 +138,7 @@ final class ShareViewController: UIViewController {
 
         return SharePanelView(
             preview: preview,
+            inferredTags: inferredTags(),
             draft: Binding(
                 get: { [weak self] in self?.draft ?? "" },
                 set: { [weak self] in self?.draft = $0 }
@@ -148,6 +149,17 @@ final class ShareViewController: UIViewController {
             onSave: { [weak self] in self?.finish() },
             onCancel: { [weak self] in self?.cancel() }
         )
+    }
+
+    private func inferredTags() -> [String] {
+        var tags: [String] = []
+        switch payload {
+        case .text(_, let host), .image(_, _, _, let host):
+            if let host, !host.isEmpty { tags.append(host) }
+        default:
+            break
+        }
+        return tags
     }
 
     private func render() {

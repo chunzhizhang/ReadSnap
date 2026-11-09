@@ -33,22 +33,6 @@ public enum ImageStore {
         return "Images/\(name)"
     }
 
-    /// 将 Inbox 暂存 m4a 移动到 Audio 永久目录
-    public static func promoteAudioFromInbox(relativePath: String) throws -> String {
-        guard let src = AppGroup.absoluteURL(forRelativePath: relativePath),
-              let dir = AppGroup.audioDirectory else {
-            throw StoreError.noAppGroup
-        }
-        let ext = src.pathExtension.isEmpty ? "m4a" : src.pathExtension
-        let name = "voice-\(filenameTimestamp()).\(ext)"
-        let dest = dir.appendingPathComponent(name)
-        if FileManager.default.fileExists(atPath: dest.path) {
-            try FileManager.default.removeItem(at: dest)
-        }
-        try FileManager.default.moveItem(at: src, to: dest)
-        return "Audio/\(name)"
-    }
-
     public static func load(relativePath: String) -> UIImage? {
         guard let url = AppGroup.absoluteURL(forRelativePath: relativePath) else { return nil }
         return UIImage(contentsOfFile: url.path)

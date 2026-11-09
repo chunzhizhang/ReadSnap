@@ -26,13 +26,7 @@ struct NoteCardView: View {
                 .padding(.bottom, 8)
             }
 
-            HStack(alignment: .top, spacing: 6) {
-                if note.titleIsFromVoice {
-                    Image(systemName: "mic")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(AppTheme.voiceIconInk)
-                        .padding(.top, 3)
-                }
+            Group {
                 if note.displayTitle.isEmpty {
                     Text("纯图片")
                         .font(AppTheme.sans(15, weight: .medium))

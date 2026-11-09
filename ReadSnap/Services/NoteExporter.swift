@@ -107,9 +107,8 @@ enum NoteExporter {
             lines.append("（暂无想法）")
         } else {
             for thought in thoughts {
-                let kind = thought.isVoice ? "语音" : "键盘"
                 let t = DateFormatters.timeOnly.string(from: thought.createdAt)
-                lines.append("- [\(kind) · \(t)] \(thought.text)")
+                lines.append("- [\(t)] \(thought.text)")
             }
         }
         return lines.joined(separator: "\n")
@@ -151,9 +150,8 @@ enum NoteExporter {
         } else {
             body += "<ul>\n"
             for thought in thoughts {
-                let kind = thought.isVoice ? "语音" : "键盘"
                 let t = DateFormatters.timeOnly.string(from: thought.createdAt)
-                body += "<li><span class=\"tag\">[\(kind) · \(t)]</span> \(thought.text.htmlEscaped)</li>\n"
+                body += "<li><span class=\"tag\">[\(t)]</span> \(thought.text.htmlEscaped)</li>\n"
             }
             body += "</ul>\n"
         }
@@ -206,8 +204,7 @@ enum NoteExporter {
                 lines.append(text)
             }
             for thought in note.sortedThoughts {
-                let kind = thought.isVoice ? "语音" : "键盘"
-                lines.append("[\(kind)] \(thought.text)")
+                lines.append(thought.text)
             }
             return lines.joined(separator: "\n")
         }
@@ -343,8 +340,7 @@ enum NoteExporter {
         }
 
         for thought in note.sortedThoughts {
-            let kind = thought.isVoice ? "语音" : "键盘"
-            let line = "[\(kind)] \(thought.text)"
+            let line = thought.text
             y = drawText(
                 line,
                 at: CGPoint(x: x + 6, y: y),

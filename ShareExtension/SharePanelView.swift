@@ -11,6 +11,8 @@ struct SharePanelView: View {
     }
 
     let preview: Preview
+    /// 宿主推断标签，如「《三体》」「番茄小说」
+    var inferredTags: [String] = []
     @Binding var draft: String
     var isBusy: Bool
     var requestFocus: Bool
@@ -87,6 +89,10 @@ struct SharePanelView: View {
                     .padding(.horizontal, 20)
                     .padding(.top, 6)
             }
+
+            tagsRow
+                .padding(.horizontal, 20)
+                .padding(.top, 10)
 
             Button(action: onSave) {
                 HStack(spacing: 8) {
@@ -193,6 +199,32 @@ struct SharePanelView: View {
     /// 有输入内容时才显示「标题/想法」拆分预览；空占位在点击输入后隐藏
     private var shouldShowSplitPreview: Bool {
         !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    private var tagsRow: some View {
+        HStack(spacing: 6) {
+            ForEach(displayTags, id: \.self) { tag in
+                Text(tag.hasPrefix("#") ? tag : "#\(tag)")
+                    .font(.system(size: 11))
+                    .foregroundStyle(Color(hex: 0x854F0B))
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(Color(hex: 0xF5EDD6))
+                    .clipShape(Capsule())
+            }
+            Text("本地识别 · 详情页可改")
+                .font(.system(size: 10))
+                .foregroundStyle(Color(hex: 0xB4B2A9))
+            Spacer(minLength: 0)
+        }
+    }
+
+    private var displayTags: [String] {
+        var tags = inferredTags
+        if hasThumb, !tags.contains(where: { $0.contains("截图") }) {
+            tags.append("截图")
+        }
+        return Array(tags.prefix(3))
     }
 }
 

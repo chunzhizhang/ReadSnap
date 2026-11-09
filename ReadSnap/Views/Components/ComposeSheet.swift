@@ -121,7 +121,7 @@ struct ComposeSheet: View {
         )
         if let thought = parts.thought, !thought.isEmpty, parts.title != nil {
             // 有明确想法时写入 thoughts；仅标题时 sourceText 已是标题内容
-            note.thoughts = [Thought(text: thought, isVoice: false)]
+            note.thoughts = [Thought(text: thought)]
             note.sourceText = thought
         }
         modelContext.insert(note)

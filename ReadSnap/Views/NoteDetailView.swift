@@ -70,6 +70,22 @@ struct NoteDetailView: View {
                     bottomBar
                 }
             }
+            .toolbar {
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("完成") {
+                        if editingThoughtID != nil {
+                            commitCurrentEditIfNeeded()
+                        } else if isComposing {
+                            submitComposer()
+                        } else {
+                            ocrFocused = false
+                            titleFocused = false
+                        }
+                    }
+                    .font(AppTheme.sans(15, weight: .medium))
+                }
+            }
             .onChange(of: isComposing) { _, on in
                 if on {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) {
@@ -181,12 +197,6 @@ struct NoteDetailView: View {
                     }
             } else {
                 HStack(alignment: .top, spacing: 8) {
-                    if note.titleIsFromVoice {
-                        Image(systemName: "mic")
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(AppTheme.voiceIconInk)
-                            .padding(.top, 6)
-                    }
                     Text(note.displayTitle.isEmpty ? "纯图片" : note.displayTitle)
                         .font(AppTheme.sans(20, weight: .medium))
                         .foregroundStyle(note.displayTitle.isEmpty ? AppTheme.inkFaint : AppTheme.ink)
@@ -486,40 +496,45 @@ struct NoteDetailView: View {
         .shadow(color: Color.black.opacity(0.06), radius: 10, y: 3)
     }
 
-    /// §5.3：safeAreaInset 吸底，禁止 ZStack overlay
+    /// §5.3：safeAreaInset 吸底，禁止 ZStack overlay；上方纸色渐隐避免硬切
     private var bottomBar: some View {
-        Button {
-            commitCurrentEditIfNeeded()
-            composerDraft = ""
-            withAnimation(.easeInOut(duration: 0.15)) {
-                isComposing = true
-            }
-        } label: {
-            HStack(spacing: 8) {
-                Image(systemName: "plus")
-                    .font(.system(size: 13, weight: .semibold))
-                Text("新增想法")
-                    .font(AppTheme.sans(14))
-            }
-            .foregroundStyle(AppTheme.chipInk)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 13)
-            .background(Color(hex: 0xFFFDF7).opacity(0.94))
-            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .strokeBorder(AppTheme.goldSoft, style: StrokeStyle(lineWidth: 1, dash: [5, 4]))
+        VStack(spacing: 0) {
+            LinearGradient(
+                colors: [AppTheme.detailBackground.opacity(0), AppTheme.detailBackground],
+                startPoint: .top,
+                endPoint: .bottom
             )
+            .frame(height: 28)
+            .allowsHitTesting(false)
+
+            Button {
+                commitCurrentEditIfNeeded()
+                composerDraft = ""
+                withAnimation(.easeInOut(duration: 0.15)) {
+                    isComposing = true
+                }
+            } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "plus")
+                        .font(.system(size: 13, weight: .semibold))
+                    Text("新增想法")
+                        .font(AppTheme.sans(14))
+                }
+                .foregroundStyle(AppTheme.chipInk)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 13)
+                .background(Color(hex: 0xFFFDF7).opacity(0.94))
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .strokeBorder(AppTheme.goldSoft, style: StrokeStyle(lineWidth: 1, dash: [5, 4]))
+                )
+            }
+            .buttonStyle(.plain)
+            .padding(.horizontal, 18)
+            .padding(.bottom, 10)
+            .background(AppTheme.detailBackground.ignoresSafeArea(edges: .bottom))
         }
-        .buttonStyle(.plain)
-        .padding(.horizontal, 18)
-        .padding(.top, 10)
-        .padding(.bottom, 10)
-        .background(
-            AppTheme.detailBackground
-                .shadow(color: Color.black.opacity(0.04), radius: 8, y: -2)
-                .ignoresSafeArea(edges: .bottom)
-        )
     }
 
     // MARK: - Actions
@@ -527,7 +542,7 @@ struct NoteDetailView: View {
     private func submitComposer() {
         let v = composerDraft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !v.isEmpty else { return }
-        note.thoughts.append(Thought(text: v, isVoice: false))
+        note.thoughts.append(Thought(text: v))
         try? modelContext.save()
         closeComposer()
     }
@@ -668,10 +683,10 @@ private struct ThoughtRow: View {
         .padding(.bottom, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color.white)
-        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .stroke(AppTheme.goldSoft, lineWidth: 0.5)
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .stroke(AppTheme.gold, lineWidth: 1)
         )
         .shadow(color: Color.black.opacity(0.06), radius: 10, y: 3)
     }
@@ -680,15 +695,15 @@ private struct ThoughtRow: View {
         ZStack {
             RoundedRectangle(cornerRadius: 8, style: .continuous)
                 .fill(AppTheme.chipGrayFill)
-                .frame(width: 26, height: 26)
-            Image(systemName: "text.alignleft")
-                .font(.system(size: 12, weight: .medium))
+                .frame(width: 22, height: 22)
+            Image(systemName: "keyboard")
+                .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(AppTheme.inkSecondary)
         }
     }
 
     private var sourceLabel: String {
-        "想法 · \(DateFormatters.thoughtSource.string(from: thought.createdAt))"
+        "键盘输入 · \(DateFormatters.thoughtSource.string(from: thought.createdAt))"
     }
 
     /// 约超过 6 行可编高度时显示底部白渐变，暗示还能滚
@@ -701,8 +716,8 @@ private struct ThoughtRow: View {
 
 struct ScreenshotPreview: View {
     let note: Note
-    /// 长截图限高，保证首屏能看到 OCR
-    private let maxCardHeight: CGFloat = 260
+    /// §5.3：固定 172pt（上限 200），不要按原图比例铺满
+    private let maxCardHeight: CGFloat = 172
 
     var body: some View {
         GeometryReader { geo in
@@ -811,7 +826,7 @@ private struct ScreenshotFullscreenView: View {
             title: "把自己产品化",
             sourceText: "把自己产品化：找到独属于你的知识、热情和责任感的交集，然后放大它。",
             thoughts: [
-                Thought(text: "产品化 = 代码 + 媒体", isVoice: false)
+                Thought(text: "产品化 = 代码 + 媒体")
             ],
             tags: ["《纳瓦尔宝典》"],
             source: "微信读书"

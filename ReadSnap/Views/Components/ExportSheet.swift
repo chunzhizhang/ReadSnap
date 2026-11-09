@@ -1,6 +1,6 @@
 //
 //  ExportSheet.swift
-//  ReadSnap
+//  ReadSnap — §5.6：只确认格式 + 已选条数，不复述时间范围
 //
 
 import SwiftUI
@@ -14,22 +14,13 @@ enum ExportFormat: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 }
 
-enum ExportRange: String, CaseIterable, Identifiable {
-    case month = "本月"
-    case week = "最近 7 天"
-    case all = "全部"
-
-    var id: String { rawValue }
-}
-
 struct ExportSheet: View {
     let allNotes: [Note]
-    @Binding var selectedIDs: Set<UUID>
+    let selectedIDs: Set<UUID>
     var onCancel: () -> Void
     var onExport: (ExportFormat, [Note]) -> Void
 
     @State private var format: ExportFormat = .markdown
-    @State private var range: ExportRange?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -63,34 +54,7 @@ struct ExportSheet: View {
                     .buttonStyle(.plain)
                 }
             }
-            .padding(.bottom, 16)
-
-            Text("按时间范围快速选择")
-                .font(AppTheme.sans(12))
-                .foregroundStyle(AppTheme.inkMuted)
-                .padding(.bottom, 10)
-
-            HStack(spacing: 8) {
-                ForEach(ExportRange.allCases) { r in
-                    Button {
-                        applyRange(r)
-                    } label: {
-                        Text(r.rawValue)
-                            .font(AppTheme.sans(12))
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 8)
-                            .foregroundStyle(range == r ? AppTheme.chipInk : AppTheme.inkSecondary)
-                            .background(range == r ? AppTheme.chipFill : Color.white)
-                            .clipShape(Capsule())
-                            .overlay(
-                                Capsule()
-                                    .stroke(range == r ? AppTheme.gold : AppTheme.buttonBorder, lineWidth: 0.5)
-                            )
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            .padding(.bottom, 18)
+            .padding(.bottom, 22)
 
             HStack(spacing: 12) {
                 Button(action: onCancel) {
@@ -111,7 +75,7 @@ struct ExportSheet: View {
                         .sorted { $0.createdAt > $1.createdAt }
                     onExport(format, notes)
                 } label: {
-                    Text("开始导出")
+                    Text("打包导出")
                         .font(AppTheme.sans(15))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 14)
@@ -129,22 +93,4 @@ struct ExportSheet: View {
         .padding(.bottom, 40)
         .background(AppTheme.sheetBackground)
     }
-
-    private func applyRange(_ r: ExportRange) {
-        range = r
-        let cal = Calendar.current
-        let now = Date()
-        selectedIDs = Set(allNotes.filter { note in
-            switch r {
-            case .all:
-                return true
-            case .month:
-                return cal.isDate(note.createdAt, equalTo: now, toGranularity: .month)
-            case .week:
-                guard let start = cal.date(byAdding: .day, value: -7, to: now) else { return false }
-                return note.createdAt >= start
-            }
-        }.map(\.id))
-    }
 }
-

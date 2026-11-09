@@ -86,19 +86,10 @@ public enum ShareInboxProcessor {
             }
         }
 
-        // 音频：晋升到 Audio/；有音频时不立刻写 thoughts，留给后台转写
-        if let audioRel = item.audioRelativePath {
-            let permanentAudio = try ImageStore.promoteAudioFromInbox(relativePath: audioRel)
-            note.audioPath = permanentAudio
-            note.pendingKeyboardThought = item.userThought
-            // thoughts 保持空 → 主 App 启动转写任务可命中
-        } else if let thought = item.userThought?.trimmingCharacters(in: .whitespacesAndNewlines),
-                  !thought.isEmpty {
-            note.thoughts.append(Thought(text: thought, isVoice: false))
+        if let thought = item.userThought?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !thought.isEmpty {
+            note.thoughts.append(Thought(text: thought))
         }
-
-        // 不再在主 App 补录音；文字靠系统键盘听写
-        note.needsInAppVoice = false
 
         return note
     }

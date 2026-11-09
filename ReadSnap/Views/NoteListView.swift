@@ -15,10 +15,12 @@ struct NoteListView: View {
     @State private var selectedIDs: Set<UUID> = []
     @State private var showCompose = false
     @State private var showExport = false
+    @State private var showTimeRange = false
     /// 等导出 sheet 完全关掉后再弹系统分享，避免叠层被吃掉
     @State private var pendingShareURLs: [URL] = []
     @State private var exportErrorMessage: String?
     @State private var path = NavigationPath()
+    @State private var deepLinkToast: String?
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -70,11 +72,24 @@ struct NoteListView: View {
             .sheet(isPresented: $showExport, onDismiss: presentPendingShareIfNeeded) {
                 ExportSheet(
                     allNotes: notes,
-                    selectedIDs: $selectedIDs,
+                    selectedIDs: selectedIDs,
                     onCancel: { showExport = false },
                     onExport: handleExport
                 )
-                .presentationDetents([.medium])
+                .presentationDetents([.height(260)])
+                .presentationDragIndicator(.visible)
+                .presentationBackground(AppTheme.sheetBackground)
+            }
+            .sheet(isPresented: $showTimeRange) {
+                TimeRangeSheet(
+                    allNotes: notes,
+                    onPick: { _, ids in
+                        selectedIDs = ids
+                        showTimeRange = false
+                    },
+                    onCancel: { showTimeRange = false }
+                )
+                .presentationDetents([.height(340)])
                 .presentationDragIndicator(.visible)
                 .presentationBackground(AppTheme.sheetBackground)
             }
@@ -86,8 +101,26 @@ struct NoteListView: View {
             } message: {
                 Text(exportErrorMessage ?? "")
             }
+            .overlay(alignment: .top) {
+                if let deepLinkToast {
+                    Text(deepLinkToast)
+                        .font(AppTheme.sans(13))
+                        .foregroundStyle(AppTheme.cream)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 10)
+                        .background(AppTheme.ink.opacity(0.92))
+                        .clipShape(Capsule())
+                        .padding(.top, 10)
+                        .transition(.move(edge: .top).combined(with: .opacity))
+                }
+            }
+            .onOpenURL(perform: handleDeepLink)
         }
         .preferredColorScheme(.light)
+    }
+
+    private var isAllSelected: Bool {
+        !notes.isEmpty && selectedIDs.count == notes.count
     }
 
     // MARK: - Header
@@ -182,15 +215,20 @@ struct NoteListView: View {
 
     private var selectionBar: some View {
         HStack {
-            Text("已选 \(selectedIDs.count) 条")
+            Text(selectedIDs.isEmpty ? "未选择笔记" : "已选 \(selectedIDs.count) 条")
                 .font(AppTheme.sans(13))
                 .foregroundStyle(AppTheme.cream)
             Spacer()
             HStack(spacing: 10) {
                 Button {
-                    selectedIDs = Set(notes.map(\.id))
+                    // 同一按钮：未全选→全选；已全选→一键清除
+                    if isAllSelected {
+                        selectedIDs.removeAll()
+                    } else {
+                        selectedIDs = Set(notes.map(\.id))
+                    }
                 } label: {
-                    Text("全选")
+                    Text(isAllSelected ? "清除" : "全选")
                         .font(AppTheme.sans(13))
                         .foregroundStyle(AppTheme.cream)
                         .padding(.horizontal, 14)
@@ -201,9 +239,7 @@ struct NoteListView: View {
                 .buttonStyle(.plain)
 
                 Button {
-                    // 按时间：选中最近 7 天
-                    let cutoff = Calendar.current.date(byAdding: .day, value: -7, to: Date()) ?? Date()
-                    selectedIDs = Set(notes.filter { $0.createdAt >= cutoff }.map(\.id))
+                    showTimeRange = true
                 } label: {
                     Text("按时间")
                         .font(AppTheme.sans(13))
@@ -228,6 +264,8 @@ struct NoteListView: View {
                         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 }
                 .buttonStyle(.plain)
+                .opacity(selectedIDs.isEmpty ? 0.45 : 1)
+                .disabled(selectedIDs.isEmpty)
             }
         }
         .padding(.horizontal, 18)
@@ -261,6 +299,33 @@ struct NoteListView: View {
             if !isSelecting {
                 selectedIDs.removeAll()
                 showExport = false
+                showTimeRange = false
+            }
+        }
+    }
+
+    /// `readsnap://note/{uuid}` — V1.0 预留深链（v1.1 小组件会用）
+    private func handleDeepLink(_ url: URL) {
+        guard url.scheme == "readsnap" else { return }
+        let parts = url.pathComponents.filter { $0 != "/" }
+        // readsnap://note/UUID 或 readsnap:///note/UUID
+        let host = url.host
+        var noteID: UUID?
+        if host == "note", let first = parts.first {
+            noteID = UUID(uuidString: first)
+        } else if parts.count >= 2, parts[0] == "note" {
+            noteID = UUID(uuidString: parts[1])
+        }
+        guard let noteID else { return }
+
+        if notes.contains(where: { $0.id == noteID }) {
+            path.append(noteID)
+        } else {
+            withAnimation {
+                deepLinkToast = "这条书摘已被删除"
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.2) {
+                withAnimation { deepLinkToast = nil }
             }
         }
     }

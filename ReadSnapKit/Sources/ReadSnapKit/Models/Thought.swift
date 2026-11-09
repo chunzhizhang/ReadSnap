@@ -5,20 +5,17 @@ import SwiftData
 public final class Thought {
     public var id: UUID = UUID()
     public var createdAt: Date = Date()
+    /// 纯文字：打字 / 系统听写 / 粘贴，一律落这里
     public var text: String = ""
-    /// 决定详情页图标：麦克风 vs 键盘
-    public var isVoice: Bool = false
     public var note: Note?
 
     public init(
         id: UUID = UUID(),
         createdAt: Date = Date(),
-        text: String = "",
-        isVoice: Bool = false
+        text: String = ""
     ) {
         self.id = id
         self.createdAt = createdAt
         self.text = text
-        self.isVoice = isVoice
     }
 }
