@@ -13,11 +13,9 @@ struct NoteDetailView: View {
     @Environment(\.modelContext) private var modelContext
 
     @State private var showShotFullscreen = false
-    @State private var showShare = false
     @State private var showMoreMenu = false
     @State private var isComposing = false
     @State private var composerDraft = ""
-    @State private var composerIsVoice = false
     @State private var editingThoughtID: UUID?
     @State private var editDraft = ""
     @State private var isEditingTitle = false
@@ -65,7 +63,12 @@ struct NoteDetailView: View {
             .scrollDismissesKeyboard(.interactively)
             .background(AppTheme.detailBackground.ignoresSafeArea())
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                bottomBar
+                // 编辑/撰写时收起吸底条，把空间让给编辑框；保留 12pt 距键盘
+                if isEditingOrComposing {
+                    Color.clear.frame(height: 12)
+                } else {
+                    bottomBar
+                }
             }
             .onChange(of: isComposing) { _, on in
                 if on {
@@ -99,18 +102,14 @@ struct NoteDetailView: View {
                 showShotFullscreen = false
             }
         }
-        .sheet(isPresented: $showShare) {
-            ShareSheet(items: [NoteExporter.markdown(for: [note])])
-                .presentationDetents([.medium, .large])
-        }
         .confirmationDialog("更多", isPresented: $showMoreMenu, titleVisibility: .hidden) {
             Button("编辑标题") {
                 titleDraft = note.title ?? note.displayTitle
                 isEditingTitle = true
                 titleFocused = true
             }
-            Button("分享卡片") { showShare = true }
-            Button("导出本条") { showShare = true }
+            Button("分享卡片") { prepareShare(format: .image) }
+            Button("导出本条") { prepareShare(format: .markdown) }
             Button("删除", role: .destructive) {
                 modelContext.delete(note)
                 try? modelContext.save()
@@ -329,6 +328,17 @@ struct NoteDetailView: View {
         try? modelContext.save()
     }
 
+    private func prepareShare(format: ExportFormat) {
+        Task { @MainActor in
+            do {
+                let urls = try NoteExporter.exportFiles(format: format, notes: [note])
+                SharePresenter.present(fileURLs: urls)
+            } catch {
+                print("[Export] detail share failed: \(error)")
+            }
+        }
+    }
+
     // MARK: - Thoughts
 
     private var thoughtsDivider: some View {
@@ -379,6 +389,7 @@ struct NoteDetailView: View {
                 ThoughtRow(
                     thought: thought,
                     isEditing: editingThoughtID == thought.id,
+                    isDimmed: isComposing || (editingThoughtID != nil && editingThoughtID != thought.id),
                     editDraft: $editDraft,
                     editingFocused: $editingFocused,
                     onBeginEdit: {
@@ -394,42 +405,66 @@ struct NoteDetailView: View {
         }
     }
 
+    private var isEditingOrComposing: Bool {
+        editingThoughtID != nil || isComposing
+    }
+
     private var composerBox: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                Text("新想法")
+                    .font(AppTheme.sans(11))
+                    .foregroundStyle(AppTheme.goldMuted)
+                Spacer(minLength: 8)
+                Text("\(composerDraft.count)")
+                    .font(AppTheme.sans(11).monospacedDigit())
+                    .foregroundStyle(AppTheme.inkFaint)
+            }
+
             ZStack(alignment: .topLeading) {
                 TextEditor(text: $composerDraft)
-                    .font(AppTheme.sans(14))
-                    .foregroundStyle(AppTheme.sourceText)
+                    .font(AppTheme.sans(16))
+                    .lineSpacing(12)
+                    .foregroundStyle(AppTheme.thoughtText)
                     .scrollContentBackground(.hidden)
-                    .frame(minHeight: 52, maxHeight: 140)
+                    .frame(minHeight: 88, maxHeight: 180)
                     .focused($composerFocused)
 
                 if composerDraft.isEmpty {
-                    Text("写下此刻的想法…")
-                        .font(AppTheme.sans(14))
+                    Text("写下此刻的想法…可用键盘麦克风听写")
+                        .font(AppTheme.sans(16))
                         .foregroundStyle(AppTheme.inkFaint)
                         .padding(.top, 8)
                         .padding(.leading, 5)
                         .allowsHitTesting(false)
                 }
+
+                if composerDraft.count > 90 {
+                    VStack {
+                        Spacer(minLength: 0)
+                        LinearGradient(
+                            colors: [Color.white.opacity(0), Color.white],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                        .frame(height: 28)
+                        .allowsHitTesting(false)
+                    }
+                }
             }
 
             HStack {
-                Text(composerIsVoice ? "语音转写可继续编辑" : "可打字，也可点麦克风说")
-                    .font(AppTheme.sans(11))
-                    .foregroundStyle(AppTheme.inkFaint)
                 Spacer()
                 Button("取消") { closeComposer() }
-                    .font(AppTheme.sans(12))
+                    .font(AppTheme.sans(13))
                     .foregroundStyle(AppTheme.inkMuted)
-                Button {
-                    submitComposer()
-                } label: {
-                    Text("保存")
-                        .font(AppTheme.sans(13))
+
+                Button(action: submitComposer) {
+                    Text("完成")
+                        .font(AppTheme.sans(14, weight: .medium))
                         .foregroundStyle(AppTheme.cream)
-                        .padding(.horizontal, 18)
-                        .padding(.vertical, 8)
+                        .padding(.horizontal, 20)
+                        .padding(.vertical, 10)
                         .background(AppTheme.ink)
                         .clipShape(Capsule())
                         .opacity(composerDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.35 : 1)
@@ -438,63 +473,45 @@ struct NoteDetailView: View {
                 .disabled(composerDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
         }
-        .padding(.horizontal, 12)
-        .padding(.top, 10)
-        .padding(.bottom, 8)
+        .padding(.horizontal, 14)
+        .padding(.top, 12)
+        .padding(.bottom, 12)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color.white)
-        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .stroke(AppTheme.gold, lineWidth: 1)
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .stroke(AppTheme.goldSoft, lineWidth: 0.5)
         )
-        .shadow(color: AppTheme.chipInk.opacity(0.08), radius: 5, y: 2)
+        .shadow(color: Color.black.opacity(0.06), radius: 10, y: 3)
     }
 
     /// §5.3：safeAreaInset 吸底，禁止 ZStack overlay
     private var bottomBar: some View {
-        HStack(spacing: 10) {
-            Button {
-                commitCurrentEditIfNeeded()
-                composerDraft = ""
-                composerIsVoice = false
-                withAnimation(.easeInOut(duration: 0.15)) {
-                    isComposing = true
-                }
-            } label: {
-                HStack(spacing: 8) {
-                    Image(systemName: "plus")
-                        .font(.system(size: 13, weight: .semibold))
-                    Text("新增想法")
-                        .font(AppTheme.sans(14))
-                }
-                .foregroundStyle(AppTheme.chipInk)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 13)
-                .background(Color(hex: 0xFFFDF7).opacity(0.94))
-                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .strokeBorder(AppTheme.goldSoft, style: StrokeStyle(lineWidth: 1, dash: [5, 4]))
-                )
+        Button {
+            commitCurrentEditIfNeeded()
+            composerDraft = ""
+            withAnimation(.easeInOut(duration: 0.15)) {
+                isComposing = true
             }
-            .buttonStyle(.plain)
-
-            Button {
-                // M4：沉浸式录音；现用就地模拟保证交互
-                commitCurrentEditIfNeeded()
-                composerIsVoice = true
-                composerDraft = "这段话说的其实就是：不必记全，留住此刻的触动就够了。"
-                withAnimation { isComposing = true }
-            } label: {
-                Image(systemName: "mic")
-                    .font(.system(size: 17, weight: .medium))
-                    .foregroundStyle(AppTheme.cream)
-                    .frame(width: 46, height: 46)
-                    .background(AppTheme.ink)
-                    .clipShape(Circle())
+        } label: {
+            HStack(spacing: 8) {
+                Image(systemName: "plus")
+                    .font(.system(size: 13, weight: .semibold))
+                Text("新增想法")
+                    .font(AppTheme.sans(14))
             }
-            .buttonStyle(.plain)
+            .foregroundStyle(AppTheme.chipInk)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 13)
+            .background(Color(hex: 0xFFFDF7).opacity(0.94))
+            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(AppTheme.goldSoft, style: StrokeStyle(lineWidth: 1, dash: [5, 4]))
+            )
         }
+        .buttonStyle(.plain)
         .padding(.horizontal, 18)
         .padding(.top, 10)
         .padding(.bottom, 10)
@@ -510,7 +527,7 @@ struct NoteDetailView: View {
     private func submitComposer() {
         let v = composerDraft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !v.isEmpty else { return }
-        note.thoughts.append(Thought(text: v, isVoice: composerIsVoice))
+        note.thoughts.append(Thought(text: v, isVoice: false))
         try? modelContext.save()
         closeComposer()
     }
@@ -518,7 +535,6 @@ struct NoteDetailView: View {
     private func closeComposer() {
         isComposing = false
         composerDraft = ""
-        composerIsVoice = false
         composerFocused = false
     }
 
@@ -545,74 +561,139 @@ struct NoteDetailView: View {
 private struct ThoughtRow: View {
     @Bindable var thought: Thought
     var isEditing: Bool
+    var isDimmed: Bool
     @Binding var editDraft: String
     var editingFocused: FocusState<Bool>.Binding
     var onBeginEdit: () -> Void
     var onCommit: () -> Void
 
     var body: some View {
-        HStack(alignment: .top, spacing: 10) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(thought.isVoice ? AppTheme.voiceIconFill : AppTheme.chipGrayFill)
-                    .frame(width: 26, height: 26)
-                Image(systemName: thought.isVoice ? "mic" : "keyboard")
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(thought.isVoice ? AppTheme.voiceIconInk : AppTheme.inkSecondary)
+        Group {
+            if isEditing {
+                editorCard
+            } else {
+                readingRow
             }
-            .padding(.top, 2)
+        }
+        .opacity(isDimmed ? 0.42 : 1)
+        .animation(.easeInOut(duration: 0.18), value: isDimmed)
+        .animation(.easeInOut(duration: 0.18), value: isEditing)
+        .padding(.bottom, 6)
+    }
+
+    /// 阅读态：左侧图标 + 14pt 正文（保持列表密度）
+    private var readingRow: some View {
+        HStack(alignment: .top, spacing: 10) {
+            kindBadge
+                .padding(.top, 2)
 
             VStack(alignment: .leading, spacing: 6) {
-                if isEditing {
-                    TextEditor(text: $editDraft)
-                        .font(AppTheme.sans(14))
-                        .foregroundStyle(AppTheme.thoughtText)
-                        .scrollContentBackground(.hidden)
-                        .frame(minHeight: 26)
-                        .focused(editingFocused)
-                        .fixedSize(horizontal: false, vertical: true)
-                } else {
-                    Text(thought.text)
-                        .font(AppTheme.sans(14))
-                        .foregroundStyle(AppTheme.thoughtText)
-                        .lineSpacing(14 * 0.8)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .contentShape(Rectangle())
-                        .onTapGesture(perform: onBeginEdit)
-                }
+                Text(thought.text)
+                    .font(AppTheme.sans(14))
+                    .foregroundStyle(AppTheme.thoughtText)
+                    .lineSpacing(14 * 0.8)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
+                    .onTapGesture(perform: onBeginEdit)
 
                 HStack {
                     Text(sourceLabel)
                         .font(AppTheme.sans(10))
                         .foregroundStyle(AppTheme.goldMuted)
                     Spacer()
-                    if isEditing {
-                        Button("完成", action: onCommit)
-                            .font(AppTheme.sans(10))
-                            .foregroundStyle(AppTheme.dividerGold)
-                    } else {
-                        Text("点击编辑")
-                            .font(AppTheme.sans(10))
-                            .foregroundStyle(AppTheme.dividerGold)
-                            .opacity(0.7)
-                            .onTapGesture(perform: onBeginEdit)
-                    }
+                    Text("点击编辑")
+                        .font(AppTheme.sans(10))
+                        .foregroundStyle(AppTheme.dividerGold)
+                        .opacity(0.7)
+                        .onTapGesture(perform: onBeginEdit)
                 }
             }
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
-        .background(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(isEditing ? Color.white.opacity(0.85) : Color.clear)
+    }
+
+    /// 编辑态：整宽白卡片；TextEditor 必须显式 minHeight 96 / maxHeight 180，禁用 fixedSize
+    private var editorCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                kindBadge
+                Text(sourceLabel)
+                    .font(AppTheme.sans(11))
+                    .foregroundStyle(AppTheme.goldMuted)
+                    .lineLimit(1)
+                Spacer(minLength: 8)
+                Text("\(editDraft.count)")
+                    .font(AppTheme.sans(11).monospacedDigit())
+                    .foregroundStyle(AppTheme.inkFaint)
+            }
+
+            ZStack(alignment: .bottom) {
+                TextEditor(text: $editDraft)
+                    .font(AppTheme.sans(16))
+                    .lineSpacing(12)
+                    .foregroundStyle(AppTheme.thoughtText)
+                    .scrollContentBackground(.hidden)
+                    .frame(minHeight: 96, maxHeight: 180)
+                    .focused(editingFocused)
+
+                if showsEditorFade {
+                    LinearGradient(
+                        colors: [Color.white.opacity(0), Color.white],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                    .frame(height: 32)
+                    .allowsHitTesting(false)
+                }
+            }
+
+            HStack {
+                Spacer()
+                Button(action: onCommit) {
+                    Text("完成")
+                        .font(AppTheme.sans(14, weight: .medium))
+                        .foregroundStyle(AppTheme.cream)
+                        .padding(.horizontal, 20)
+                        .padding(.vertical, 10)
+                        .background(AppTheme.ink)
+                        .clipShape(Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.top, 12)
+        .padding(.bottom, 12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.white)
+        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .stroke(AppTheme.goldSoft, lineWidth: 0.5)
         )
-        .padding(.bottom, 2)
+        .shadow(color: Color.black.opacity(0.06), radius: 10, y: 3)
+    }
+
+    private var kindBadge: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(AppTheme.chipGrayFill)
+                .frame(width: 26, height: 26)
+            Image(systemName: "text.alignleft")
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(AppTheme.inkSecondary)
+        }
     }
 
     private var sourceLabel: String {
-        let kind = thought.isVoice ? "语音转写" : "键盘输入"
-        return "\(kind) · \(DateFormatters.thoughtSource.string(from: thought.createdAt))"
+        "想法 · \(DateFormatters.thoughtSource.string(from: thought.createdAt))"
+    }
+
+    /// 约超过 6 行可编高度时显示底部白渐变，暗示还能滚
+    private var showsEditorFade: Bool {
+        editDraft.count > 90 || editDraft.filter(\.isNewline).count >= 5
     }
 }
 

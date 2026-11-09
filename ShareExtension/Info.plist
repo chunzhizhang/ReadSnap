@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleDisplayName</key>
-	<string>ReadSnap</string>
+	<string>秒记书摘</string>
 	<key>NSExtension</key>
 	<dict>
 		<key>NSExtensionAttributes</key>

@@ -73,29 +73,17 @@ struct ComposeSheet: View {
                 .padding(.top, 8)
                 .frame(minHeight: 17)
 
-            HStack(spacing: 10) {
-                TextField("标签（默认 #随手记）", text: $tag)
-                    .font(AppTheme.sans(13))
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 11)
-                    .background(Color.white)
-                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .stroke(AppTheme.buttonBorder, lineWidth: 0.5)
-                    )
-
-                Circle()
-                    .fill(AppTheme.ink)
-                    .frame(width: 44, height: 44)
-                    .overlay {
-                        Image(systemName: "mic")
-                            .font(.system(size: 17, weight: .medium))
-                            .foregroundStyle(AppTheme.cream)
-                    }
-                    .opacity(0.35)
-            }
-            .padding(.top, 12)
+            TextField("标签（默认 #随手记）", text: $tag)
+                .font(AppTheme.sans(13))
+                .padding(.horizontal, 14)
+                .padding(.vertical, 11)
+                .background(Color.white)
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .stroke(AppTheme.buttonBorder, lineWidth: 0.5)
+                )
+                .padding(.top, 12)
 
             Button(action: save) {
                 Text("保存")

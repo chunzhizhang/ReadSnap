@@ -15,8 +15,9 @@ struct NoteListView: View {
     @State private var selectedIDs: Set<UUID> = []
     @State private var showCompose = false
     @State private var showExport = false
-    @State private var shareItems: [Any] = []
-    @State private var showShare = false
+    /// 等导出 sheet 完全关掉后再弹系统分享，避免叠层被吃掉
+    @State private var pendingShareURLs: [URL] = []
+    @State private var exportErrorMessage: String?
     @State private var path = NavigationPath()
 
     var body: some View {
@@ -66,7 +67,7 @@ struct NoteListView: View {
                     .presentationDragIndicator(.visible)
                     .presentationBackground(AppTheme.sheetBackground)
             }
-            .sheet(isPresented: $showExport) {
+            .sheet(isPresented: $showExport, onDismiss: presentPendingShareIfNeeded) {
                 ExportSheet(
                     allNotes: notes,
                     selectedIDs: $selectedIDs,
@@ -77,11 +78,13 @@ struct NoteListView: View {
                 .presentationDragIndicator(.visible)
                 .presentationBackground(AppTheme.sheetBackground)
             }
-            .sheet(isPresented: $showShare) {
-                ShareSheet(items: shareItems) {
-                    showShare = false
-                }
-                .presentationDetents([.medium, .large])
+            .alert("导出失败", isPresented: Binding(
+                get: { exportErrorMessage != nil },
+                set: { if !$0 { exportErrorMessage = nil } }
+            )) {
+                Button("好", role: .cancel) { exportErrorMessage = nil }
+            } message: {
+                Text(exportErrorMessage ?? "")
             }
         }
         .preferredColorScheme(.light)
@@ -271,22 +274,36 @@ struct NoteListView: View {
     }
 
     private func handleExport(_ format: ExportFormat, _ exported: [Note]) {
-        showExport = false
-        let payload: Any
-        switch format {
-        case .markdown:
-            payload = NoteExporter.markdown(for: exported)
-        case .plain:
-            payload = NoteExporter.plainText(for: exported)
-        case .image:
-            // M5 完善长图；M1 先用 Markdown 兜底并标注
-            payload = NoteExporter.markdown(for: exported) + "\n\n（长图导出将在后续版本提供，本次已导出为 Markdown）"
-        }
-        shareItems = [payload]
-        showShare = true
         withAnimation {
             isSelecting = false
             selectedIDs.removeAll()
+        }
+        Task { @MainActor in
+            do {
+                let urls = try NoteExporter.exportFiles(format: format, notes: exported)
+                for url in urls {
+                    let attrs = try FileManager.default.attributesOfItem(atPath: url.path)
+                    let size = attrs[.size] as? NSNumber
+                    print("[Export] ready \(url.lastPathComponent) bytes=\(size?.intValue ?? -1)")
+                }
+                pendingShareURLs = urls
+                // 先关导出 sheet，在 onDismiss 里再弹系统分享
+                showExport = false
+            } catch {
+                print("[Export] failed: \(error)")
+                exportErrorMessage = error.localizedDescription
+                showExport = false
+            }
+        }
+    }
+
+    private func presentPendingShareIfNeeded() {
+        guard !pendingShareURLs.isEmpty else { return }
+        let urls = pendingShareURLs
+        pendingShareURLs = []
+        // 等导出 sheet 动画结束，再用 UIKit 弹出系统分享（不要用 SwiftUI sheet 包 AVC）
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+            SharePresenter.present(fileURLs: urls)
         }
     }
 }

@@ -383,9 +383,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = ReadSnap/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = "拾光";
-				INFOPLIST_KEY_NSMicrophoneUsageDescription = "用于在主 App 内录制语音想法，全程本地处理、不上传。";
-				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "用于将语音想法转成文字，仅设备本地识别、不上传。";
+				INFOPLIST_KEY_CFBundleDisplayName = "秒记书摘";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -420,9 +418,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = ReadSnap/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = "拾光";
-				INFOPLIST_KEY_NSMicrophoneUsageDescription = "用于在主 App 内录制语音想法，全程本地处理、不上传。";
-				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "用于将语音想法转成文字，仅设备本地识别、不上传。";
+				INFOPLIST_KEY_CFBundleDisplayName = "秒记书摘";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -454,7 +450,7 @@
 				DEVELOPMENT_TEAM = XFK5M5K3GT;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = ShareExtension/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = "拾光";
+				INFOPLIST_KEY_CFBundleDisplayName = "秒记书摘";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -484,7 +480,7 @@
 				DEVELOPMENT_TEAM = XFK5M5K3GT;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = ShareExtension/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = "拾光";
+				INFOPLIST_KEY_CFBundleDisplayName = "秒记书摘";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",

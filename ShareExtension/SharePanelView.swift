@@ -73,9 +73,11 @@ struct SharePanelView: View {
             }
             .padding(.horizontal, 20)
 
-            splitPreview
-                .padding(.horizontal, 20)
-                .padding(.top, 8)
+            if shouldShowSplitPreview {
+                splitPreview
+                    .padding(.horizontal, 20)
+                    .padding(.top, 8)
+            }
 
             if case .failed(let message) = preview {
                 Text(message)
@@ -108,14 +110,12 @@ struct SharePanelView: View {
             .padding(.bottom, 16)
         }
         .background(.ultraThinMaterial)
-        .background(Color(hex: 0xFFFDF7).opacity(0.86))
-        .clipShape(UnevenRoundedRectangle(
-            topLeadingRadius: 22,
-            bottomLeadingRadius: 0,
-            bottomTrailingRadius: 0,
-            topTrailingRadius: 22,
-            style: .continuous
-        ))
+        .background(Color(hex: 0xFFFDF7).opacity(0.92))
+        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .padding(.horizontal, 10)
+        .padding(.bottom, 8)
+        // 挡住下层 dimming，避免点卡片也触发取消
+        .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
         .onAppear {
             if requestFocus { focused = true }
         }
@@ -137,7 +137,8 @@ struct SharePanelView: View {
                     if on { onEditingBegan() }
                 }
 
-            if draft.isEmpty {
+            // 一点击进入输入就隐藏占位，不必等有字
+            if draft.isEmpty && !focused {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(placeholderTitle)
                         .font(.system(size: 14))
@@ -187,6 +188,11 @@ struct SharePanelView: View {
         case .text, .image: return true
         default: return false
         }
+    }
+
+    /// 有输入内容时才显示「标题/想法」拆分预览；空占位在点击输入后隐藏
+    private var shouldShowSplitPreview: Bool {
+        !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 }
 

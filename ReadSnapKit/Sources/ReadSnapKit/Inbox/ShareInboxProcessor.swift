@@ -97,10 +97,8 @@ public enum ShareInboxProcessor {
             note.thoughts.append(Thought(text: thought, isVoice: false))
         }
 
-        // 扩展麦克风被系统拦截时：标记主 App 补录
-        if item.wantsVoiceCapture, note.audioPath == nil {
-            note.needsInAppVoice = true
-        }
+        // 不再在主 App 补录音；文字靠系统键盘听写
+        note.needsInAppVoice = false
 
         return note
     }

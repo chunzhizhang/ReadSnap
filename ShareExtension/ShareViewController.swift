@@ -4,7 +4,7 @@ import UniformTypeIdentifiers
 import ImageIO
 import ReadSnapShareSupport
 
-/// 轻量 Share Extension：贴底半屏，仅文本输入 + 保存。
+/// 轻量 Share Extension：全屏透明，仅底部输入卡；点空白处取消。
 /// 禁止 OCR / AVAudioRecorder / SFSpeechRecognizer / SwiftData。
 final class ShareViewController: UIViewController {
     private var panelHost: UIHostingController<SharePanelView>?
@@ -13,7 +13,6 @@ final class ShareViewController: UIViewController {
     private var payload: PendingPayload = .loading
     private var draft = ""
     private var isBusy = false
-    private var thoughtFocusTick = 0
 
     private enum PendingPayload {
         case loading
@@ -22,19 +21,43 @@ final class ShareViewController: UIViewController {
         case failed(String)
     }
 
+    override init(nibName nibNameOrNil: String?, bundle nibBundleOrNil: Bundle?) {
+        super.init(nibName: nibNameOrNil, bundle: nibBundleOrNil)
+        // 尽量盖在宿主 App 之上，而不是系统半屏灰底 sheet
+        modalPresentationStyle = .overFullScreen
+        modalTransitionStyle = .crossDissolve
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .clear
+        view.isOpaque = false
         setupDimming()
         setupPanel()
         render()
         Task { await loadSharedContent() }
     }
 
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        clearSystemChrome()
+    }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        clearSystemChrome()
+    }
+
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        let targetHeight = min(max(panelHost?.view.intrinsicContentSize.height ?? 300, 260), view.bounds.height * 0.48)
-        let size = CGSize(width: view.bounds.width, height: targetHeight)
+        clearSystemChrome()
+        // 占满屏：透明区域由我们自己画，系统就不会再垫一层灰底
+        let size = UIScreen.main.bounds.size
         if preferredContentSize != size {
             preferredContentSize = size
         }
@@ -44,7 +67,8 @@ final class ShareViewController: UIViewController {
 
     private func setupDimming() {
         let dim = UIControl()
-        dim.backgroundColor = UIColor.black.withAlphaComponent(0.18)
+        // 几乎全透明，仍可点击；底层宿主 App 清晰可见
+        dim.backgroundColor = UIColor.black.withAlphaComponent(0.12)
         dim.addTarget(self, action: #selector(dimmingTapped), for: .touchUpInside)
         dim.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(dim)
@@ -60,6 +84,7 @@ final class ShareViewController: UIViewController {
     private func setupPanel() {
         let host = UIHostingController(rootView: makePanel())
         host.view.backgroundColor = .clear
+        host.view.isOpaque = false
         if #available(iOS 16.0, *) {
             host.sizingOptions = [.intrinsicContentSize]
         }
@@ -74,20 +99,30 @@ final class ShareViewController: UIViewController {
             host.view.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             host.view.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             bottom,
-            host.view.heightAnchor.constraint(lessThanOrEqualTo: view.heightAnchor, multiplier: 0.48),
+            host.view.heightAnchor.constraint(lessThanOrEqualTo: view.heightAnchor, multiplier: 0.55),
         ])
         host.didMove(toParent: self)
         panelHost = host
     }
 
-    @objc private func dimmingTapped() {
-        if thoughtFocusTick > 0 {
-            thoughtFocusTick = 0
-            render()
-            view.endEditing(true)
-        } else {
-            cancel()
+    /// 清掉系统分享容器自带的不透明背景，才能透出底层 App
+    private func clearSystemChrome() {
+        view.backgroundColor = .clear
+        view.isOpaque = false
+        var node: UIView? = view
+        for _ in 0..<6 {
+            node = node?.superview
+            guard let node else { break }
+            node.backgroundColor = .clear
+            node.isOpaque = false
         }
+        presentationController?.containerView?.backgroundColor = .clear
+        presentationController?.containerView?.isOpaque = false
+    }
+
+    @objc private func dimmingTapped() {
+        // 点输入卡外：立即取消退出
+        cancel()
     }
 
     // MARK: - UI
@@ -108,10 +143,8 @@ final class ShareViewController: UIViewController {
                 set: { [weak self] in self?.draft = $0 }
             ),
             isBusy: isBusy,
-            requestFocus: thoughtFocusTick > 0,
-            onEditingBegan: { [weak self] in
-                self?.thoughtFocusTick = 1
-            },
+            requestFocus: false,
+            onEditingBegan: {},
             onSave: { [weak self] in self?.finish() },
             onCancel: { [weak self] in self?.cancel() }
         )
@@ -283,6 +316,7 @@ final class ShareViewController: UIViewController {
     }
 
     private func cancel() {
+        view.endEditing(true)
         extensionContext?.completeRequest(returningItems: nil, completionHandler: nil)
     }
 
