@@ -10,6 +10,8 @@ struct NoteCardView: View {
     let note: Note
     var isSelecting: Bool = false
     var isSelected: Bool = false
+    /// 速记刚保存：琥珀描边约 1.9s
+    var isFresh: Bool = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -69,8 +71,13 @@ struct NoteCardView: View {
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .stroke(isSelecting ? AppTheme.selectBorder : AppTheme.cardBorder, lineWidth: 0.5)
+                .stroke(
+                    isFresh ? AppTheme.gold
+                        : (isSelecting ? AppTheme.selectBorder : AppTheme.cardBorder),
+                    lineWidth: isFresh ? 1 : 0.5
+                )
         )
+        .shadow(color: isFresh ? AppTheme.gold.opacity(0.16) : .clear, radius: 2, y: 0)
         .overlay(alignment: .topTrailing) {
             if isSelecting {
                 selectionCheck

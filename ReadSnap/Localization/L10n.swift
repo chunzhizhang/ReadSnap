@@ -13,6 +13,8 @@ enum L10n {
             String(localized: "截图")
         case "随手记":
             String(localized: "随手记")
+        case "剪贴板":
+            String(localized: "剪贴板")
         case "选中文本":
             String(localized: "选中文本")
         case "备忘录":

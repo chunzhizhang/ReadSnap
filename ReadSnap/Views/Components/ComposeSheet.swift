@@ -21,7 +21,7 @@ struct ComposeSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Text("随手记一笔")
+                Text("compose.title")
                     .font(AppTheme.sans(12))
                     .foregroundStyle(AppTheme.inkMuted)
                 Spacer()
@@ -48,10 +48,10 @@ struct ComposeSheet: View {
 
                 if text.isEmpty {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("给这段文字起个名")
+                        Text("clip.notePh1")
                             .font(AppTheme.sans(14))
                             .foregroundStyle(Color(hex: 0x98937F))
-                        Text("换行写想法…")
+                        Text("clip.notePh2")
                             .font(AppTheme.sans(11))
                             .foregroundStyle(Color(hex: 0xBEBAAE))
                     }
@@ -73,7 +73,7 @@ struct ComposeSheet: View {
                 .padding(.top, 8)
                 .frame(minHeight: 17)
 
-            TextField("标签（默认 #随手记）", text: $tag)
+            TextField("compose.tagPlaceholder", text: $tag)
                 .font(AppTheme.sans(13))
                 .padding(.horizontal, 14)
                 .padding(.vertical, 11)
@@ -86,7 +86,7 @@ struct ComposeSheet: View {
                 .padding(.top, 12)
 
             Button(action: save) {
-                Text("保存")
+                Text("compose.save")
                     .font(AppTheme.sans(15))
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 14)
@@ -109,7 +109,7 @@ struct ComposeSheet: View {
         let body = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !body.isEmpty else { return }
         var label = tag.trimmingCharacters(in: .whitespacesAndNewlines)
-        if label.isEmpty { label = "随手记" }
+        if label.isEmpty { label = String(localized: "clip.tagDefault") }
         if label.hasPrefix("#") { label = String(label.dropFirst()) }
 
         let parts = SmartSplit.split(body)
@@ -120,7 +120,6 @@ struct ComposeSheet: View {
             source: "随手记"
         )
         if let thought = parts.thought, !thought.isEmpty, parts.title != nil {
-            // 有明确想法时写入 thoughts；仅标题时 sourceText 已是标题内容
             note.thoughts = [Thought(text: thought)]
             note.sourceText = thought
         }
