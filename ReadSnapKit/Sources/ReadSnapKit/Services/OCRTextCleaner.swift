@@ -54,6 +54,14 @@ public extension String {
         if range(of: #"第\s*\d+\s*章"#, options: .regularExpression) != nil { return true }
         if range(of: #"得\s*\d+\s*金币"#, options: .regularExpression) != nil { return true }
         if contains("\n\n\n") { return true }
+        // 句末粘着气泡误读：。回 / ！同
+        if range(of: #"[。！？!?…」』""]\s*[回同口曰DdO〇]{1,2}(?=\s|$)"#, options: .regularExpression) != nil {
+            return true
+        }
+        // 行末单独数字气泡
+        if range(of: #"[\u4e00-\u9fff。！？]\s*\d{1,3}\s*$"#, options: .regularExpression) != nil {
+            return true
+        }
         // 大量短行、很少句末标点 → 多半是软折行未合并
         let lines = components(separatedBy: "\n").filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
         if lines.count >= 6 {
@@ -87,6 +95,9 @@ public extension String {
         if s.range(of: #"^\d{1,2}:\d{2}\s*.{0,4}$"#, options: .regularExpression) != nil { return true }
         // 阅读进度 1195/10894
         if s.range(of: #"^\d+\s*/\s*\d+$"#, options: .regularExpression) != nil { return true }
+        // 单独成行的气泡数字 / 误读字（1、14、回、同…）
+        if s.range(of: #"^\d{1,3}$"#, options: .regularExpression) != nil { return true }
+        if isBubbleConfusableToken(s) { return true }
         // 过短且无汉字
         let han = s.unicodeScalars.filter { (0x4E00...0x9FFF).contains($0.value) }.count
         if han == 0, s.count <= 8 { return true }
@@ -101,6 +112,15 @@ public extension String {
             #"[（(]\s*\d+\s*[)）]"#,
             #"[“\"]?[⑥⑦⑧⑨①②③④⑤⑩]\s*$"#,
             #"[（(][A-Za-z®]+[)）]?\s*$"#,
+            // 行末气泡数字（识别正确时）
+            #"(?<=[\u4e00-\u9fff。！？!?…」』""])\s*\d{1,3}$"#,
+            // 句末粘着的气泡误读：。回 / ！同 / …D
+            #"(?<=[。！？!?…」』""])\s*[回同口曰DdO〇]{1,2}$"#,
+            // 无标点短句末尾粘一个误读气泡字（至少 2 个汉字在前，降低误伤「相同」等）
+            #"(?<=[\u4e00-\u9fff]{2})[回口曰DdO〇]$"#,
+            // 14→同：仅在「非“相/不/共/雷”」等常见搭配后、且行末单独一个「同」时剥掉仍偏猛；
+            // 这里只剥「标点/数字后的同」，以及「刑/局/方」等网文高频收尾字后的同
+            #"(?<=[刑局方卦象支])同$"#,
         ]
         for pattern in patterns {
             guard let regex = try? NSRegularExpression(pattern: pattern) else { continue }
@@ -110,6 +130,11 @@ public extension String {
         return result
             .replacingOccurrences(of: "  ", with: " ")
             .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private static func isBubbleConfusableToken(_ s: String) -> Bool {
+        let confusables: Set<Character> = ["回", "同", "口", "曰", "D", "d", "O", "〇"]
+        return s.count <= 2 && s.allSatisfy { confusables.contains($0) }
     }
 }
 
