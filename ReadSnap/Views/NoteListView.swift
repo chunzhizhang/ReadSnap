@@ -59,9 +59,7 @@ struct NoteListView: View {
             }
             .navigationBarHidden(true)
             .navigationDestination(for: UUID.self) { id in
-                if let note = notes.first(where: { $0.id == id }) {
-                    NoteDetailView(note: note)
-                }
+                NoteDetailPager(initialID: id, notes: notes)
             }
             .sheet(isPresented: $showCompose) {
                 ComposeSheet { showCompose = false }

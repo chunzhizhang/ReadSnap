@@ -9,6 +9,11 @@ import ReadSnapKit
 
 struct NoteDetailView: View {
     @Bindable var note: Note
+    /// 由 NoteDetailPager 打开时开启；预览等场景关闭
+    var pageSwipeEnabled: Bool = false
+    var onSwipeToPrevious: (() -> Void)? = nil
+    var onSwipeToNext: (() -> Void)? = nil
+
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
 
@@ -25,6 +30,10 @@ struct NoteDetailView: View {
     @FocusState private var composerFocused: Bool
     @FocusState private var editingFocused: Bool
     @FocusState private var titleFocused: Bool
+
+    /// 左缘留给系统返回，起手太靠左不触发切篇
+    private let pageSwipeEdgePadding: CGFloat = 36
+    private let pageSwipeMinDistance: CGFloat = 88
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -61,6 +70,7 @@ struct NoteDetailView: View {
                 .padding(.horizontal, 22)
             }
             .scrollDismissesKeyboard(.interactively)
+            .simultaneousGesture(pageSwipeGesture)
             .background(AppTheme.detailBackground.ignoresSafeArea())
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 // 编辑/撰写时收起吸底条，把空间让给编辑框；保留 12pt 距键盘
@@ -142,6 +152,36 @@ struct NoteDetailView: View {
             Button("取消", role: .cancel) {}
         }
         .preferredColorScheme(.light)
+    }
+
+    /// 中间区域左右滑切篇；编辑中/键盘弹出时关闭，避免误触
+    private var pageSwipeGesture: some Gesture {
+        DragGesture(minimumDistance: 40, coordinateSpace: .local)
+            .onEnded { value in
+                guard pageSwipeEnabled else { return }
+                guard canAcceptPageSwipe else { return }
+                guard value.startLocation.x > pageSwipeEdgePadding else { return }
+
+                let dx = value.translation.width
+                let dy = value.translation.height
+                // 必须明显偏水平，避免和竖向滚动抢手势
+                guard abs(dx) >= pageSwipeMinDistance, abs(dx) > abs(dy) * 1.8 else { return }
+
+                if dx < 0 {
+                    onSwipeToNext?()
+                } else {
+                    onSwipeToPrevious?()
+                }
+            }
+    }
+
+    private var canAcceptPageSwipe: Bool {
+        !isEditingOrComposing
+            && !ocrFocused
+            && !titleFocused
+            && !isEditingTitle
+            && !showMoreMenu
+            && !showShotFullscreen
     }
 
     // MARK: - Top
