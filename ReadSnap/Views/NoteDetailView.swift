@@ -33,7 +33,8 @@ struct NoteDetailView: View {
 
     /// 左缘留给系统返回，起手太靠左不触发切篇
     private let pageSwipeEdgePadding: CGFloat = 36
-    private let pageSwipeMinDistance: CGFloat = 88
+    /// 水平位移阈值；过小易误触竖滚，过大则手感迟钝
+    private let pageSwipeMinDistance: CGFloat = 56
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -136,27 +137,80 @@ struct NoteDetailView: View {
                 showShotFullscreen = false
             }
         }
-        .confirmationDialog("更多", isPresented: $showMoreMenu, titleVisibility: .hidden) {
-            Button("编辑标题") {
-                titleDraft = note.title ?? note.displayTitle
-                isEditingTitle = true
-                titleFocused = true
+        .overlay {
+            if showMoreMenu {
+                GeometryReader { geo in
+                    ZStack(alignment: .topTrailing) {
+                        Color.clear
+                            .contentShape(Rectangle())
+                            .onTapGesture {
+                                withAnimation(.easeOut(duration: 0.15)) {
+                                    showMoreMenu = false
+                                }
+                            }
+
+                        moreMenuPanel
+                            .padding(.top, geo.safeAreaInsets.top + 8 + 34 + 6)
+                            .padding(.trailing, 22)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+                .ignoresSafeArea()
+                .transition(.opacity)
             }
-            Button("分享卡片") { prepareShare(format: .image) }
-            Button("导出本条") { prepareShare(format: .markdown) }
-            Button("删除", role: .destructive) {
-                modelContext.delete(note)
-                try? modelContext.save()
-                dismiss()
-            }
-            Button("取消", role: .cancel) {}
         }
         .preferredColorScheme(.light)
     }
 
+    private var moreMenuPanel: some View {
+        VStack(spacing: 0) {
+            moreMenuButton("分享卡片") {
+                showMoreMenu = false
+                prepareShare(format: .image)
+            }
+            Rectangle()
+                .fill(AppTheme.cardBorder)
+                .frame(height: 0.5)
+            moreMenuButton("导出本条") {
+                showMoreMenu = false
+                prepareShare(format: .markdown)
+            }
+            Rectangle()
+                .fill(AppTheme.cardBorder)
+                .frame(height: 0.5)
+            moreMenuButton("删除", destructive: true) {
+                showMoreMenu = false
+                modelContext.delete(note)
+                try? modelContext.save()
+                dismiss()
+            }
+        }
+        .frame(width: 148)
+        .background(AppTheme.cardBackground)
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .stroke(AppTheme.goldSoft, lineWidth: 0.5)
+        )
+        .shadow(color: Color.black.opacity(0.1), radius: 10, y: 4)
+    }
+
+    private func moreMenuButton(_ title: String, destructive: Bool = false, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(AppTheme.sans(15))
+                .foregroundStyle(destructive ? Color.red.opacity(0.9) : AppTheme.ink)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 13)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
     /// 中间区域左右滑切篇；编辑中/键盘弹出时关闭，避免误触
     private var pageSwipeGesture: some Gesture {
-        DragGesture(minimumDistance: 40, coordinateSpace: .local)
+        DragGesture(minimumDistance: 24, coordinateSpace: .local)
             .onEnded { value in
                 guard pageSwipeEnabled else { return }
                 guard canAcceptPageSwipe else { return }
@@ -165,7 +219,7 @@ struct NoteDetailView: View {
                 let dx = value.translation.width
                 let dy = value.translation.height
                 // 必须明显偏水平，避免和竖向滚动抢手势
-                guard abs(dx) >= pageSwipeMinDistance, abs(dx) > abs(dy) * 1.8 else { return }
+                guard abs(dx) >= pageSwipeMinDistance, abs(dx) > abs(dy) * 1.5 else { return }
 
                 if dx < 0 {
                     onSwipeToNext?()
@@ -206,7 +260,11 @@ struct NoteDetailView: View {
                     .font(AppTheme.sans(11))
                     .foregroundStyle(AppTheme.goldMuted)
 
-                Button { showMoreMenu = true } label: {
+                Button {
+                    withAnimation(.easeOut(duration: 0.15)) {
+                        showMoreMenu.toggle()
+                    }
+                } label: {
                     Text("⋯")
                         .font(.system(size: 16, weight: .medium))
                         .foregroundStyle(AppTheme.goldInk)
