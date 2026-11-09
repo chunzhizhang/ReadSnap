@@ -119,6 +119,8 @@ struct NoteDetailView: View {
         }
         .navigationBarBackButtonHidden(true)
         .toolbar(.hidden, for: .navigationBar)
+        // 隐藏系统导航栏后补回左缘右滑返回
+        .background(InteractivePopGestureEnabler())
         .fullScreenCover(isPresented: $showShotFullscreen) {
             ScreenshotFullscreenView(note: note) {
                 showShotFullscreen = false
