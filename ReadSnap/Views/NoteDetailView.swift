@@ -44,8 +44,10 @@ struct NoteDetailView: View {
                     tagsRow
                         .padding(.top, 14)
 
-                    titleBlock
-                        .padding(.top, 16)
+                    if note.hasExplicitTitle || isEditingTitle {
+                        titleBlock
+                            .padding(.top, 16)
+                    }
 
                     sourceBlock
                         .padding(.top, 16)
@@ -282,32 +284,49 @@ struct NoteDetailView: View {
     private var tagsRow: some View {
         HStack(spacing: 8) {
             ForEach(Array(note.displayTags.enumerated()), id: \.offset) { _, tag in
-                let shown = L10n.displayTag(tag)
-                let label = shown.hasPrefix("《") || shown.hasPrefix("#") ? "#\(shown)" : "#\(shown)"
-                ChipView(text: label, style: .detail)
+                ChipView(text: detailChipLabel(for: tag), style: .detail)
             }
             Spacer(minLength: 0)
         }
+    }
+
+    private func detailChipLabel(for tag: String) -> String {
+        let shown = L10n.displayTag(tag)
+        if shown == "截图" || shown.hasPrefix("《") {
+            return "#\(shown)"
+        }
+        return "# 来自 \(shown)"
+    }
+
+    /// §5.3：字多则略缩字号，不截断存储
+    private var detailTitleSize: CGFloat {
+        let count = note.displayTitle.count
+        if count >= 49 { return 17 }
+        if count >= 25 { return 18 }
+        return 20
     }
 
     private var titleBlock: some View {
         Group {
             if isEditingTitle {
                 TextField("标题", text: $titleDraft)
-                    .font(AppTheme.sans(20, weight: .medium))
+                    .font(AppTheme.sans(detailTitleSize, weight: .medium))
                     .foregroundStyle(AppTheme.ink)
                     .focused($titleFocused)
                     .onSubmit {
-                        note.title = titleDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+                        let trimmed = titleDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+                        note.title = trimmed.isEmpty ? nil : trimmed
                         try? modelContext.save()
                         isEditingTitle = false
                     }
             } else {
                 HStack(alignment: .top, spacing: 8) {
                     Text(note.displayTitle.isEmpty ? String(localized: "纯图片") : note.displayTitle)
-                        .font(AppTheme.sans(20, weight: .medium))
+                        .font(AppTheme.sans(detailTitleSize, weight: .medium))
                         .foregroundStyle(note.displayTitle.isEmpty ? AppTheme.inkFaint : AppTheme.ink)
                         .lineSpacing(6)
+                        .lineLimit(2)
+                        .truncationMode(.tail)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .onTapGesture {
                             titleDraft = note.title ?? note.displayTitle

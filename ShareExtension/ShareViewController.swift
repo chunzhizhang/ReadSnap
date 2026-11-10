@@ -138,7 +138,7 @@ final class ShareViewController: UIViewController {
 
         return SharePanelView(
             preview: preview,
-            inferredTags: inferredTags(),
+            displayTags: inferredDisplayTags(),
             draft: Binding(
                 get: { [weak self] in self?.draft ?? "" },
                 set: { [weak self] in self?.draft = $0 }
@@ -151,15 +151,27 @@ final class ShareViewController: UIViewController {
         )
     }
 
-    private func inferredTags() -> [String] {
-        var tags: [String] = []
+    /// 对齐原型：`#《书名》` `# 来自 宿主` `#截图`（截图分享暂无 OCR，书名待主 App 补）
+    private func inferredDisplayTags() -> [String] {
         switch payload {
-        case .text(_, let host), .image(_, _, _, let host):
-            if let host, !host.isEmpty { tags.append(host) }
+        case .text(let text, let host):
+            let book = ShareTagInference.guessBookTitle(from: text)
+            let source = ShareTagInference.resolveSourceName(hostAppName: host, isImage: false)
+            return ShareTagInference.displayChipLabels(
+                bookTitle: book,
+                sourceName: source,
+                isImage: false
+            )
+        case .image(_, _, _, let host):
+            let source = ShareTagInference.resolveSourceName(hostAppName: host, isImage: true)
+            return ShareTagInference.displayChipLabels(
+                bookTitle: nil,
+                sourceName: source,
+                isImage: true
+            )
         default:
-            break
+            return []
         }
-        return tags
     }
 
     private func render() {

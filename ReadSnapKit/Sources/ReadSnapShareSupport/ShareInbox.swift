@@ -13,7 +13,7 @@ public struct ShareInboxItem: Codable, Identifiable, Equatable, Sendable {
     public let text: String?
     public let imageRelativePath: String?
     public let hostAppName: String?
-    /// 智能切分后的标题（≤15 字）
+    /// 智能切分后的标题（有回车取首行；无回车则全文）
     public let title: String?
     public let userThought: String?
 

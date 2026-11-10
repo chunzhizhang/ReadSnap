@@ -19,7 +19,7 @@ struct NoteCardView: View {
                 ChipFlowLayout(spacing: 6) {
                     ForEach(Array(note.displayTags.enumerated()), id: \.offset) { index, tag in
                         ChipView(
-                            text: "#\(L10n.displayTag(tag))",
+                            text: chipLabel(for: tag),
                             style: style(for: tag, index: index)
                         )
                     }
@@ -38,6 +38,8 @@ struct NoteCardView: View {
                         .font(AppTheme.sans(15, weight: .medium))
                         .foregroundStyle(AppTheme.ink)
                         .lineSpacing(15 * 0.5)
+                        .lineLimit(2)
+                        .truncationMode(.tail)
                         .multilineTextAlignment(.leading)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -90,8 +92,18 @@ struct NoteCardView: View {
 
     private func style(for tag: String, index: Int) -> ChipView.Style {
         if tag == "截图" { return .badge }
+        if tag.hasPrefix("《") { return .book }
         if index == 0 { return .book }
         return .source
+    }
+
+    /// 原型：`#《书名》` / `# 来自 来源` / `#截图`
+    private func chipLabel(for tag: String) -> String {
+        let shown = L10n.displayTag(tag)
+        if shown == "截图" || shown.hasPrefix("《") {
+            return "#\(shown)"
+        }
+        return "# 来自 \(shown)"
     }
 
     private var thoughtLabel: String {

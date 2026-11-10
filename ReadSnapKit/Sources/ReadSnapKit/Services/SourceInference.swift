@@ -1,4 +1,5 @@
 import Foundation
+import ReadSnapShareSupport
 
 public struct InferredSource: Equatable {
     public var bookTitle: String?
@@ -28,6 +29,7 @@ public struct InferredSource: Equatable {
         }
     }
 
+    /// 入库 tags：仅书名；来源走 Note.source，展示时再拼「来自」
     public var tags: [String] {
         var result: [String] = []
         if let book = bookTitle, !book.isEmpty {
@@ -46,7 +48,7 @@ public enum SourceInference {
         isImage: Bool
     ) -> InferredSource {
         let source = resolveSourceName(bundleID: hostBundleID, appName: hostAppName, isImage: isImage)
-        let book = guessBookTitle(from: textSample)
+        let book = ShareTagInference.guessBookTitle(from: textSample)
         return InferredSource(
             bookTitle: book,
             sourceName: source,
@@ -56,25 +58,10 @@ public enum SourceInference {
 
     private static func resolveSourceName(bundleID: String?, appName: String?, isImage: Bool) -> String {
         let id = (bundleID ?? "").lowercased()
-        let name = (appName ?? "").lowercased()
-
-        // 入库稳定中文哨兵；展示时再经 L10n.displayTag 本地化
-        if id.contains("weread") || name.contains("微信读书") { return "微信读书" }
-        if id.contains("fanqie") || id.contains("dragonread") || name.contains("番茄") { return "番茄小说" }
-        if id.contains("apple.mobilenotes") || name.contains("备忘录") { return "备忘录" }
-        if id.contains("safari") || name.contains("safari") { return "Safari" }
-        if !name.isEmpty { return appName! }
-        return isImage ? "截图" : "选中文本"
-    }
-
-    private static func guessBookTitle(from text: String?) -> String? {
-        guard let text, !text.isEmpty else { return nil }
-        // 《书名》
-        if let regex = try? NSRegularExpression(pattern: "《([^》]{1,20})》"),
-           let match = regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
-           let range = Range(match.range(at: 1), in: text) {
-            return "《\(text[range])》"
-        }
-        return nil
+        if id.contains("weread") { return "微信读书" }
+        if id.contains("fanqie") || id.contains("dragonread") { return "番茄小说" }
+        if id.contains("apple.mobilenotes") { return "备忘录" }
+        if id.contains("safari") { return "Safari" }
+        return ShareTagInference.resolveSourceName(hostAppName: appName, isImage: isImage)
     }
 }

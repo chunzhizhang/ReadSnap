@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>ReadSnap 秒记书摘 · 交互原型 v6.9</title>
+<title>ReadSnap 秒记书摘 · 交互原型 v6.9c</title>
 <style>
   * { margin:0; padding:0; box-sizing:border-box; -webkit-font-smoothing:antialiased; }
   body {
@@ -95,7 +95,11 @@
   }
   .note-card:active { transform:scale(.985); }
   .note-card .meta { display:flex; align-items:center; gap:6px; margin-bottom:8px; flex-wrap:wrap; padding-right:30px; }
-  .note-card .c-title { font-size:15px; font-weight:500; color:#2C2C2A; line-height:1.5; margin-bottom:5px; padding-right:28px; display:flex; align-items:flex-start; gap:6px; }
+  .note-card .c-title {
+    font-size:15px; font-weight:500; color:#2C2C2A; line-height:1.5; margin-bottom:5px; padding-right:28px;
+    display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;
+  }
+  .note-card.long .excerpt { -webkit-line-clamp:1; }
   .note-card .c-title svg { width:13px; height:13px; flex-shrink:0; margin-top:4px; stroke:#0F6E56; fill:none; stroke-width:2; stroke-linecap:round; }
   .note-card .excerpt {
     font-size:13px; line-height:1.65; color:#888780;
@@ -149,6 +153,8 @@
     display:flex; align-items:flex-start; gap:8px;
   }
   .d-title svg { width:15px; height:15px; flex-shrink:0; margin-top:6px; stroke:#0F6E56; fill:none; stroke-width:2; stroke-linecap:round; }
+  .d-title.t-long { font-size:18px; line-height:1.48; }
+  .d-title.t-xlong { font-size:17px; line-height:1.6; }
   .src-block {
     margin-top:16px; background:rgba(255,253,247,.85);
     border-left:2.5px solid #D9A72E; border-radius:0 12px 12px 0;
@@ -348,9 +354,9 @@
   .cap-field.focus { border-color:#854F0B; }
   .cap-edit {
     width:100%; outline:none; white-space:pre-wrap; word-break:break-word;
-    font-size:14px; line-height:1.62; color:#8E897C; max-height:86px; overflow-y:auto;
+    font-size:14px; line-height:1.62; color:#3A3226; max-height:86px; overflow-y:auto;
   }
-  .cap-edit::first-line { font-weight:600; color:#2C2C2A; }
+
   .cap-ph {
     position:absolute; left:13px; right:13px; display:flex; flex-direction:column; gap:3px;
     pointer-events:none; transition:opacity .15s;
@@ -443,9 +449,9 @@
   .clip-note-field.focus { border-color:#854F0B; }
   .clip-input {
     width:100%; outline:none; white-space:pre-wrap; word-break:break-word;
-    font-size:14px; line-height:1.62; color:#8E897C; max-height:96px; overflow-y:auto;
+    font-size:14px; line-height:1.62; color:#3A3226; max-height:96px; overflow-y:auto;
   }
-  .clip-input::first-line { font-weight:600; color:#2C2C2A; }
+  /* 不做“首行加粗”：标题折行时它只能染第一视觉行，会骗人；位置规则靠占位文案说明即可 */
   .clip-ph {
     position:absolute; left:14px; right:14px; top:12px; display:flex; flex-direction:column; gap:3px;
     pointer-events:none; transition:opacity .15s;
@@ -655,7 +661,7 @@
 <body>
 
 <div class="proto-head">
-  <h1>ReadSnap 秒记书摘 · 交互原型 v6.9</h1>
+  <h1>ReadSnap 秒记书摘 · 交互原型 v6.9c</h1>
   <p>V1.0 范围：列表（含剪贴板速记）· 详情（含想法编辑态）· 分享面板 · 导出（含加载态）｜ 语音输入 = iOS 系统键盘听写 ｜ 桌面小组件为后续版本设计稿</p>
 </div>
 
@@ -969,13 +975,18 @@
   <b>v6.7 导出加载态：只在按钮里转圈</b><br>
   · 点「打包导出」→ 按钮原地变成 spinner +「打包中…」，格式与取消同时禁点（防双击、防中途改格式）<br>
   · 完成后面板收起、退出多选，toast 一句话收尾；不弹进度面板、不显示 n/N 条数——实测导出很快，进度细化留给数据量真正变大的那天<br><br>
+  <b>v6.9c 标题不再限字数：切分只看换行，不看字数</b><br>
+  · 删掉「≤15 字才算标题」「超了截前 15 字」两条规则——它会把标题拦腰切断，后半句还被搬进想法，等于替你写了一条你没写过的想法<br>
+  · 现在的规则只有一条：<b>首行 = 标题（不限字数），换行之后 = 想法</b>；单行就整行当标题。标题一个字都不改、不截、不搬<br>
+  · 字数限制从「内容」挪到「展示」：列表卡片标题最多 2 行（超出省略，偏长时摘要收 1 行），详情页按长度降到 18 / 17pt 但<b>完整显示</b><br>
+  · 顺带去掉「首行加粗」：标题一旦折行，加粗只能染到第一视觉行，会出现半截加粗（见上面速记面板，输入长标题时外观统一）<br><br>
   <b>v6.9 剪贴板速记：原文只搬运，输入跟扩展面板同款</b><br>
   · 回到前台时剪贴板有文字 → <b>直接进半屏「速记」面板</b>，不在列表页放横幅、不多一次操作；点右上 × = 取消保存，同一段内容不再自动弹出<br>
   · 面板里：<b>原文</b>自动填入（系统「允许粘贴」后直接进框，无额外步骤），完整、衬线、可改，一个字不切<br>
   · 输入框跟扩展面板<b>同一约定</b>：首行做标题、换行写想法，都可空，保存走同一套 smartSplit；标签默认 #随手记<br>
   · 原文不走 §4 智能切分、一个字不切不丢；标题与想法只来自你敲的输入框（首行标题 / 换行想法），填了就进详情页<br>
   · 保存后留在列表：新卡片琥珀描边 1.9s + toast「已存为书摘」，toast 带「撤销」（4.2s 内可撤回）<br>
-  · 真机用 <code>UIPasteControl</code> 取文本，全程只有一次系统询问（甚至没有）；不要在 <code>sceneWillEnterForeground</code> 里直接读 <code>UIPasteboard.string</code><br>
+  · 真机<b>等面板显示出来再读</b>剪贴板：系统会弹一次「允许粘贴」，点允许后原文直接进框；不要在 <code>sceneWillEnterForeground</code> 里提前读，否则询问会盖在列表页上<br>
   <b>「桌面小组件」= v1.1 后续版本设计稿，V1.0 不开发</b><br>
   ⑤ 切到「桌面小组件」（标签带 v1.1 标记）→ 上方切换 小号 2×2 / 中号 4×2 / 大号 4×4，三种尺寸都在模拟主屏里<br>
   ⑥ 点任意一个组件 → 进入那条书摘的详情页，对应深链 readsnap://note/{id}；「配置项…」是长按组件后的设置<br>
@@ -1044,25 +1055,22 @@
   }
 
   /* ===== 智能切分（PRD 规则 A/B/C） ===== */
-  function smartSplit(raw) {
+  /* ===== 切分：位置决定归属，字数不再参与 =====
+     mode 'note'：标题·想法框（分享面板 / 速记）——首行=标题，其余=想法，都不限字数
+     mode 'body'：整段正文（纯文字新建）——正文原样保存，标题只取首行/首句做识别 */
+  function smartSplit(raw, mode) {
     const t = (raw || '').trim();
     if (!t) return { title: '', thought: '' };
-    if (t.includes('\n')) {
-      const lines = t.split('\n');
-      const title = lines[0].trim();
-      const thought = lines.slice(1).join('\n').trim();
-      if (title && thought) return { title: title, thought: thought };
-      if (title && !thought) return { title: title, thought: '' };
-      return { title: '', thought: thought };
+    const nl = t.indexOf('\n');
+    if (mode === 'body') {
+      const line = nl > -1 ? t.slice(0, nl).trim() : t;
+      const sent = line.match(/^([^。！？!?\.]*[。！？!?\.])/);
+      let title = (sent ? sent[1] : line).replace(/[。！？!?\.]$/, '');
+      if ([...title].length > 30) title = [...title].slice(0, 30).join('') + '…';
+      return { title: title, thought: '' };
     }
-    const compact = t.replace(/\s/g, '');
-    if ([...compact].length <= 15) return { title: t, thought: '' };
-    const m = t.match(/^([^。！？!?\.]*[。！？!?\.])/);
-    if (m && [...m[1]].length <= 30) {
-      return { title: m[1].replace(/[。！？!?\.]$/, ''), thought: t.slice(m[1].length).trim() || '' };
-    }
-    const arr = [...t];
-    return { title: arr.slice(0, 15).join(''), thought: arr.slice(15).join('').trim() };
+    if (nl > -1) return { title: t.slice(0, nl).trim(), thought: t.slice(nl + 1).trim() };
+    return { title: t, thought: '' };      // 单行：整行当标题，不截字、不改写
   }
   function splitPreviewHTML(s) {
     if (!s.title && !s.thought) return '<span class="empty">标题与想法会从这里自动拆分</span>';
@@ -1087,7 +1095,8 @@
         ? n.thoughts.length + ' 条想法'
         : '<span class="todo">待补充想法</span>';
       const picked = selected.has(n.id) ? ' picked' : '';
-      html += '<div class="note-card' + picked + '" onclick="cardClick(' + n.id + ')">'
+      const longTitle = [...displayTitle(n)].length > 34 ? ' long' : '';
+      html += '<div class="note-card' + picked + longTitle + '" onclick="cardClick(' + n.id + ')">'
         + '<div class="card-check"><svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg></div>'
         + '<div class="meta"><span class="chip">#' + esc(n.book) + '</span><span class="chip gray"># 来自 ' + esc(n.src) + '</span>' + badge + '</div>'
         + '<div class="c-title">' + esc(displayTitle(n)) + '</div>'
@@ -1255,6 +1264,7 @@
     const el = document.getElementById('clip-note');
     document.getElementById('clip-note-field').classList.toggle('has-text', el.innerText.trim().length > 0);
   }
+
   function closeClip() { document.getElementById('clip-sheet').style.display = 'none'; }   // 右上 × = 取消保存，已开过面板不再自动弹
   function autoSizeClip() {
     const el = document.getElementById('clip-src');
@@ -1265,7 +1275,7 @@
   function saveClip() {
     const src = document.getElementById('clip-src').value.trim();
     if (!src) { closeClip(); return; }     // 没粘贴就点保存 = 相当于取消
-    const sp = smartSplit((document.getElementById('clip-note').innerText || '').replace(/\u00a0/g, ' '));
+    const sp = smartSplit((document.getElementById('clip-note').innerText || '').replace(/\u00a0/g, ' '), 'note');
     const tag = (document.getElementById('clip-tag').value || '随手记').trim().replace(/^#/, '');
     const n = {
       id: Date.now(), title: sp.title || '', clip: true,
@@ -1354,7 +1364,7 @@
       + '<div style="display:flex; align-items:center; gap:10px"><div class="d-time" style="text-align:right">' + esc(n.time) + '</div>'
       + '<button class="more-btn" onclick="noteMenu()">⋯</button></div></div>'
       + '<div class="d-tags"><span class="chip">#' + esc(n.book) + '</span><span class="chip"># 来自' + esc(n.src) + '</span></div>'
-      + (n.title ? '<div class="d-title">' + esc(n.title) + '</div>' : '')
+      + (n.title ? '<div class="d-title' + ([...n.title].length > 48 ? ' t-xlong' : ([...n.title].length > 24 ? ' t-long' : '')) + '">' + esc(n.title) + '</div>' : '')
       + src
       + '<div class="divider"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M9 18h6"/><path d="M10 21h4"/><path d="M12 3a6 6 0 0 1 4 10c-.7.6-1 1.3-1 2h-6c0-.7-.3-1.4-1-2a6 6 0 0 1 4-10z"/></svg></div>'
       + '<div class="src-label" style="margin-bottom:8px">我 的 想 法' + (n.thoughts.length ? ' · ' + n.thoughts.length : '') + '</div>'
@@ -1564,7 +1574,7 @@
   function capSave() {
     const el = document.getElementById('cap-input');
     const raw = (el.innerText || '').replace(/\u00a0/g, ' ');
-    const s = smartSplit(raw);
+    const s = smartSplit(raw, 'note');
     const d = capData[capMode];
     const n = Object.assign({
       id: Date.now(), time: '2026年11月8日 22:20', thoughts: [],
@@ -1595,12 +1605,12 @@
   function closeCompose() { document.getElementById('compose-sheet').style.display = 'none'; }
   function updateComposeSplit() {
     const v = document.getElementById('compose-input').value;
-    document.getElementById('compose-split').innerHTML = splitPreviewHTML(smartSplit(v));
+    document.getElementById('compose-split').innerHTML = splitPreviewHTML(smartSplit(v, 'body'));
   }
   function saveCompose() {
     const v = document.getElementById('compose-input').value.trim();
     if (!v) return;
-    const s = smartSplit(v);
+    const s = smartSplit(v, 'body');
     const tagRaw = document.getElementById('compose-tag').value.trim() || '随手记';
     const tag = tagRaw.startsWith('#') ? tagRaw.slice(1) : tagRaw;
     notes.unshift({

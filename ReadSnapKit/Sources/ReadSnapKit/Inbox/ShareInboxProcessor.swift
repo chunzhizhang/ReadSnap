@@ -79,12 +79,7 @@ public enum ShareInboxProcessor {
             context.insert(note)
         }
 
-        if note.title == nil || note.title?.isEmpty == true {
-            // 无面板标题时，从有效原文兜底；纯图不硬塞「未命名」
-            if let src = note.sourceText, !src.isEmpty, !src.hasPrefix("（未能") {
-                note.title = SmartSplit.split(src).title
-            }
-        }
+        // 无面板标题时保持 nil：列表/详情用 displayTitle 回退到原文，避免把整段 OCR 写进 title
 
         if let thought = item.userThought?.trimmingCharacters(in: .whitespacesAndNewlines),
            !thought.isEmpty {

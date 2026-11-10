@@ -87,38 +87,27 @@ public final class Note {
         return Array(result.prefix(3))
     }
 
-    /// 列表/详情展示用标题；纯图返回空，由 UI 显示「纯图片」
+    /// 用户明确写过的标题（详情页有则显示，无则跳过标题区）
+    public var hasExplicitTitle: Bool {
+        guard let title else { return false }
+        let t = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        return !t.isEmpty && !Self.genericTagNames.contains(t)
+    }
+
+    /// 完整标题（不做字数截断；列表/详情用 lineLimit 控制展示）
     public var displayTitle: String {
-        if let title, !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            let t = title.trimmingCharacters(in: .whitespacesAndNewlines)
-            if !Self.genericTagNames.contains(t) {
-                return String(t.prefix(15))
-            }
+        if hasExplicitTitle, let title {
+            return title.trimmingCharacters(in: .whitespacesAndNewlines)
         }
         if let latest = sortedThoughts.last?.text.trimmingCharacters(in: .whitespacesAndNewlines),
            !latest.isEmpty {
-            return String(latest.prefix(15))
+            return latest
         }
-        // 无标题速记：列表用第一小句识别（遇 ，。！？；、 截断，≤16），不改数据
         if let src = sourceText?.trimmingCharacters(in: .whitespacesAndNewlines),
            !src.isEmpty, !src.hasPrefix("（未能") {
-            return Self.firstClause(src, limit: 16)
+            return src
         }
         return ""
-    }
-
-    /// 仅用于列表识别标题，不写回模型
-    public static func firstClause(_ text: String, limit: Int) -> String {
-        let breaks: Set<Character> = ["，", "。", "！", "？", "；", "、", ",", ".", "!", "?", ";"]
-        var out = ""
-        for ch in text {
-            if breaks.contains(ch) { break }
-            if ch.isNewline { break }
-            out.append(ch)
-            if out.count >= limit { break }
-        }
-        let trimmed = out.trimmingCharacters(in: .whitespacesAndNewlines)
-        return trimmed.isEmpty ? String(text.prefix(limit)) : trimmed
     }
 
     public var cardSummary: String {
