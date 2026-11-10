@@ -10,7 +10,7 @@ struct NoteCardView: View {
     let note: Note
     var isSelecting: Bool = false
     var isSelected: Bool = false
-    /// 速记刚保存：琥珀描边约 1.9s
+    /// 刚保存时的短暂琥珀描边（可选）
     var isFresh: Bool = false
 
     var body: some View {

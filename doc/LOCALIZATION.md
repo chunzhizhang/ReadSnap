@@ -2,11 +2,10 @@
 
 > 对应 `reading-notes-prototype.html` v7.0。可直接作为 String Catalog（`.xcstrings`）的录入底稿：`Key` 列即 key，三列即三种语言。
 >
-> 四条硬规则：
+> 三条硬规则：
 > 1. **术语只有一种译法**（见 §1），同义词不进 UI；
 > 2. **按钮用动词**，状态用过去/完成式；不写"点击此处"这类废话；
-> 3. 英文句首大写、其余小写（Apple 风格）；日文不加空格，靠 `letter-spacing` 拉开字距；
-> 4. **只支持中 / 英 / 日**：系统语言不在这三者时，一律回落英文（`developmentRegion = en`，代码走 `L10n.language`）。
+> 3. 英文句首大写、其余小写（Apple 风格）；日文不加空格，靠 `letter-spacing` 拉开字距。
 
 ---
 
@@ -17,7 +16,7 @@
 | 一条内容 | 书摘 | Excerpt | 抜粋 | 不用 note / clip / highlight。`highlight` 指"被划亮的区域"，本产品没有划线功能 |
 | 用户写的话 | 想法 | Thought | 気づき | 不用 comment / memo。日文「気づき」是读书笔记里的惯用词，比「感想」更贴"读到这里想到的事" |
 | 摘录的正文 | 原文 | Source | 原文 | 与"我的想法"成对出现，英文不要译成 Original text（太长） |
-| 剪贴板快速录入 | 速记 | Quick note | クイックメモ | 面板标题用它；不要用 Quick capture（像开发者词） |
+| 手动新建 | 新建 | New | 新規 | 列表页右上「＋」；剪贴板速记（Quick note）已随功能移除，不要再用这个词 |
 | 分类 | 标签 | Tag | タグ | |
 | 数据位置 | 本地保存 | On device | 端末内に保存 | 不用 Local storage（工程词） |
 
@@ -30,7 +29,7 @@ App 名 **ReadSnap** 三语都不译。中文副名「秒记书摘」只出现�
 | Key | 中文 | English | 日本語 |
 |---|---|---|---|
 | `list.title` | 秒记书摘 | ReadSnap | ReadSnap |
-| `list.subtitle` | 共 8 条 · 全部本地保存 | 8 notes · Saved on device | 全8件 · 端末内に保存 |
+| `list.subtitle` | ReadSnap · 共 8 条 · 全部本地保存 | ReadSnap · 8 notes · On device | ReadSnap · 全8件 · 端末内に保存 |
 | `list.count` | 共 %d 条 | %d notes | 全%d件 |
 | `list.month` | 2026年11月 | November 2026 | 2026年11月 |
 | `list.monthCount` | %d 条 | %d | %d件 |
@@ -45,26 +44,14 @@ App 名 **ReadSnap** 三语都不译。中文副名「秒记书摘」只出现�
 
 > `%d thoughts` 要在 String Catalog 里开 plural：`1 thought` / `2 thoughts`。
 
-## 3. 剪贴板速记（v6.9b）
+## 3. 通用操作（原「剪贴板速记」词条 v7.2 起作废）
+
+> 剪贴板速记整条链路已移除（理由见 DEV-SPEC §5.9）：`clip.paste` / `clip.cancel` / `clip.sheetTitle` / `clip.sheetSub` / `clip.sourceLabel` / `clip.sourceHint` / `clip.noteLabel` / `clip.noteHint` / `clip.notePh` / `clip.tagDefault` / `clip.save` / `clip.saved` 全部删掉，**不要再进入 String Catalog**。下面只保留撤销类通用词条（批量删除 toast 也用它们）。
 
 | Key | 中文 | English | 日本語 |
 |---|---|---|---|
-| `clip.paste` | 粘贴 | Paste | ペースト |
-| `clip.cancel` | 取消保存 | Cancel | キャンセル |
-| `clip.sheetTitle` | 速记 | Quick note | クイックメモ |
-| `clip.sheetSub` | 来自剪贴板 · %d 字 · 原文可改 | From clipboard · %d characters · editable | クリップボードより · %d文字 · 編集可 |
-| `clip.sourceLabel` | 原 文 | SOURCE | 原 文 |
-| `clip.sourceHint` | 一字不动地存进来 | Kept exactly as copied | コピーしたまま保存 |
-| `clip.noteLabel` | 标 题 | TITLE | タ イ ト ル |
-| `clip.noteHint` | 选填；想写就写，原样入库 | Optional — saved as written if you fill it in | 任意。書けばそのまま保存 |
-| `clip.notePh` | 这是关于什么？（选填） | What is it about? (optional) | これは何について？（任意） |
-| `clip.tagDefault` | 随手记 | Quick note | クイックメモ |
-| `clip.save` | 保存 | Save | 保存 |
-| `clip.saved` | 已存为书摘 · 共 %d 条 | Saved · %d excerpts | 保存しました · 全%d件 |
-| `clip.undo` | 撤销 | Undo | 元に戻す |
-| `clip.undone` | 已撤销 | Undone | 元に戻しました |
-
-> 英文的 `characters` 在窄条里偏长，`clip.sheetSub` 可缩为 `From clipboard · %d chars`。日文不需要"字"之外的量词。
+| `common.undo` | 撤销 | Undo | 取り消す |
+| `common.undone` | 已撤销 | Undone | 元に戻しました |
 
 ## 4. 详情页
 
@@ -105,8 +92,8 @@ App 名 **ReadSnap** 三语都不译。中文副名「秒记书摘」只出现�
 | Key | 中文 | English | 日本語 |
 |---|---|---|---|
 | `compose.title` | 新建纯文字笔记 | New note | 新規メモ |
-| `compose.placeholder` | 第一行会自动成为标题\n从第二行起保存为原文 | First line becomes the title\nFrom the second line on is the source | 1行目がタイトルになります\n2行目以降が原文として保存されます |
-| `compose.tagPlaceholder` | 标签（默认 #手动创建） | Tag (default #Manual note) | タグ（既定 #手動メモ） |
+| `compose.placeholder` | 第一行会自动成为标题\n之后的正文原样保存，不做任何拆分 | First line becomes the title\nThe rest is saved as-is | 1行目がタイトルになります\n本文はそのまま保存されます |
+| `compose.tagPlaceholder` | 标签（默认 #随手记） | Tag (default #Quick note) | タグ（既定 #クイックメモ） |
 | `compose.save` | 保存 | Save | 保存 |
 | `export.title` | 导出 | Export | 書き出す |
 | `export.selected` | （已选 %d 条） | (%d selected) | （%d件を選択） |
@@ -126,6 +113,11 @@ App 名 **ReadSnap** 三语都不译。中文副名「秒记书摘」只出现�
 | `selection.none` | 清除 | Clear | 選択を解除 |
 | `selection.count` | 已选 %d 条 | %d selected | %d件を選択 |
 | `selection.empty` | 未选择笔记 | Nothing selected | 未選択 |
+| `selection.delete` | 删除 | Delete | 削除 |
+| `selection.deleteTitle` | 删除笔记？ | Delete notes? | メモを削除しますか？ |
+| `selection.deleteMsg` | 将删除已选的 %d 条笔记。删除后在底部 4 秒内可撤销。 | Delete %d selected notes? You can undo from the banner for 4 seconds. | 選択した%d件を削除します。下部の「取り消す」で4秒間なら元に戻せます。 |
+| `selection.deletedToast` | 已删除 %d 条笔记 | Deleted %d notes | %d件を削除しました |
+| `list.emptyHint` | 还没有书摘 · 分享一段文字来开始 | No excerpts yet · Share some text to start | まだ抜粋がありません · テキストを共有して始めましょう |
 
 ## 7. 法务 / 通用
 

@@ -14,7 +14,6 @@ private enum SiteDocLang {
 
 struct NoteListView: View {
     @Environment(\.modelContext) private var modelContext
-    @Environment(\.scenePhase) private var scenePhase
     @Query(sort: \Note.createdAt, order: .reverse) private var notes: [Note]
 
     @State private var isSelecting = false
@@ -22,21 +21,11 @@ struct NoteListView: View {
     @State private var showCompose = false
     @State private var showExport = false
     @State private var showTimeRange = false
-    @State private var showClipSheet = false
     /// 等导出 sheet 完全关掉后再弹系统分享，避免叠层被吃掉
     @State private var pendingShareURLs: [URL] = []
     @State private var exportErrorMessage: String?
     @State private var path = NavigationPath()
     @State private var deepLinkToast: String?
-    /// §5.9：同一段剪贴板只弹一次面板（保存/取消都算）
-    @AppStorage("lastClipChangeCount") private var lastClipChangeCount = -1
-    @State private var freshNoteID: UUID?
-    @State private var clipToast: ClipToast?
-
-    private struct ClipToast: Equatable {
-        var message: String
-        var undoNoteID: UUID?
-    }
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -74,13 +63,6 @@ struct NoteListView: View {
                         .padding(.bottom, 18)
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
-
-                if let clipToast {
-                    clipToastBar(clipToast)
-                        .padding(.horizontal, 18)
-                        .padding(.bottom, isSelecting ? 88 : 24)
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
-                }
             }
             .navigationBarHidden(true)
             .navigationDestination(for: UUID.self) { id in
@@ -91,16 +73,6 @@ struct NoteListView: View {
                     .presentationDetents([.medium, .large])
                     .presentationDragIndicator(.visible)
                     .presentationBackground(AppTheme.sheetBackground)
-            }
-            .sheet(isPresented: $showClipSheet) {
-                ClipboardQuickNoteSheet(
-                    existingSourceTexts: Set(notes.compactMap(\.sourceText)),
-                    onSave: saveClipboardNote,
-                    onCancel: { showClipSheet = false }
-                )
-                .presentationDetents([.medium, .large])
-                .presentationDragIndicator(.visible)
-                .presentationBackground(AppTheme.sheetBackground)
             }
             .sheet(isPresented: $showExport, onDismiss: presentPendingShareIfNeeded) {
                 ExportSheet(
@@ -148,124 +120,8 @@ struct NoteListView: View {
                 }
             }
             .onOpenURL(perform: handleDeepLink)
-            .onAppear { evaluateClipboardGate() }
-            .onChange(of: scenePhase) { _, phase in
-                guard phase == .active else { return }
-                evaluateClipboardGate()
-            }
-            .onChange(of: path.count) { _, count in
-                if count == 0 { evaluateClipboardGate() }
-            }
-            .onChange(of: isSelecting) { _, selecting in
-                if !selecting { evaluateClipboardGate() }
-            }
-            .onChange(of: showCompose) { _, open in
-                if !open { evaluateClipboardGate() }
-            }
-            .onChange(of: showExport) { _, open in
-                if !open { evaluateClipboardGate() }
-            }
-            .onChange(of: showTimeRange) { _, open in
-                if !open { evaluateClipboardGate() }
-            }
         }
         .preferredColorScheme(.light)
-    }
-
-    // MARK: - Clipboard gate (§5.9)
-
-    /// 仅用 hasStrings + changeCount；真正读 string 在面板 onAppear
-    private var canPresentClipSheet: Bool {
-        !isSelecting
-            && path.isEmpty
-            && !showCompose
-            && !showExport
-            && !showTimeRange
-            && !showClipSheet
-    }
-
-    private func evaluateClipboardGate() {
-        guard canPresentClipSheet else { return }
-        let board = UIPasteboard.general
-        guard board.hasStrings else { return }
-        let changeCount = board.changeCount
-        guard changeCount != lastClipChangeCount else { return }
-        // 开面板即消费 changeCount（保存或 × 都不再自动弹）
-        lastClipChangeCount = changeCount
-        showClipSheet = true
-    }
-
-    private func saveClipboardNote(
-        _ source: String,
-        _ title: String?,
-        _ tag: String
-    ) {
-        // v7.0：速记不收想法；title 可空，不拿原文填
-        let note = Note(
-            title: title,
-            sourceText: source,
-            tags: [tag],
-            source: "剪贴板"
-        )
-        modelContext.insert(note)
-        try? modelContext.save()
-        Note.dismissTutorials(in: modelContext)
-        showClipSheet = false
-
-        freshNoteID = note.id
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.9) {
-            if freshNoteID == note.id { freshNoteID = nil }
-        }
-
-        let total = notes.contains(where: { $0.id == note.id }) ? notes.count : notes.count + 1
-        let toast = ClipToast(
-            message: String(localized: "clip.saved \(total)"),
-            undoNoteID: note.id
-        )
-        withAnimation(.easeOut(duration: 0.22)) { clipToast = toast }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 4.2) {
-            if clipToast?.undoNoteID == note.id {
-                withAnimation { clipToast = nil }
-            }
-        }
-    }
-
-    private func undoClipboardNote(_ id: UUID) {
-        if let note = notes.first(where: { $0.id == id }) {
-            modelContext.delete(note)
-            try? modelContext.save()
-        }
-        withAnimation {
-            clipToast = ClipToast(message: String(localized: "clip.undone"), undoNoteID: nil)
-            freshNoteID = nil
-        }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) {
-            withAnimation { clipToast = nil }
-        }
-    }
-
-    private func clipToastBar(_ toast: ClipToast) -> some View {
-        HStack(spacing: 10) {
-            Image(systemName: "checkmark")
-                .font(.system(size: 12, weight: .bold))
-                .foregroundStyle(Color(hex: 0x9FE1CB))
-            Text(toast.message)
-                .font(AppTheme.sans(13))
-                .foregroundStyle(AppTheme.cream)
-            Spacer(minLength: 0)
-            if let id = toast.undoNoteID {
-                Button(String(localized: "clip.undo")) {
-                    undoClipboardNote(id)
-                }
-                .font(AppTheme.sans(13, weight: .medium))
-                .foregroundStyle(Color(hex: 0xF2C879))
-                .buttonStyle(.plain)
-            }
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
-        .background(AppTheme.ink.opacity(0.92))
-        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 
     private var isAllSelected: Bool {
@@ -387,8 +243,7 @@ struct NoteListView: View {
         NoteCardView(
             note: note,
             isSelecting: isSelecting,
-            isSelected: selected,
-            isFresh: note.id == freshNoteID
+            isSelected: selected
         )
             .onTapGesture {
                 if isSelecting {

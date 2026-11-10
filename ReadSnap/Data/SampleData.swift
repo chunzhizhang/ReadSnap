@@ -83,7 +83,7 @@ private struct TutorialContent {
         sourceText: "在这里，你不需要复杂的排版，只需专注于捕捉阅读时的灵感瞬间。",
         thoughts: [
             "📸 截图收集：在番茄小说或任意阅读 App 截图，点击分享，选择 ReadSnap，我会自动帮你提取文字并存入。",
-            "📋 剪贴板拦截：遇到无法分享的文字？长按复制，切回 App，我会自动弹出提示帮你瞬间保存。",
+            "✍️ 手动新建：点列表右上「＋」，第一行作标题，从第二行起写下原文或想法。",
             "📤 数据自由：所有内容纯本地存储，无账号无云端。随时一键打包导出为 Markdown 文件。",
             "💡 当你创建第一条真实笔记后，这条教程会自动消失。现在，去试试吧！",
         ]
@@ -94,7 +94,7 @@ private struct TutorialContent {
         sourceText: "No complex formatting here. Just focus on capturing your sparks of inspiration while reading.",
         thoughts: [
             "📸 Capture Screenshots: Take a screenshot in any reading app, tap Share, and select ReadSnap. We'll extract the text and save it instantly.",
-            "📋 Clipboard Magic: App blocking the share sheet? Just copy the text, switch back to ReadSnap, and we'll automatically grab it for you.",
+            "✍️ New note: Tap + at the top right. The first line becomes the title; from the second line on is your source.",
             "📤 Data Freedom: 100% local storage. No account, no cloud. Export everything to Markdown anytime.",
             "💡 This tutorial will disappear automatically once you create your first real note. Now, go ahead and try it!",
         ]
@@ -105,7 +105,7 @@ private struct TutorialContent {
         sourceText: "複雑なレイアウトは不要です。読書中に閃いたインスピレーションを捉えることだけに集中できます。",
         thoughts: [
             "📸 スクショの収集：読書アプリでスクリーンショットを撮り、「共有」からReadSnapを選択。テキストを自動抽出して瞬時に保存します。",
-            "📋 クリップボードの自動キャッチ：共有できないアプリは？テキストをコピーしてReadSnapを開くだけで、自動的に読み取って保存します。",
+            "✍️ 手動で作成：右上の「＋」をタップ。1行目がタイトル、2行目以降が原文になります。",
             "📤 データの自由：100%ローカル保存。アカウント不要、クラウドなし。いつでもMarkdown形式で一括エクスポートできます。",
             "💡 初めての実際のノートを作成すると、このチュートリアルは自動的に消えます。さあ、試してみましょう！",
         ]

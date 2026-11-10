@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>ReadSnap 秒记书摘 · 交互原型 v7.0</title>
+<title>ReadSnap 秒记书摘 · 交互原型 v7.1</title>
 <style>
   * { margin:0; padding:0; box-sizing:border-box; -webkit-font-smoothing:antialiased; }
   body {
@@ -120,15 +120,44 @@
   .sel-bar {
     position:absolute; bottom:34px; left:18px; right:18px; z-index:60;
     background:#2C2C2A; border-radius:18px; color:#FAEEDA;
-    display:none; align-items:center; justify-content:space-between; padding:14px 18px;
+    display:none; flex-direction:column; gap:10px; padding:13px 14px 14px;
   }
-  .sel-bar .cnt { font-size:13px; }
-  .sel-bar .acts { display:flex; gap:10px; }
-  .sel-bar button {
-    background:rgba(250,238,218,.14); border:none; color:#FAEEDA; border-radius:12px;
-    padding:9px 16px; font-size:13px; cursor:pointer;
+  .sel-top { display:flex; align-items:center; justify-content:space-between; padding:0 2px; }
+  .sel-bar .cnt { font-size:12.5px; color:rgba(250,238,218,.72); white-space:nowrap; }
+  .sel-links { display:flex; gap:2px; }
+  .sel-links button {
+    background:transparent; border:none; color:#FAEEDA; border-radius:8px;
+    padding:4px 8px; font-size:12.5px; cursor:pointer; white-space:nowrap; opacity:.82;
   }
-  .sel-bar button.hot { background:#FAEEDA; color:#633806; font-weight:500; }
+  .sel-acts { display:flex; gap:9px; }
+  .sel-acts button {
+    flex:1; border:none; border-radius:12px; padding:11px 0;
+    font-size:13.5px; cursor:pointer; white-space:nowrap;
+  }
+  .sel-acts button.hot { background:#FAEEDA; color:#633806; font-weight:500; }
+  .sel-acts button.danger { background:rgba(255,84,64,.2); color:#FF8A78; }
+
+  /* ===== 多选删除确认（iOS 原生 alert 语言） ===== */
+  .alert-mask {
+    position:absolute; inset:0; z-index:90; display:none;
+    align-items:center; justify-content:center; padding:0 46px;
+    background:rgba(30,26,18,.44);
+  }
+  .alert-box {
+    background:#FBF7EC; border-radius:16px; width:100%; max-width:280px;
+    overflow:hidden; text-align:center; box-shadow:0 18px 44px rgba(0,0,0,.3);
+  }
+  .alert-box .a-title { font-size:15.5px; font-weight:600; color:#2C2C2A; padding:19px 18px 5px; }
+  .alert-box .a-msg { font-size:12.5px; line-height:1.65; color:#888780; padding:0 18px 17px; }
+  .alert-box .a-msg b { color:#6B5636; font-weight:600; }
+  .alert-box .a-acts { display:flex; border-top:0.5px solid #E3DDCC; }
+  .alert-box .a-acts button {
+    flex:1; padding:13px 0; font-size:14.5px; background:transparent;
+    border:none; cursor:pointer; color:#2C2C2A;
+  }
+  .alert-box .a-acts button + button { border-left:0.5px solid #E3DDCC; }
+  .alert-box .a-acts .destructive { color:#D64533; font-weight:600; }
+  .empty-list { margin:96px 22px; text-align:center; color:#B4B2A9; font-size:13px; }
 
   /* ===== 详情页 ===== */
   .detail-bg { background:#FBF4DE; position:absolute; inset:0; }
@@ -164,7 +193,7 @@
   .src-text {
     font-family:"Songti SC","Noto Serif SC",Georgia,serif;
     font-size:17px; line-height:2; color:#3a3222; cursor:text;
-    white-space:pre-wrap;   /* 剪贴板原文是多段，必须保留换行 */
+    white-space:pre-wrap;   /* 原文可能是多段，必须保留换行 */
   }
   .src-text.editing { outline:1px dashed #D9A72E; outline-offset:6px; border-radius:4px; }
   /* 截图内页排版（全屏 overlay 用；缩略图内按 .shot-card 覆盖缩小） */
@@ -422,65 +451,6 @@
   @keyframes toastup { from { opacity:0; transform:translate(-50%,10px) scale(.96); } to { opacity:1; transform:translate(-50%,0) scale(1); } }
   .app-toast svg { width:14px; height:14px; stroke:#9FE1CB; fill:none; stroke-width:2.5; stroke-linecap:round; stroke-linejoin:round; }
 
-  /* ===== 剪贴板速记（v6.9）：检测到剪贴板直接进面板，不再有列表页横幅 ===== */
-
-  .clip-sheet { padding-bottom:34px; }
-  .clip-sheet .cap-head { align-items:flex-start; margin-bottom:2px; }
-  .clip-sub { font-size:10.5px; color:#A9A69C; margin-top:4px; letter-spacing:.2px; }
-  .clip-label { font-size:10px; letter-spacing:2px; color:#B49A5E; margin:18px 2px 7px; }
-  .clip-label em { font-style:normal; letter-spacing:0; color:#BFB7A3; margin-left:7px; font-size:10.5px; }
-  .clip-src {
-    background:#FDF8E9; border-left:2.5px solid #D9A72E; border-radius:0 12px 12px 0;
-    padding:13px 15px; position:relative;
-  }
-  /* 原文超过 242pt 时底部渐隐，提示还能往下滚（不硬切在半行字上） */
-  .clip-src.ovf::after {
-    content:""; position:absolute; left:0; right:0; bottom:0; height:30px; pointer-events:none;
-    border-radius:0 0 12px 0;
-    background:linear-gradient(rgba(253,248,233,0), #FDF8E9 84%);
-  }
-
-  .clip-sheet .clip-src textarea {
-    display:block; width:100%; border:none; background:transparent; outline:none; resize:none; padding:0; border-radius:0;
-    font-family:"Songti SC","Noto Serif SC",Georgia,serif;
-    font-size:15.5px; line-height:1.95; color:#3a3222; height:auto; max-height:242px; overflow-y:auto;
-  }
-  .clip-sheet .clip-src textarea::-webkit-scrollbar { width:0; }
-  .clip-note-field {
-    position:relative; background:#fff; border:0.5px solid #E4DFD0;
-    border-radius:12px; padding:12px 14px; min-height:48px; box-sizing:border-box;
-    display:flex; align-items:center;
-    transition:border-color .2s;
-  }
-  .clip-note-field.focus { border-color:#854F0B; }
-  .clip-input {
-    width:100%; outline:none; border:none; background:transparent;
-    font-size:14px; color:#3A3226; font-family:inherit; padding:0;
-  }
-  /* 单行选填说明框（v7.0）：整框内容 = title，可空；想法在详情页补 */
-  .clip-ph {
-    position:absolute; left:14px; right:14px;
-    font-size:14px; color:#98937F;
-    pointer-events:none; transition:opacity .15s;
-  }
-  .clip-note-field.has-text .clip-ph { opacity:0; }
-  .clip-tagrow { display:flex; align-items:center; gap:8px; margin-top:16px; }
-  .clip-tagpill {
-    display:flex; align-items:center; gap:1px; background:#F5EDD6; border-radius:999px;
-    padding:6px 12px; font-size:12px; color:#854F0B;
-  }
-  .clip-tagpill input {
-    border:none; background:transparent; outline:none; font-family:inherit;
-    font-size:12px; color:#854F0B; width:64px; padding:0;
-  }
-  .clip-tagrow .hint { font-size:10.5px; color:#B4B2A9; }
-  .clip-save {
-    width:100%; margin-top:18px; border:none; border-radius:14px; padding:15px;
-    background:#2C2C2A; color:#FAEEDA; font-size:15px; font-family:inherit;
-    letter-spacing:.3px; cursor:pointer; transition:transform .1s;
-  }
-  .clip-save:active { transform:scale(.99); }
-  .note-card.fresh { border-color:#D9A72E; box-shadow:0 0 0 2px rgba(217,167,46,.16); }
   .app-toast .toast-act {
     display:none; border:none; background:transparent; color:#F2C879; font-size:13px;
     font-family:inherit; cursor:pointer; padding:0 0 0 12px; margin-left:2px;
@@ -666,13 +636,12 @@
 <body>
 
 <div class="proto-head">
-  <h1>ReadSnap 秒记书摘 · 交互原型 v7.0</h1>
-  <p>V1.0 范围：列表（含剪贴板速记）· 详情（含想法编辑态）· 分享面板 · 导出（含加载态）｜ 录入端只有一个选填单行框，想法留给详情页 ｜ 语音输入 = iOS 系统键盘听写 ｜ 桌面小组件为后续版本设计稿</p>
+  <h1>ReadSnap 秒记书摘 · 交互原型 v7.2</h1>
+  <p>V1.0 范围：列表（含多选批量删除）· 详情（含想法编辑态）· 分享面板 · 导出（含加载态）｜ 录入端只有一个选填单行框，想法留给详情页 ｜ 语音输入 = iOS 系统键盘听写 ｜ 桌面小组件为后续版本设计稿</p>
 </div>
 
 <div class="tabs">
   <button class="tab active" data-s="list">列表页</button>
-  <button class="tab" data-flow="clip">剪贴板速记</button>
   <button class="tab" data-s="detail">详情页</button>
   <button class="tab" data-s="capture">分享扩展面板</button>
   <button class="tab later" data-s="widget">桌面小组件</button>
@@ -701,7 +670,7 @@
         <div class="list-head">
           <div>
             <h2>秒记书摘</h2>
-            <p id="list-sub">共 4 条 · 全部本地保存</p>
+            <p id="list-sub">ReadSnap · 共 4 条 · 全部本地保存</p>
           </div>
           <div style="display:flex; gap:8px; align-items:center; margin-bottom:2px;">
             <button class="compose-btn" onclick="openCompose()" title="新建纯文字笔记">＋</button>
@@ -724,11 +693,26 @@
         <div style="height:120px"></div>
       </div>
       <div class="sel-bar" id="sel-bar">
-        <span class="cnt" id="sel-cnt">已选 0 条</span>
-        <div class="acts">
-          <button id="sel-all" onclick="toggleAll()">全选</button>
-          <button onclick="openRange()">按时间</button>
+        <div class="sel-top">
+          <span class="cnt" id="sel-cnt">已选 0 条</span>
+          <div class="sel-links">
+            <button id="sel-all" onclick="toggleAll()">全选</button>
+            <button onclick="openRange()">按时间</button>
+          </div>
+        </div>
+        <div class="sel-acts">
+          <button class="danger" onclick="openDelAlert()">删除</button>
           <button class="hot" onclick="openExport()">导出</button>
+        </div>
+      </div>
+      <div class="alert-mask" id="del-alert" onclick="if(event.target===this)closeDelAlert()">
+        <div class="alert-box">
+          <div class="a-title">删除笔记？</div>
+          <div class="a-msg" id="del-msg">将删除已选的 <b>0</b> 条笔记。</div>
+          <div class="a-acts">
+            <button onclick="closeDelAlert()">取消</button>
+            <button class="destructive" onclick="doDelete()">删除</button>
+          </div>
         </div>
       </div>
       <div class="sheet" id="export-sheet">
@@ -759,39 +743,13 @@
         <textarea id="compose-input" placeholder="第一行会自动成为标题&#10;之后的正文原样保存，不做任何拆分" style="height:180px"></textarea>
         <div class="cap-split" id="compose-split"></div>
         <div class="cap-actions" style="margin-top:12px">
-          <input class="cap-input" id="compose-tag" placeholder="标签（默认 #手动创建）" style="font-size:13px; min-height:42px">
+          <input class="cap-input" id="compose-tag" placeholder="标签（默认 #随手记）" style="font-size:13px; min-height:42px">
         </div>
         <div class="save-row">
           <button class="btn primary" onclick="saveCompose()">保存</button>
         </div>
       </div>
 
-      <div class="sheet clip-sheet" id="clip-sheet">
-        <div class="cap-grab"></div>
-        <div class="cap-head">
-          <div>
-            <div class="cap-title">速记</div>
-            <div class="clip-sub" id="clip-sub">来自剪贴板 · 0 字</div>
-          </div>
-          <button class="cap-close" onclick="closeClip()"><svg viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-        </div>
-        <div class="clip-label">原 文<em>一字不动地存进来</em></div>
-        <div class="clip-src">
-          <textarea id="clip-src" spellcheck="false" oninput="autoSizeClip()"></textarea>
-        </div>
-        <div class="clip-label">标 题<em>想写就写，原样入库</em></div>
-        <div class="clip-note-field" id="clip-note-field">
-          <div class="clip-ph" id="clip-ph">这是关于什么？（选填）</div>
-          <input class="clip-input" id="clip-note" oninput="clipNoteInput()"
-                 onfocus="document.getElementById('clip-note-field').classList.add('focus')"
-                 onblur="document.getElementById('clip-note-field').classList.remove('focus')">
-        </div>
-        <div class="clip-tagrow">
-          <span class="clip-tagpill">#<input id="clip-tag" value="随手记" spellcheck="false"></span>
-          <span class="hint">存为标签，详情页可改</span>
-        </div>
-        <button class="clip-save" onclick="saveClip()">保存</button>
-      </div>
     </div>
 
     <!-- ============ 详情页 ============ -->
@@ -989,6 +947,18 @@
   <b>标题展示：内容不截断，只收展示层</b><br>
   · 标题不限字数、不改写。列表卡片最多 2 行（超出省略，偏长时摘要收 1 行），详情页按长度降到 18 / 17pt 但<b>完整显示</b><br>
   · 不做「首行加粗」：单行说明框里没有首行可言，问题自然消失<br><br>
+  <b>v7.1 多选也能删了：删除进底部操作栏，确认后可撤销</b><br>
+  · 多选操作栏新增<b>红色「删除」</b>（全选/清除 · 按时间 · 删除 · 导出）；空选择时点了无反应，与「导出」同一规则<br>
+  · 点删除先弹 <b>iOS 原生样式的确认框</b>（「删除 N 条笔记？」，红色破坏性按钮）——批量删除是破坏性操作，必须有一次明确确认，原型不省这一步<br>
+  · 确认后立即退出多选、列表即时刷新，toast「已删除 N 条笔记」+「撤销」（4.2s）：撤销按<b>删除前整表快照</b>原样放回，顺序、条数一字不差<br>
+  · 没有回收站页：V1.0 不做「最近删除」，靠确认框挡误触、靠撤销兜底；真机若要更稳，后续版本再考虑延迟落盘<br>
+  · 全部删空时列表显示空态「还没有书摘 · 分享一段文字来开始」<br><br>
+  <b>v7.2 移除「进 App 检测剪贴板」速记：自动弹窗打扰大于收益</b><br>
+  · 实际用下来问题很明显：iOS 16+ 读一次剪贴板就弹一次系统「允许粘贴」，加上 App 自己的速记面板，<b>每次打开 App 都可能被弹两次</b>——对一个「打开就看列表」的工具来说，这比「少一种录入方式」烦得多<br>
+  · 真机还有固定开销：App 冷启动后 <code>UIPasteboard.hasStrings</code> 只能判断「有没有」，内容合不合格要等用户点完「允许」才知道；弹窗为不合格内容（验证码、网址）白白出现，体验更差<br>
+  · <b>决定：整条链路移除</b>——不检测、不弹面板、不申请粘贴权限。采集回归两条路径：<b>分享面板</b>（从阅读 App 分享过来）和 <b>纯文字新建</b>，都是用户主动发起、零打扰<br>
+  · 剪贴板内容想进来：仍可长按输入框 / 详情页粘贴，或在控制中心发起分享——由用户选时机，不由 App 替用户决定<br>
+  · 数据层没有为它加过字段（<code>clipboard</code> 来源标记随功能一并作废），迁移成本为零<br><br>
   <b>v6.9 剪贴板速记：原文只搬运</b><br>
   · 回到前台时剪贴板有文字 → <b>直接进半屏「速记」面板</b>，不在列表页放横幅、不多一次操作；点右上 × = 取消保存，同一段内容不再自动弹出<br>
   · 面板里：<b>原文</b>自动填入（系统「允许粘贴」后直接进框，无额外步骤），完整、衬线、可改，一个字不切<br>
@@ -1043,7 +1013,7 @@
   const selected = new Set();
 
   function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;'); }
-  /* 无标题的速记（剪贴板 / 粘贴）：列表用第一小句做识别标题，不改动原文 */
+  /* 无标题的笔记（分享 / 纯文字新建）：列表用第一小句做识别标题，不改动原文 */
   function displayTitle(n) {
     if (n.title) return n.title;
     const t = String(n.text || n.ocr || '').replace(/\s+/g, ' ').trim();
@@ -1061,26 +1031,31 @@
       + '</div>';
   }
 
-  /* ===== 纯文字新建：首行标题，原文从第二行起 =====
-     分享 / 剪贴板原文一字不动；「随手记」只给剪贴板，新建默认「手动创建」。 */
+  /* ===== 智能切分（v7.0 起只剩一个用途：纯文字新建的派生标题） =====
+     分享面板的输入框已经是单行选填「说明」，整框内容 = title，
+     不存在「首行标题 + 换行想法」的拆分，也就没有 note 模式。
+     粘贴 / 分享进来的原文永远一字不动，从不参与任何切分。 */
   function smartSplit(raw) {
     const t = (raw || '').trim();
-    if (!t) return { title: '', body: '' };
+    if (!t) return { title: '', thought: '' };
     const nl = t.indexOf('\n');
-    let title = nl > -1 ? t.slice(0, nl).trim() : t;
-    let body = nl > -1 ? t.slice(nl + 1).trim() : '';
+    const line = nl > -1 ? t.slice(0, nl).trim() : t;
+    const sent = line.match(/^([^。！？!?\.]*[。！？!?\.])/);
+    let title = (sent ? sent[1] : line).replace(/[。！？!?\.]$/, '');
     if ([...title].length > 30) title = [...title].slice(0, 30).join('') + '…';
-    return { title: title, body: body };
+    return { title: title, thought: '' };
   }
   function splitPreviewHTML(s) {
     if (!s.title) return '<span class="empty">第一行会自动成为标题</span>';
-    if (s.body) return '标题：<b>' + esc(s.title) + '</b>　·　原文从第二行起';
-    return '标题：<b>' + esc(s.title) + '</b>　·　暂无原文';
+    return '标题：<b>' + esc(s.title) + '</b>　·　正文原样保存';
   }
 
   /* ===== 列表：月份吸顶分组 + 卡片 + 多选 ===== */
   function renderList() {
     let html = '', lastMonth = '';
+    if (!notes.length) {
+      html = '<div class="empty-list">还没有书摘 · 分享一段文字来开始</div>';
+    }
     notes.forEach(n => {
       const m = monthOf(n);
       if (m !== lastMonth) {
@@ -1104,7 +1079,7 @@
         + '</div>';
     });
     document.getElementById('card-list').innerHTML = html;
-    document.getElementById('list-sub').textContent = '共 ' + notes.length + ' 条 · 全部本地保存';
+    document.getElementById('list-sub').textContent = 'ReadSnap · 共 ' + notes.length + ' 条 · 全部本地保存';
     updateSelUI();
   }
   function updateSelUI(silent) {
@@ -1134,7 +1109,6 @@
     document.getElementById('sel-bar').style.display = selectMode ? 'flex' : 'none';
     document.getElementById('select-btn').textContent = selectMode ? '完成' : '选择';
     document.getElementById('select-btn').classList.toggle('on', selectMode);
-    if (selectMode) closeClip();
     renderList();
   }
   function toggleAll() {
@@ -1142,6 +1116,31 @@
     selected.clear();
     if (!all) notes.forEach(n => selected.add(n.id));
     renderList();
+  }
+
+  /* ===== 多选删除（v7.1）：确认弹窗 + toast 撤销 ===== */
+  function openDelAlert() {
+    if (!selected.size) return;              // 空选择不响应，与「导出」同一规则
+    document.getElementById('del-msg').innerHTML = '将删除已选的 <b>' + selected.size + '</b> 条笔记。<br>删除后在底部 4 秒内可撤销。';
+    document.getElementById('del-alert').style.display = 'flex';
+  }
+  function closeDelAlert() { document.getElementById('del-alert').style.display = 'none'; }
+  function doDelete() {
+    const cnt = selected.size;
+    if (!cnt) { closeDelAlert(); return; }
+    const backup = notes.slice();            // 整表快照，撤销时原样放回（含顺序）
+    const ids = [...selected];
+    for (let i = notes.length - 1; i >= 0; i--) {
+      if (ids.includes(notes[i].id)) notes.splice(i, 1);
+    }
+    selected.clear();
+    closeDelAlert();
+    toggleSelect();                          // 退出多选（内部 renderList、清面板）
+    showToast('已删除 ' + cnt + ' 条笔记', '撤销', () => {
+      notes.length = 0;
+      backup.forEach(n => notes.push(n));
+      renderList();
+    });
   }
 
   /* ===== 导出（Zip：Markdown + 图片文件夹） ===== */
@@ -1227,90 +1226,6 @@
       closeExport(); toggleSelect();
       showToast('已导出 ' + f + '，已调起系统分享');
     }, 1100);
-  }
-
-  /* ===== 剪贴板速记（v6.9）：只搬运，不切分 ===== */
-  const CLIP_TEXT = '他对着上面的自刑图，又对着三合局刑三会局，自己数了一遍，抬头笑道：“嘿嘿，师父，我能听懂诶！”\n'
-    + '我开玩笑笑道：“那算你厉害，还是算我厉害？”\n'
-    + '“那必须……名师出高徒，咱俩都厉害！”\n'
-    + '他这嘴，是既会哄人，自己又不能吃亏。\n'
-    + '业绩上输给他，我是心服口服。\n'
-    + '我嘴又笨，人又懒，还一点儿委屈都不愿意受，能吃饱饭我就挺满足了。\n'
-    + '我继续说道：“接下来，给你讲讲相害，相破和相克。”\n'
-    + '他张大嘴巴道：“哈？还有那么多啊！';
-  let clipSeen = false;
-  let clipSaved = [];
-  let lastClip = null;
-
-  function openClip() {                    // 真机：进前台检测到剪贴板 → 开面板 + 读 UIPasteboard.string；
-                                           // 系统弹一次「允许粘贴」，允许后文本自动进原文框（无额外步骤）
-    if (selectMode) return;
-    if (!document.getElementById('scr-list').classList.contains('active')) return;  // 停在详情/其他页时不打断
-    clipSeen = true;                       // 开过面板即视为已处理（保存或取消都算），同一段内容不再自动弹出
-    const src = document.getElementById('clip-src');
-    src.value = CLIP_TEXT;                 // 真机：这里就是「允许粘贴」回调后的自动填充
-    document.getElementById('clip-sub').textContent =
-      '来自剪贴板 · ' + CLIP_TEXT.replace(/\s/g, '').length + ' 字 · 原文可改';
-    const note = document.getElementById('clip-note');
-    note.value = '';
-    document.getElementById('clip-note-field').classList.remove('has-text');
-    document.getElementById('clip-tag').value = '随手记';
-    document.getElementById('clip-sheet').style.display = 'block';
-    autoSizeClip();
-    src.scrollTop = 0;
-  }
-  function clipNoteInput() {
-    const el = document.getElementById('clip-note');
-    document.getElementById('clip-note-field').classList.toggle('has-text', el.value.trim().length > 0);
-  }
-
-  function closeClip() { document.getElementById('clip-sheet').style.display = 'none'; }   // 右上 × = 取消保存，已开过面板不再自动弹
-  function autoSizeClip() {
-    const el = document.getElementById('clip-src');
-    el.style.height = 'auto';
-    el.style.height = Math.min(el.scrollHeight, 242) + 'px';
-    el.parentNode.classList.toggle('ovf', el.scrollHeight - el.clientHeight > 2);
-    el.onscroll = () => {
-      el.parentNode.classList.toggle('ovf', el.scrollHeight - el.scrollTop - el.clientHeight > 2);
-    };
-  }
-
-  function saveClip() {
-    const src = document.getElementById('clip-src').value.trim();
-    if (!src) { closeClip(); return; }     // 没粘贴就点保存 = 相当于取消
-    const title = document.getElementById('clip-note').value.trim();   // 选填，原样入库
-    const tag = (document.getElementById('clip-tag').value || '随手记').trim().replace(/^#/, '');
-    const n = {
-      id: Date.now(), title: title, clip: true,
-      book: tag || '随手记', src: '剪贴板', time: '2026年11月9日 23:06',
-      text: src,
-      thoughts: []                         // 想法不在采集端写——留给详情页「＋ 新增想法」
-    };
-    notes.unshift(n);
-    clipSaved.push(n);
-    lastClip = n;
-    closeClip();
-    renderList();
-    const el = document.querySelector('#card-list .note-card');
-    if (el) {
-      el.classList.add('fresh');
-      setTimeout(() => el.classList.remove('fresh'), 1900);
-    }
-    showToast('已存为书摘 · 共 ' + notes.length + ' 条', '撤销', undoClip);
-  }
-  function undoClip() {
-    if (!lastClip) return;
-    const i = notes.indexOf(lastClip);
-    if (i > -1) notes.splice(i, 1);
-    lastClip = null;
-    renderList();
-    showToast('已撤销');
-  }
-  function resetClipDemo() {
-    clipSaved.forEach(d => { const i = notes.indexOf(d); if (i > -1) notes.splice(i, 1); });
-    clipSaved = []; lastClip = null; clipSeen = false;
-    closeClip(); hideToast(); renderList();
-    setTimeout(openClip, 420);             // 模拟下次进前台又检测到新剪贴板
   }
 
   /* ===== 法务条款（隐私政策 / 技术支持；用户协议走 Apple 标准 EULA，App 内不放） ===== */
@@ -1607,12 +1522,12 @@
     const v = document.getElementById('compose-input').value.trim();
     if (!v) return;
     const s = smartSplit(v);
-    const tagRaw = document.getElementById('compose-tag').value.trim() || '手动创建';
+    const tagRaw = document.getElementById('compose-tag').value.trim() || '随手记';
     const tag = tagRaw.startsWith('#') ? tagRaw.slice(1) : tagRaw;
     notes.unshift({
       id: Date.now(), title: s.title || '',
-      book: tag, src: '手动创建', time: '2026年11月8日 21:59',
-      text: s.body || '', thoughts: []
+      book: tag, src: '随手记', time: '2026年11月8日 21:59',
+      text: v, thoughts: []
     });
     renderList();
     closeCompose();
@@ -1707,14 +1622,12 @@
     if (name !== 'widget') closeWgConfig();
   }
   document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => {
-    if (t.dataset.flow === 'clip') { resetClipDemo(); go('list'); }
-    else go(t.dataset.s);
+    go(t.dataset.s);
     document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x === t));
   }));
 
   wgRender('m');
   renderList();
-  setTimeout(openClip, 500);   // 真机：scenePhase 变 active 且剪贴板合格 → 直接进速记面板
 </script>
 </body>
 </html>

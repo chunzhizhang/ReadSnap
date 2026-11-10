@@ -118,7 +118,7 @@ struct ComposeSheet: View {
         let split = DerivedTitle.splitCompose(text)
         guard split.title != nil || split.sourceText != nil else { return }
 
-        // 入库哨兵用中文；展示再本地化。随手记 / Quick note 只给剪贴板速记。
+        // 入库哨兵用中文；展示再本地化
         var label = tag.trimmingCharacters(in: .whitespacesAndNewlines)
         if label.isEmpty { label = "手动创建" }
         if label.hasPrefix("#") { label = String(label.dropFirst()) }
