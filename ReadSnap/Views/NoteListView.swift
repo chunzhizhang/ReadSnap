@@ -198,18 +198,15 @@ struct NoteListView: View {
     private func saveClipboardNote(
         _ source: String,
         _ title: String?,
-        _ thought: String?,
         _ tag: String
     ) {
+        // v7.0：速记不收想法；title 可空，不拿原文填
         let note = Note(
             title: title,
             sourceText: source,
             tags: [tag],
             source: "剪贴板"
         )
-        if let thought, !thought.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            note.thoughts = [Thought(text: thought)]
-        }
         modelContext.insert(note)
         try? modelContext.save()
         showClipSheet = false

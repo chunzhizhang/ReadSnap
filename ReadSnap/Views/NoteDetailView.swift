@@ -291,11 +291,11 @@ struct NoteDetailView: View {
     }
 
     private func detailChipLabel(for tag: String) -> String {
-        let shown = L10n.displayTag(tag)
-        if shown == "截图" || shown.hasPrefix("《") {
-            return "#\(shown)"
+        // 哨兵值用入库中文比对；展示文案再走本地化，避免英文化后误判成「来自 Screenshot」
+        if tag == "截图" || tag.hasPrefix("《") {
+            return "#\(L10n.displayTag(tag))"
         }
-        return "# 来自 \(shown)"
+        return "# \(String(localized: "list.from \(L10n.displayTag(tag))"))"
     }
 
     /// §5.3：字多则略缩字号，不截断存储
@@ -329,7 +329,7 @@ struct NoteDetailView: View {
                         .truncationMode(.tail)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .onTapGesture {
-                            titleDraft = note.title ?? note.displayTitle
+                            titleDraft = note.title ?? ""
                             isEditingTitle = true
                             titleFocused = true
                         }
@@ -517,7 +517,7 @@ struct NoteDetailView: View {
     private var thoughtsSection: some View {
         let items = note.sortedThoughts
         if items.isEmpty && !isComposing {
-            Text("还没有想法。点下方「新增想法」，写一句或说一句。")
+            Text("detail.noThought")
                 .font(AppTheme.sans(13))
                 .foregroundStyle(AppTheme.goldMuted)
                 .padding(.vertical, 10)

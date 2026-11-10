@@ -26,6 +26,7 @@
       }
     },
     " · 来源：%@": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -47,8 +48,8 @@
         }
       }
     },
-    "·": {},
     "（已选 %lld 条）": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -71,6 +72,7 @@
       }
     },
     "（无文字）": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -93,6 +95,7 @@
       }
     },
     "（暂无想法）": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -114,7 +117,6 @@
         }
       }
     },
-    "#": {},
     "%@ · %@": {
       "extractionState": "stale",
       "localizations": {
@@ -139,6 +141,7 @@
       }
     },
     "%@ · %@ · 来自 %@": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -161,6 +164,7 @@
       }
     },
     "%@ · %lld 条": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -182,8 +186,8 @@
         }
       }
     },
-    "%lld": {},
     "%lld 条": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -206,6 +210,7 @@
       }
     },
     "%lld 条想法": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -227,9 +232,165 @@
         }
       }
     },
-    "＋": {},
-    "⋯": {},
+    "capture.nameShot": {
+      "extractionState": "stale",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Name this screenshot"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スクリーンショットに名前を付ける"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "给截图起个名"
+          }
+        }
+      }
+    },
+    "capture.nameText": {
+      "extractionState": "stale",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Name this excerpt"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この抜粋に名前を付ける"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "给这段文字起个名"
+          }
+        }
+      }
+    },
+    "capture.recognized": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recognized on device · editable in the excerpt"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "端末内で認識 · 詳細画面で編集可"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本地识别 · 详情页可改"
+          }
+        }
+      }
+    },
+    "capture.save": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存"
+          }
+        }
+      }
+    },
+    "capture.thoughtHint": {
+      "extractionState": "stale",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New line for a thought…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "改行して気づきを書く…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "换行写想法…"
+          }
+        }
+      }
+    },
+    "capture.title": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save to ReadSnap"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ReadSnap に保存"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存到 ReadSnap"
+          }
+        }
+      }
+    },
+    "capture.titlePh": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What is it about? (optional)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "これは何について？（任意）"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这是关于什么？（选填）"
+          }
+        }
+      }
+    },
     "clip.cancel": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -252,50 +413,76 @@
       }
     },
     "clip.noteHint": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Both optional — first line is the title, next lines are thoughts"
+            "value": "Optional — saved as written if you fill it in"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "どちらも任意。1行目がタイトル、改行以降が気づき"
+            "value": "任意。書けばそのまま保存"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "都可空；首行做标题，换行写想法"
+            "value": "选填；想写就写，原样入库"
           }
         }
       }
     },
     "clip.noteLabel": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "TITLE · THOUGHT"
+            "value": "TITLE"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "タイトル・気づき"
+            "value": "タ イ ト ル"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "标 题 · 想 法"
+            "value": "标 题"
+          }
+        }
+      }
+    },
+    "clip.notePh": {
+      "extractionState": "stale",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What is it about? (optional)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "これは何について？（任意）"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这是关于什么？（选填）"
           }
         }
       }
     },
     "clip.notePh1": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -318,6 +505,7 @@
       }
     },
     "clip.notePh2": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -363,6 +551,7 @@
       }
     },
     "clip.save": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -385,6 +574,7 @@
       }
     },
     "clip.saved %lld": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -407,6 +597,7 @@
       }
     },
     "clip.sheetSub %lld": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -429,6 +620,7 @@
       }
     },
     "clip.sheetTitle": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -451,6 +643,7 @@
       }
     },
     "clip.sourceHint": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -473,6 +666,7 @@
       }
     },
     "clip.sourceLabel": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -495,6 +689,7 @@
       }
     },
     "clip.tagDefault": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -517,6 +712,7 @@
       }
     },
     "clip.tagHint": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -539,6 +735,7 @@
       }
     },
     "clip.undo": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -561,6 +758,7 @@
       }
     },
     "clip.undone": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -582,7 +780,100 @@
         }
       }
     },
+    "compose.placeholder": {
+      "extractionState": "stale",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "First line becomes the title\nThe rest is saved as-is"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1行目がタイトルになります\n本文はそのまま保存されます"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "第一行会自动成为标题\n之后的正文原样保存，不做任何拆分"
+          }
+        }
+      }
+    },
+    "compose.previewBodyOnly": {
+      "extractionState": "stale",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Body saved as-is"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本文はそのまま保存"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正文原样保存"
+          }
+        }
+      }
+    },
+    "compose.previewEmpty": {
+      "extractionState": "stale",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "First line becomes the title"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1行目がタイトルになります"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "第一行会自动成为标题"
+          }
+        }
+      }
+    },
+    "compose.previewTitle %@": {
+      "extractionState": "stale",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Title: %@ · body saved as-is"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "タイトル：%@　·　本文はそのまま"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "标题：%@　·　正文原样保存"
+          }
+        }
+      }
+    },
     "compose.save": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -605,6 +896,7 @@
       }
     },
     "compose.tagPlaceholder": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -627,6 +919,7 @@
       }
     },
     "compose.title": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -648,7 +941,31 @@
         }
       }
     },
+    "detail.noThought": {
+      "extractionState": "stale",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No thoughts yet. No rush — add one whenever you like, below."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "まだ気づきはありません。急がなくても大丈夫。下の「気づきを追加」からどうぞ。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还没有想法。采集时不用急着写——想写的时候，点下面的「＋ 新增想法」。"
+          }
+        }
+      }
+    },
     "Markdown": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -671,6 +988,7 @@
       }
     },
     "OCR · 识别文字，点击可编辑": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -693,6 +1011,7 @@
       }
     },
     "ReadSnap · 共 %lld 条 · 全部本地保存": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -714,8 +1033,8 @@
         }
       }
     },
-    "ReadSnap v%@": {},
     "ReadSnap-%@-预览.html": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -761,7 +1080,6 @@
       }
     },
     "保存中…": {
-      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -807,6 +1125,7 @@
       }
     },
     "全选": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -829,6 +1148,7 @@
       }
     },
     "全部笔记": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -874,6 +1194,7 @@
       }
     },
     "最近 7 天": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -896,6 +1217,7 @@
       }
     },
     "写下此刻的想法…可用键盘麦克风听写": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -918,7 +1240,6 @@
       }
     },
     "写入共享容器失败：%@": {
-      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -987,6 +1308,7 @@
       }
     },
     "剪贴板": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1009,6 +1331,7 @@
       }
     },
     "原 文": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1031,6 +1354,7 @@
       }
     },
     "原文/截图": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1053,6 +1377,7 @@
       }
     },
     "取消": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1075,6 +1400,7 @@
       }
     },
     "备忘录": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1097,6 +1423,7 @@
       }
     },
     "好": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1119,6 +1446,7 @@
       }
     },
     "完成": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1141,6 +1469,7 @@
       }
     },
     "导出": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1163,6 +1492,7 @@
       }
     },
     "导出失败": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1231,6 +1561,7 @@
       }
     },
     "展开全文": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1253,6 +1584,7 @@
       }
     },
     "已选 %lld 条": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1275,6 +1607,7 @@
       }
     },
     "待补充想法": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1343,6 +1676,7 @@
       }
     },
     "我 的 想 法": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1365,6 +1699,7 @@
       }
     },
     "我 的 想 法 · %lld": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1387,6 +1722,7 @@
       }
     },
     "我的想法": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1409,6 +1745,7 @@
       }
     },
     "截图": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1431,6 +1768,7 @@
       }
     },
     "打包导出": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1453,6 +1791,7 @@
       }
     },
     "打开预览.html": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1475,6 +1814,7 @@
       }
     },
     "技术支持": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1497,6 +1837,7 @@
       }
     },
     "按时间": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1519,6 +1860,7 @@
       }
     },
     "按时间范围选择": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1564,6 +1906,7 @@
       }
     },
     "收起原文": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1586,6 +1929,7 @@
       }
     },
     "新增想法": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1608,6 +1952,7 @@
       }
     },
     "新想法": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1630,6 +1975,7 @@
       }
     },
     "时间：%@": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1652,7 +1998,6 @@
       }
     },
     "暂不支持该类型的分享内容": {
-      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1675,6 +2020,7 @@
       }
     },
     "未命名": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1697,6 +2043,7 @@
       }
     },
     "未识别到可用文字 · 可点截图查看原图": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1719,6 +2066,7 @@
       }
     },
     "未选择笔记": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1764,6 +2112,7 @@
       }
     },
     "本月": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1786,6 +2135,7 @@
       }
     },
     "来源：%@": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1877,6 +2227,7 @@
       }
     },
     "标签：%@": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1899,6 +2250,7 @@
       }
     },
     "标签：%@ · 时间：%@": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1967,6 +2319,7 @@
       }
     },
     "标题": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -2127,7 +2480,6 @@
       }
     },
     "没有可保存的内容": {
-      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -2150,6 +2502,7 @@
       }
     },
     "清除": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -2172,6 +2525,7 @@
       }
     },
     "点击编辑": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -2194,6 +2548,7 @@
       }
     },
     "秒记书摘": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -2239,6 +2594,7 @@
       }
     },
     "纯图片": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -2261,6 +2617,7 @@
       }
     },
     "纯文本": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -2329,28 +2686,30 @@
       }
     },
     "还没有想法。点下方「新增想法」，写一句或说一句。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No thoughts yet. Tap Add Thought below to write one."
+            "value": "No thoughts yet. No rush — add one whenever you like, below."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "まだメモがありません。下の「考えを追加」から入力してください。"
+            "value": "まだ気づきはありません。急がなくても大丈夫。下の「気づきを追加」からどうぞ。"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "还没有想法。点下方「新增想法」，写一句或说一句。"
+            "value": "还没有想法。采集时不用急着写——想写的时候，点下面的「＋ 新增想法」。"
           }
         }
       }
     },
     "这是可直接查看截图的预览页。同目录（或压缩包内）的 notes.md + images/ 可用于导入笔记软件。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -2396,6 +2755,7 @@
       }
     },
     "选中后自动勾选该范围内的笔记，可以再手动加减": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -2418,6 +2778,7 @@
       }
     },
     "选中文本": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -2440,6 +2801,7 @@
       }
     },
     "选择": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -2462,6 +2824,7 @@
       }
     },
     "键盘输入 · %@": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -2484,6 +2847,7 @@
       }
     },
     "长图": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -2506,6 +2870,7 @@
       }
     },
     "隐私政策": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -2528,6 +2893,7 @@
       }
     },
     "随手记": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -2572,134 +2938,24 @@
         }
       }
     },
-    "capture.title": {
+    "list.from %@": {
       "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "保存到 ReadSnap"
-          }
-        },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Save to ReadSnap"
+            "value": "From %@"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ReadSnap に保存"
+            "value": "%@ より"
           }
-        }
-      }
-    },
-    "capture.nameShot": {
-      "localizations": {
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "给截图起个名"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Name this screenshot"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "スクリーンショットに名前を付ける"
-          }
-        }
-      }
-    },
-    "capture.nameText": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "给这段文字起个名"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Name this excerpt"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "この抜粋に名前を付ける"
-          }
-        }
-      }
-    },
-    "capture.thoughtHint": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "换行写想法…"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "New line for a thought…"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "改行して気づきを書く…"
-          }
-        }
-      }
-    },
-    "capture.recognized": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "本地识别 · 详情页可改"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Recognized on device · editable in the excerpt"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "端末内で認識 · 詳細画面で編集可"
-          }
-        }
-      }
-    },
-    "capture.save": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "保存"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Save"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "保存"
+            "value": "来自 %@"
           }
         }
       }

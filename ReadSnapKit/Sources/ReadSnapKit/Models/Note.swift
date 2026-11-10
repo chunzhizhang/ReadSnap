@@ -94,20 +94,33 @@ public final class Note {
         return !t.isEmpty && !Self.genericTagNames.contains(t)
     }
 
-    /// 完整标题（不做字数截断；列表/详情用 lineLimit 控制展示）
+    /// 列表卡片标题：有显式标题用原文；无则取原文第一小句（≤16 字，仅展示，不进数据）
     public var displayTitle: String {
         if hasExplicitTitle, let title {
             return title.trimmingCharacters(in: .whitespacesAndNewlines)
         }
-        if let latest = sortedThoughts.last?.text.trimmingCharacters(in: .whitespacesAndNewlines),
-           !latest.isEmpty {
-            return latest
+        return Self.firstClause(from: sourceText)
+    }
+
+    /// 无标题速记的列表识别用派生标题（遇 `，。！？；、` 截断，上限 16 字）
+    public static func firstClause(from source: String?) -> String {
+        guard let raw = source?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !raw.isEmpty,
+              !raw.hasPrefix("（未能") else { return "" }
+        let compact = raw.replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression)
+        let terminals: Set<Character> = ["，", "。", "！", "？", "；", "、", ",", ";", "!", "?"]
+        let clause: String
+        if let idx = compact.firstIndex(where: { terminals.contains($0) }) {
+            clause = String(compact[..<idx])
+        } else {
+            clause = compact
         }
-        if let src = sourceText?.trimmingCharacters(in: .whitespacesAndNewlines),
-           !src.isEmpty, !src.hasPrefix("（未能") {
-            return src
+        let trimmed = clause.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return "" }
+        if trimmed.count > 16 {
+            return String(trimmed.prefix(16)) + "…"
         }
-        return ""
+        return trimmed
     }
 
     public var cardSummary: String {

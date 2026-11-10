@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>ReadSnap 秒记书摘 · 交互原型 v6.9c</title>
+<title>ReadSnap 秒记书摘 · 交互原型 v7.0</title>
 <style>
   * { margin:0; padding:0; box-sizing:border-box; -webkit-font-smoothing:antialiased; }
   body {
@@ -343,26 +343,25 @@
     border-radius:3px; padding:0 3px; line-height:1.5;
   }
 
-  /* 一框两用输入区：首行加粗标题，第二行起浅色想法 */
+  /* 单行选填说明框（v7.0）：不再一框两用，整框内容 = title（可空） */
   .cap-row { display:flex; gap:10px; align-items:center; }
   .cap-row .cap-thumb { align-self:flex-start; }
   .cap-field {
     flex:1; min-width:0; position:relative; background:#fff; border:0.5px solid #D3D1C7;
-    border-radius:14px; padding:11px 13px; min-height:62px; box-sizing:border-box;
+    border-radius:14px; padding:12px 13px; min-height:48px; box-sizing:border-box;
     display:flex; align-items:center; transition:border-color .2s, opacity .25s;
   }
   .cap-field.focus { border-color:#854F0B; }
   .cap-edit {
-    width:100%; outline:none; white-space:pre-wrap; word-break:break-word;
-    font-size:14px; line-height:1.62; color:#3A3226; max-height:86px; overflow-y:auto;
+    width:100%; outline:none; border:none; background:transparent;
+    font-size:14px; color:#3A3226; font-family:inherit; padding:0;
   }
 
   .cap-ph {
-    position:absolute; left:13px; right:13px; display:flex; flex-direction:column; gap:3px;
+    position:absolute; left:13px; right:13px;
+    font-size:14px; color:#98937F;
     pointer-events:none; transition:opacity .15s;
   }
-  .cap-ph .p1 { font-size:14px; line-height:1.45; color:#98937F; }
-  .cap-ph .p2 { font-size:11px; line-height:1.4; color:#BEBAAE; }
   .cap-field.has-text .cap-ph { opacity:0; }
 
   .cap-input {
@@ -434,6 +433,12 @@
     background:#FDF8E9; border-left:2.5px solid #D9A72E; border-radius:0 12px 12px 0;
     padding:13px 15px; position:relative;
   }
+  /* 原文超过 242pt 时底部渐隐，提示还能往下滚（不硬切在半行字上） */
+  .clip-src.ovf::after {
+    content:""; position:absolute; left:0; right:0; bottom:0; height:30px; pointer-events:none;
+    border-radius:0 0 12px 0;
+    background:linear-gradient(rgba(253,248,233,0), #FDF8E9 84%);
+  }
 
   .clip-sheet .clip-src textarea {
     display:block; width:100%; border:none; background:transparent; outline:none; resize:none; padding:0; border-radius:0;
@@ -443,21 +448,21 @@
   .clip-sheet .clip-src textarea::-webkit-scrollbar { width:0; }
   .clip-note-field {
     position:relative; background:#fff; border:0.5px solid #E4DFD0;
-    border-radius:12px; padding:12px 14px; min-height:62px; box-sizing:border-box;
+    border-radius:12px; padding:12px 14px; min-height:48px; box-sizing:border-box;
+    display:flex; align-items:center;
     transition:border-color .2s;
   }
   .clip-note-field.focus { border-color:#854F0B; }
   .clip-input {
-    width:100%; outline:none; white-space:pre-wrap; word-break:break-word;
-    font-size:14px; line-height:1.62; color:#3A3226; max-height:96px; overflow-y:auto;
+    width:100%; outline:none; border:none; background:transparent;
+    font-size:14px; color:#3A3226; font-family:inherit; padding:0;
   }
-  /* 不做“首行加粗”：标题折行时它只能染第一视觉行，会骗人；位置规则靠占位文案说明即可 */
+  /* 单行选填说明框（v7.0）：整框内容 = title，可空；想法在详情页补 */
   .clip-ph {
-    position:absolute; left:14px; right:14px; top:12px; display:flex; flex-direction:column; gap:3px;
+    position:absolute; left:14px; right:14px;
+    font-size:14px; color:#98937F;
     pointer-events:none; transition:opacity .15s;
   }
-  .clip-ph .p1 { font-size:14px; line-height:1.45; color:#98937F; }
-  .clip-ph .p2 { font-size:11px; line-height:1.4; color:#BEBAAE; }
   .clip-note-field.has-text .clip-ph { opacity:0; }
   .clip-tagrow { display:flex; align-items:center; gap:8px; margin-top:16px; }
   .clip-tagpill {
@@ -661,8 +666,8 @@
 <body>
 
 <div class="proto-head">
-  <h1>ReadSnap 秒记书摘 · 交互原型 v6.9c</h1>
-  <p>V1.0 范围：列表（含剪贴板速记）· 详情（含想法编辑态）· 分享面板 · 导出（含加载态）｜ 语音输入 = iOS 系统键盘听写 ｜ 桌面小组件为后续版本设计稿</p>
+  <h1>ReadSnap 秒记书摘 · 交互原型 v7.0</h1>
+  <p>V1.0 范围：列表（含剪贴板速记）· 详情（含想法编辑态）· 分享面板 · 导出（含加载态）｜ 录入端只有一个选填单行框，想法留给详情页 ｜ 语音输入 = iOS 系统键盘听写 ｜ 桌面小组件为后续版本设计稿</p>
 </div>
 
 <div class="tabs">
@@ -751,7 +756,7 @@
           <div class="from">新建纯文字笔记</div>
           <button class="cap-close" onclick="closeCompose()"><svg viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
         </div>
-        <textarea id="compose-input" placeholder="第一行会自动成为标题&#10;之后的内容进入想法区" style="height:180px"></textarea>
+        <textarea id="compose-input" placeholder="第一行会自动成为标题&#10;之后的正文原样保存，不做任何拆分" style="height:180px"></textarea>
         <div class="cap-split" id="compose-split"></div>
         <div class="cap-actions" style="margin-top:12px">
           <input class="cap-input" id="compose-tag" placeholder="标签（默认 #随手记）" style="font-size:13px; min-height:42px">
@@ -774,12 +779,12 @@
         <div class="clip-src">
           <textarea id="clip-src" spellcheck="false" oninput="autoSizeClip()"></textarea>
         </div>
-        <div class="clip-label">标 题 · 想 法<em>都可空；首行做标题，换行写想法</em></div>
+        <div class="clip-label">标 题<em>想写就写，原样入库</em></div>
         <div class="clip-note-field" id="clip-note-field">
-          <div class="clip-ph" id="clip-ph"><span class="p1">第一行做标题</span><span class="p2">换行写想法…</span></div>
-          <div class="clip-input" id="clip-note" contenteditable="true" oninput="clipNoteInput()"
-               onfocus="document.getElementById('clip-note-field').classList.add('focus')"
-               onblur="document.getElementById('clip-note-field').classList.remove('focus')"></div>
+          <div class="clip-ph" id="clip-ph">这是关于什么？（选填）</div>
+          <input class="clip-input" id="clip-note" oninput="clipNoteInput()"
+                 onfocus="document.getElementById('clip-note-field').classList.add('focus')"
+                 onblur="document.getElementById('clip-note-field').classList.remove('focus')">
         </div>
         <div class="clip-tagrow">
           <span class="clip-tagpill">#<input id="clip-tag" value="随手记" spellcheck="false"></span>
@@ -843,10 +848,10 @@
         <div class="cap-row">
           <div class="cap-thumb" id="cap-thumb"></div>
           <div class="cap-field" id="cap-field">
-            <div class="cap-ph" id="cap-ph"><span class="p1">给截图起个名</span><span class="p2">换行写想法…</span></div>
-            <div class="cap-edit" id="cap-input" contenteditable="true" oninput="capInput()"
-                 onfocus="document.getElementById('cap-field').classList.add('focus')"
-                 onblur="document.getElementById('cap-field').classList.remove('focus')"></div>
+            <div class="cap-ph" id="cap-ph">这是关于什么？（选填）</div>
+            <input class="cap-edit" id="cap-input" oninput="capInput()"
+                   onfocus="document.getElementById('cap-field').classList.add('focus')"
+                   onblur="document.getElementById('cap-field').classList.remove('focus')">
           </div>
         </div>
 
@@ -975,18 +980,20 @@
   <b>v6.7 导出加载态：只在按钮里转圈</b><br>
   · 点「打包导出」→ 按钮原地变成 spinner +「打包中…」，格式与取消同时禁点（防双击、防中途改格式）<br>
   · 完成后面板收起、退出多选，toast 一句话收尾；不弹进度面板、不显示 n/N 条数——实测导出很快，进度细化留给数据量真正变大的那天<br><br>
-  <b>v6.9c 标题不再限字数：切分只看换行，不看字数</b><br>
-  · 删掉「≤15 字才算标题」「超了截前 15 字」两条规则——它会把标题拦腰切断，后半句还被搬进想法，等于替你写了一条你没写过的想法<br>
-  · 现在的规则只有一条：<b>首行 = 标题（不限字数），换行之后 = 想法</b>；单行就整行当标题。标题一个字都不改、不截、不搬<br>
-  · 字数限制从「内容」挪到「展示」：列表卡片标题最多 2 行（超出省略，偏长时摘要收 1 行），详情页按长度降到 18 / 17pt 但<b>完整显示</b><br>
-  · 顺带去掉「首行加粗」：标题一旦折行，加粗只能染到第一视觉行，会出现半截加粗（见上面速记面板，输入长标题时外观统一）<br><br>
-  <b>v6.9 剪贴板速记：原文只搬运，输入跟扩展面板同款</b><br>
+  <b>v7.0 采集端砍掉「想法」：录入面板只剩一个选填单行框</b><br>
+  · 灵魂拷问的答案：在「采集的那 3 秒」，用户要的是<b>留存</b>，不是<b>创作</b>——看书时突然想存一句，第一反应是把它留下来，不是坐下来写读后感。想法输入在采集端是极低频，之前的「一框两用」是过度设计<br>
+  · 现在分享面板和剪贴板速记都只有一行输入框：<b>「这是关于什么？（选填）」</b>——填了就整框原样当标题入库，不填也完全可以走人，这就是「秒记」<br>
+  · <b>想法的家在详情页</b>：白天快存 10 条，晚上睡前点开一条，在「＋ 新增想法」里慢慢写、慢慢说。采集快、整理慢，各回各的节奏<br>
+  · 空标题绝不拿原文来填：列表用<b>派生标题</b>（第一小句，仅识别用，不进数据），详情页无标题直接进原文——数据层不存任何用户没写过的字<br>
+  · 附带收益：没有拆分就没有「标题被切」「想法与原文重复」这两类问题；切分逻辑只剩纯文字新建的派生标题一处<br><br>
+  <b>标题展示：内容不截断，只收展示层</b><br>
+  · 标题不限字数、不改写。列表卡片最多 2 行（超出省略，偏长时摘要收 1 行），详情页按长度降到 18 / 17pt 但<b>完整显示</b><br>
+  · 不做「首行加粗」：单行说明框里没有首行可言，问题自然消失<br><br>
+  <b>v6.9 剪贴板速记：原文只搬运</b><br>
   · 回到前台时剪贴板有文字 → <b>直接进半屏「速记」面板</b>，不在列表页放横幅、不多一次操作；点右上 × = 取消保存，同一段内容不再自动弹出<br>
   · 面板里：<b>原文</b>自动填入（系统「允许粘贴」后直接进框，无额外步骤），完整、衬线、可改，一个字不切<br>
-  · 输入框跟扩展面板<b>同一约定</b>：首行做标题、换行写想法，都可空，保存走同一套 smartSplit；标签默认 #随手记<br>
-  · 原文不走 §4 智能切分、一个字不切不丢；标题与想法只来自你敲的输入框（首行标题 / 换行想法），填了就进详情页<br>
-  · 保存后留在列表：新卡片琥珀描边 1.9s + toast「已存为书摘」，toast 带「撤销」（4.2s 内可撤回）<br>
-  · 真机<b>等面板显示出来再读</b>剪贴板：系统会弹一次「允许粘贴」，点允许后原文直接进框；不要在 <code>sceneWillEnterForeground</code> 里提前读，否则询问会盖在列表页上<br>
+  · 标签默认 #随手记；保存后留在列表：新卡片琥珀描边 1.9s + toast「已存为书摘」，toast 带「撤销」（4.2s 内可撤回）<br>
+  · 真机<b>等面板显示出来再读</b>剪贴板：系统会弹一次「允许粘贴」，点允许后原文直接进框；不要在 <code>sceneWillEnterForeground</code> 里提前读，否则询问会盖在列表页上<br><br>
   <b>「桌面小组件」= v1.1 后续版本设计稿，V1.0 不开发</b><br>
   ⑤ 切到「桌面小组件」（标签带 v1.1 标记）→ 上方切换 小号 2×2 / 中号 4×2 / 大号 4×4，三种尺寸都在模拟主屏里<br>
   ⑥ 点任意一个组件 → 进入那条书摘的详情页，对应深链 readsnap://note/{id}；「配置项…」是长按组件后的设置<br>
@@ -1054,29 +1061,23 @@
       + '</div>';
   }
 
-  /* ===== 智能切分（PRD 规则 A/B/C） ===== */
-  /* ===== 切分：位置决定归属，字数不再参与 =====
-     mode 'note'：标题·想法框（分享面板 / 速记）——首行=标题，其余=想法，都不限字数
-     mode 'body'：整段正文（纯文字新建）——正文原样保存，标题只取首行/首句做识别 */
-  function smartSplit(raw, mode) {
+  /* ===== 智能切分（v7.0 起只剩一个用途：纯文字新建的派生标题） =====
+     分享面板 / 剪贴板速记的输入框已经是单行选填「说明」，整框内容 = title，
+     不存在「首行标题 + 换行想法」的拆分，也就没有 note 模式。
+     粘贴 / 分享进来的原文永远一字不动，从不参与任何切分。 */
+  function smartSplit(raw) {
     const t = (raw || '').trim();
     if (!t) return { title: '', thought: '' };
     const nl = t.indexOf('\n');
-    if (mode === 'body') {
-      const line = nl > -1 ? t.slice(0, nl).trim() : t;
-      const sent = line.match(/^([^。！？!?\.]*[。！？!?\.])/);
-      let title = (sent ? sent[1] : line).replace(/[。！？!?\.]$/, '');
-      if ([...title].length > 30) title = [...title].slice(0, 30).join('') + '…';
-      return { title: title, thought: '' };
-    }
-    if (nl > -1) return { title: t.slice(0, nl).trim(), thought: t.slice(nl + 1).trim() };
-    return { title: t, thought: '' };      // 单行：整行当标题，不截字、不改写
+    const line = nl > -1 ? t.slice(0, nl).trim() : t;
+    const sent = line.match(/^([^。！？!?\.]*[。！？!?\.])/);
+    let title = (sent ? sent[1] : line).replace(/[。！？!?\.]$/, '');
+    if ([...title].length > 30) title = [...title].slice(0, 30).join('') + '…';
+    return { title: title, thought: '' };
   }
   function splitPreviewHTML(s) {
-    if (!s.title && !s.thought) return '<span class="empty">标题与想法会从这里自动拆分</span>';
-    let h = '标题：<b>' + esc(s.title || '（无）') + '</b>';
-    if (s.thought) h += '　·　想法：<b>' + esc(s.thought.length > 26 ? s.thought.slice(0, 26) + '…' : s.thought) + '</b>';
-    return h;
+    if (!s.title) return '<span class="empty">第一行会自动成为标题</span>';
+    return '标题：<b>' + esc(s.title) + '</b>　·　正文原样保存';
   }
 
   /* ===== 列表：月份吸顶分组 + 卡片 + 多选 ===== */
@@ -1253,7 +1254,7 @@
     document.getElementById('clip-sub').textContent =
       '来自剪贴板 · ' + CLIP_TEXT.replace(/\s/g, '').length + ' 字 · 原文可改';
     const note = document.getElementById('clip-note');
-    note.innerText = '';
+    note.value = '';
     document.getElementById('clip-note-field').classList.remove('has-text');
     document.getElementById('clip-tag').value = '随手记';
     document.getElementById('clip-sheet').style.display = 'block';
@@ -1262,7 +1263,7 @@
   }
   function clipNoteInput() {
     const el = document.getElementById('clip-note');
-    document.getElementById('clip-note-field').classList.toggle('has-text', el.innerText.trim().length > 0);
+    document.getElementById('clip-note-field').classList.toggle('has-text', el.value.trim().length > 0);
   }
 
   function closeClip() { document.getElementById('clip-sheet').style.display = 'none'; }   // 右上 × = 取消保存，已开过面板不再自动弹
@@ -1270,18 +1271,22 @@
     const el = document.getElementById('clip-src');
     el.style.height = 'auto';
     el.style.height = Math.min(el.scrollHeight, 242) + 'px';
+    el.parentNode.classList.toggle('ovf', el.scrollHeight - el.clientHeight > 2);
+    el.onscroll = () => {
+      el.parentNode.classList.toggle('ovf', el.scrollHeight - el.scrollTop - el.clientHeight > 2);
+    };
   }
 
   function saveClip() {
     const src = document.getElementById('clip-src').value.trim();
     if (!src) { closeClip(); return; }     // 没粘贴就点保存 = 相当于取消
-    const sp = smartSplit((document.getElementById('clip-note').innerText || '').replace(/\u00a0/g, ' '), 'note');
+    const title = document.getElementById('clip-note').value.trim();   // 选填，原样入库
     const tag = (document.getElementById('clip-tag').value || '随手记').trim().replace(/^#/, '');
     const n = {
-      id: Date.now(), title: sp.title || '', clip: true,
+      id: Date.now(), title: title, clip: true,
       book: tag || '随手记', src: '剪贴板', time: '2026年11月9日 23:06',
       text: src,
-      thoughts: sp.thought ? [{ type: 'keyboard', text: sp.thought, src: '速记 · 刚刚' }] : []
+      thoughts: []                         // 想法不在采集端写——留给详情页「＋ 新增想法」
     };
     notes.unshift(n);
     clipSaved.push(n);
@@ -1358,7 +1363,7 @@
     }
     const thoughts = n.thoughts.length
       ? n.thoughts.map((t, i) => thoughtHTML(t, i)).join('')
-      : '<div class="thought"><div class="t-body"><p style="color:#B49A5E;font-size:13px">还没有想法。点下面的「＋ 新增想法」，写一句或说一句。</p></div></div>';
+      : '<div class="thought"><div class="t-body"><p style="color:#B49A5E;font-size:13px">还没有想法。采集时不用急着写——想写的时候，点下面的「＋ 新增想法」。</p></div></div>';
     document.getElementById('detail-body').innerHTML =
       '<div class="d-top"><button class="back-btn" onclick="go(\'list\')"><svg class="icon" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>'
       + '<div style="display:flex; align-items:center; gap:10px"><div class="d-time" style="text-align:right">' + esc(n.time) + '</div>'
@@ -1516,21 +1521,18 @@
   /* ===== 分享扩展 · 半屏面板（纯文字录入；口述用系统键盘听写） ===== */
   const capData = {
     shot: {
-      ph1: '给截图起个名', ph2: '换行写想法…',
       thumb: '“是的，整个人类历史也是偶然，<em>无数偶然汇成的洪流</em>造就了眼前的一切。人类文明的命运，就悬在一次次的偶然之上。”',
       ocr: '整个人类历史也是偶然，无数偶然汇成的洪流造就了眼前的一切。人类文明的命运，就悬在一次次的偶然之上。',
       tags: ['#《三体》', '# 来自 番茄小说'],
       note: { book: '《三体》', src: '截图', image: true, shotTitle: '番茄小说 · 三体 · 第二章', shotText: '“是的，整个人类历史也是偶然，无数偶然汇成的洪流造就了眼前的一切。”' }
     },
     text: {
-      ph1: '给这段文字起个名', ph2: '换行写想法…',
       thumb: null,
       ocr: '把自己产品化：找到独属于你的知识、热情和责任感的交集，然后放大它。财富的杠杆是代码和媒体，它们是不需要许可的杠杆。',
       tags: ['#《纳瓦尔宝典》', '# 来自 微信读书'],
       note: { book: '《纳瓦尔宝典》', src: '微信读书', text: '把自己产品化：找到独属于你的知识、热情和责任感的交集，然后放大它。财富的杠杆是代码和媒体，它们是不需要许可的杠杆，边际成本为零。' }
     },
     clip: {
-      ph1: '给这条摘录起个名', ph2: '换行写想法…',
       thumb: null,
       ocr: '真正的成长不是焦虑地追赶，而是舒适区边缘的刻意练习。',
       tags: ['#《认知觉醒》', '# 来自 番茄小说'],
@@ -1544,8 +1546,6 @@
     document.querySelectorAll('.mode-toggle button').forEach(b => b.classList.toggle('on', b.dataset.m === m));
     document.getElementById('cap-reset').style.display = 'none';
     document.getElementById('cap-panel').classList.remove('down');
-    document.getElementById('cap-ph').innerHTML =
-      '<span class="p1">' + capData[m].ph1 + '</span><span class="p2">' + capData[m].ph2 + '</span>';
 
     const thumb = document.getElementById('cap-thumb');
     if (capData[m].thumb) {
@@ -1560,27 +1560,25 @@
       '<span class="mini">本地识别 · 详情页可改</span>';
 
     const el = document.getElementById('cap-input');
-    el.innerText = '';
+    el.value = '';
     capInput();
   }
 
   function capInput() {
     const el = document.getElementById('cap-input');
-    document.getElementById('cap-field').classList.toggle('has-text', el.innerText.trim().length > 0);
+    document.getElementById('cap-field').classList.toggle('has-text', el.value.trim().length > 0);
   }
 
   function collapseCap() { document.getElementById('cap-panel').classList.add('down'); }
 
   function capSave() {
     const el = document.getElementById('cap-input');
-    const raw = (el.innerText || '').replace(/\u00a0/g, ' ');
-    const s = smartSplit(raw, 'note');
+    const title = el.value.trim();          // 整框 = title，选填；空则列表用派生标题识别，原文一字不动
     const d = capData[capMode];
     const n = Object.assign({
       id: Date.now(), time: '2026年11月8日 22:20', thoughts: [],
-      title: s.title || d.ocr.slice(0, 12),
+      title: title
     }, d.note);
-    if (s.thought) n.thoughts.push({ type: 'keyboard', text: s.thought, src: '面板输入 · 刚刚' });
     notes.unshift(n);
     renderList();
 
@@ -1605,18 +1603,18 @@
   function closeCompose() { document.getElementById('compose-sheet').style.display = 'none'; }
   function updateComposeSplit() {
     const v = document.getElementById('compose-input').value;
-    document.getElementById('compose-split').innerHTML = splitPreviewHTML(smartSplit(v, 'body'));
+    document.getElementById('compose-split').innerHTML = splitPreviewHTML(smartSplit(v));
   }
   function saveCompose() {
     const v = document.getElementById('compose-input').value.trim();
     if (!v) return;
-    const s = smartSplit(v, 'body');
+    const s = smartSplit(v);
     const tagRaw = document.getElementById('compose-tag').value.trim() || '随手记';
     const tag = tagRaw.startsWith('#') ? tagRaw.slice(1) : tagRaw;
     notes.unshift({
-      id: Date.now(), title: s.title || v.slice(0, 12),
+      id: Date.now(), title: s.title || '',
       book: tag, src: '随手记', time: '2026年11月8日 21:59',
-      text: v, thoughts: s.thought ? [{ type: 'keyboard', text: s.thought, src: '随手记 · 刚刚' }] : []
+      text: v, thoughts: []
     });
     renderList();
     closeCompose();
@@ -1715,15 +1713,6 @@
     else go(t.dataset.s);
     document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x === t));
   }));
-
-  /* 输入框内回车 = 换行（标题 / 想法分隔），不走富文本 */
-  document.getElementById('cap-input').addEventListener('keydown', e => {
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      document.execCommand('insertText', false, '\n');
-      capInput();
-    }
-  });
 
   wgRender('m');
   renderList();

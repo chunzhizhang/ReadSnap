@@ -52,7 +52,7 @@ struct NoteCardView: View {
                     .font(AppTheme.sans(13))
                     .foregroundStyle(AppTheme.inkMuted)
                     .lineSpacing(13 * 0.65)
-                    .lineLimit(2)
+                    .lineLimit(note.displayTitle.count > 34 ? 1 : 2)
                     .multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -97,13 +97,12 @@ struct NoteCardView: View {
         return .source
     }
 
-    /// 原型：`#《书名》` / `# 来自 来源` / `#截图`
+    /// 原型：`#《书名》` / `# 来自 来源` / `#截图`（哨兵用中文比对，展示再本地化）
     private func chipLabel(for tag: String) -> String {
-        let shown = L10n.displayTag(tag)
-        if shown == "截图" || shown.hasPrefix("《") {
-            return "#\(shown)"
+        if tag == "截图" || tag.hasPrefix("《") {
+            return "#\(L10n.displayTag(tag))"
         }
-        return "# 来自 \(shown)"
+        return "# \(String(localized: "list.from \(L10n.displayTag(tag))"))"
     }
 
     private var thoughtLabel: String {

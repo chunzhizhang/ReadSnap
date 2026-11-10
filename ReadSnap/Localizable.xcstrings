@@ -229,6 +229,167 @@
     },
     "＋": {},
     "⋯": {},
+    "capture.nameShot": {
+      "extractionState": "stale",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Name this screenshot"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スクリーンショットに名前を付ける"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "给截图起个名"
+          }
+        }
+      }
+    },
+    "capture.nameText": {
+      "extractionState": "stale",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Name this excerpt"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この抜粋に名前を付ける"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "给这段文字起个名"
+          }
+        }
+      }
+    },
+    "capture.recognized": {
+      "extractionState": "stale",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recognized on device · editable in the excerpt"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "端末内で認識 · 詳細画面で編集可"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本地识别 · 详情页可改"
+          }
+        }
+      }
+    },
+    "capture.save": {
+      "extractionState": "stale",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存"
+          }
+        }
+      }
+    },
+    "capture.thoughtHint": {
+      "extractionState": "stale",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New line for a thought…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "改行して気づきを書く…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "换行写想法…"
+          }
+        }
+      }
+    },
+    "capture.title": {
+      "extractionState": "stale",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save to ReadSnap"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ReadSnap に保存"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存到 ReadSnap"
+          }
+        }
+      }
+    },
+    "capture.titlePh": {
+      "extractionState": "stale",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What is it about? (optional)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "これは何について？（任意）"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这是关于什么？（选填）"
+          }
+        }
+      }
+    },
     "clip.cancel": {
       "localizations": {
         "en": {
@@ -256,19 +417,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Both optional — first line is the title, next lines are thoughts"
+            "value": "Optional — saved as written if you fill it in"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "どちらも任意。1行目がタイトル、改行以降が気づき"
+            "value": "任意。書けばそのまま保存"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "都可空；首行做标题，换行写想法"
+            "value": "选填；想写就写，原样入库"
           }
         }
       }
@@ -278,24 +439,47 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "TITLE · THOUGHT"
+            "value": "TITLE"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "タイトル・気づき"
+            "value": "タ イ ト ル"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "标 题 · 想 法"
+            "value": "标 题"
+          }
+        }
+      }
+    },
+    "clip.notePh": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What is it about? (optional)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "これは何について？（任意）"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这是关于什么？（选填）"
           }
         }
       }
     },
     "clip.notePh1": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -318,6 +502,7 @@
       }
     },
     "clip.notePh2": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -582,6 +767,94 @@
         }
       }
     },
+    "compose.placeholder": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "First line becomes the title\nThe rest is saved as-is"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1行目がタイトルになります\n本文はそのまま保存されます"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "第一行会自动成为标题\n之后的正文原样保存，不做任何拆分"
+          }
+        }
+      }
+    },
+    "compose.previewBodyOnly": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Body saved as-is"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本文はそのまま保存"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正文原样保存"
+          }
+        }
+      }
+    },
+    "compose.previewEmpty": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "First line becomes the title"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1行目がタイトルになります"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "第一行会自动成为标题"
+          }
+        }
+      }
+    },
+    "compose.previewTitle %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Title: %@ · body saved as-is"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "タイトル：%@　·　本文はそのまま"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "标题：%@　·　正文原样保存"
+          }
+        }
+      }
+    },
     "compose.save": {
       "localizations": {
         "en": {
@@ -644,6 +917,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "新建纯文字笔记"
+          }
+        }
+      }
+    },
+    "detail.noThought": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No thoughts yet. No rush — add one whenever you like, below."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "まだ気づきはありません。急がなくても大丈夫。下の「気づきを追加」からどうぞ。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还没有想法。采集时不用急着写——想写的时候，点下面的「＋ 新增想法」。"
           }
         }
       }
@@ -2329,23 +2624,24 @@
       }
     },
     "还没有想法。点下方「新增想法」，写一句或说一句。": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No thoughts yet. Tap Add Thought below to write one."
+            "value": "No thoughts yet. No rush — add one whenever you like, below."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "まだメモがありません。下の「考えを追加」から入力してください。"
+            "value": "まだ気づきはありません。急がなくても大丈夫。下の「気づきを追加」からどうぞ。"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "还没有想法。点下方「新增想法」，写一句或说一句。"
+            "value": "还没有想法。采集时不用急着写——想写的时候，点下面的「＋ 新增想法」。"
           }
         }
       }
@@ -2572,134 +2868,24 @@
         }
       }
     },
-    "capture.title": {
+    "list.from %@": {
       "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "保存到 ReadSnap"
-          }
-        },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Save to ReadSnap"
+            "value": "From %@"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ReadSnap に保存"
+            "value": "%@ より"
           }
-        }
-      }
-    },
-    "capture.nameShot": {
-      "localizations": {
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "给截图起个名"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Name this screenshot"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "スクリーンショットに名前を付ける"
-          }
-        }
-      }
-    },
-    "capture.nameText": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "给这段文字起个名"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Name this excerpt"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "この抜粋に名前を付ける"
-          }
-        }
-      }
-    },
-    "capture.thoughtHint": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "换行写想法…"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "New line for a thought…"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "改行して気づきを書く…"
-          }
-        }
-      }
-    },
-    "capture.recognized": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "本地识别 · 详情页可改"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Recognized on device · editable in the excerpt"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "端末内で認識 · 詳細画面で編集可"
-          }
-        }
-      }
-    },
-    "capture.save": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "保存"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Save"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "保存"
+            "value": "来自 %@"
           }
         }
       }

@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-/// 分享扩展半屏面板：对齐 DEV-SPEC §5.2 / 原型「分享扩展面板」
+/// 分享扩展半屏面板 — v7.0：单行选填说明框，整框 = title，不收想法
 struct SharePanelView: View {
     enum Preview {
         case text(String)
@@ -25,12 +25,6 @@ struct SharePanelView: View {
     private var hasThumb: Bool {
         if case .image = preview { return true }
         return false
-    }
-
-    private var placeholderTitle: String {
-        hasThumb
-            ? String(localized: "capture.nameShot")
-            : String(localized: "capture.nameText")
     }
 
     var body: some View {
@@ -60,7 +54,7 @@ struct SharePanelView: View {
             .padding(.horizontal, 20)
             .padding(.bottom, 12)
 
-            HStack(alignment: .top, spacing: 10) {
+            HStack(alignment: .center, spacing: 10) {
                 if case .image(let image) = preview {
                     Image(uiImage: image)
                         .resizable()
@@ -73,7 +67,7 @@ struct SharePanelView: View {
                         )
                 }
 
-                inputField
+                titleField
             }
             .padding(.horizontal, 20)
 
@@ -123,14 +117,14 @@ struct SharePanelView: View {
         .preferredColorScheme(.light)
     }
 
-    private var inputField: some View {
-        ZStack(alignment: .topLeading) {
-            // 整块同色同字重，不做首行加粗（§5.2）
-            TextField("", text: $draft, axis: .vertical)
+    private var titleField: some View {
+        ZStack(alignment: .leading) {
+            TextField("", text: $draft)
                 .font(.system(size: 14))
                 .foregroundStyle(Color(hex: 0x3A3226))
-                .lineLimit(1...3)
                 .focused($focused)
+                .submitLabel(.done)
+                .onSubmit { onSave() }
                 .onTapGesture {
                     focused = true
                     onEditingBegan()
@@ -140,20 +134,15 @@ struct SharePanelView: View {
                 }
 
             if draft.isEmpty && !focused {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(placeholderTitle)
-                        .font(.system(size: 14))
-                        .foregroundStyle(Color(hex: 0x98937F))
-                    Text("capture.thoughtHint")
-                        .font(.system(size: 11))
-                        .foregroundStyle(Color(hex: 0xBEBAAE))
-                }
-                .allowsHitTesting(false)
+                Text("capture.titlePh")
+                    .font(.system(size: 14))
+                    .foregroundStyle(Color(hex: 0x98937F))
+                    .allowsHitTesting(false)
             }
         }
         .padding(.horizontal, 12)
-        .padding(.vertical, 10)
-        .frame(maxWidth: .infinity, minHeight: 62, alignment: .topLeading)
+        .padding(.vertical, 14)
+        .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
         .background(Color.white)
         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         .overlay(
@@ -187,26 +176,6 @@ struct SharePanelView: View {
                 .lineLimit(1)
             Spacer(minLength: 0)
         }
-    }
-}
-
-/// 与主 App SmartSplit 一致：仅按回车分割，无字数截断
-enum ShareSmartSplit {
-    struct Result {
-        var title: String?
-        var thought: String?
-    }
-
-    static func split(_ raw: String) -> Result {
-        let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else { return Result(title: nil, thought: nil) }
-
-        if let nl = text.firstIndex(of: "\n") {
-            let title = String(text[..<nl]).trimmingCharacters(in: .whitespacesAndNewlines)
-            let rest = String(text[text.index(after: nl)...]).trimmingCharacters(in: .whitespacesAndNewlines)
-            return Result(title: title.isEmpty ? nil : title, thought: rest.isEmpty ? nil : rest)
-        }
-        return Result(title: text, thought: nil)
     }
 }
 

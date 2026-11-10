@@ -1,6 +1,6 @@
 # ReadSnap · 控件与功能词表（中 / EN / 日本語）
 
-> 对应 `reading-notes-prototype.html` v6.8。可直接作为 String Catalog（`.xcstrings`）的录入底稿：`Key` 列即 key，三列即三种语言。
+> 对应 `reading-notes-prototype.html` v7.0。可直接作为 String Catalog（`.xcstrings`）的录入底稿：`Key` 列即 key，三列即三种语言。
 >
 > 三条硬规则：
 > 1. **术语只有一种译法**（见 §1），同义词不进 UI；
@@ -54,10 +54,9 @@ App 名 **ReadSnap** 三语都不译。中文副名「秒记书摘」只出现�
 | `clip.sheetSub` | 来自剪贴板 · %d 字 · 原文可改 | From clipboard · %d characters · editable | クリップボードより · %d文字 · 編集可 |
 | `clip.sourceLabel` | 原 文 | SOURCE | 原 文 |
 | `clip.sourceHint` | 一字不动地存进来 | Kept exactly as copied | コピーしたまま保存 |
-| `clip.noteLabel` | 标 题 · 想 法 | TITLE · THOUGHT | タ イ ト ル ・ 気 づ き |
-| `clip.noteHint` | 都可空；首行做标题，换行写想法 | Both optional — first line is the title, next lines are thoughts | どちらも任意。1行目がタイトル、改行以降が気づき |
-| `clip.notePh1` | 第一行做标题 | First line: title | 1行目：タイトル |
-| `clip.notePh2` | 换行写想法… | New line: your thought… | 改行して気づきを… |
+| `clip.noteLabel` | 标 题 | TITLE | タ イ ト ル |
+| `clip.noteHint` | 选填；想写就写，原样入库 | Optional — saved as written if you fill it in | 任意。書けばそのまま保存 |
+| `clip.notePh` | 这是关于什么？（选填） | What is it about? (optional) | これは何について？（任意） |
 | `clip.tagDefault` | 随手记 | Quick note | クイックメモ |
 | `clip.save` | 保存 | Save | 保存 |
 | `clip.saved` | 已存为书摘 · 共 %d 条 | Saved · %d excerpts | 保存しました · 全%d件 |
@@ -75,7 +74,7 @@ App 名 **ReadSnap** 三语都不译。中文副名「秒记书摘」只出现�
 | `detail.thoughtsCount` | 我 的 想 法 · %d | THOUGHTS · %d | 気 づ き · %d |
 | `detail.addThought` | 新增想法 | Add a thought | 気づきを追加 |
 | `detail.ocrTag` | OCR · 识别文字 · 点击可编辑 | OCR · Recognized text · Tap to edit | OCR・認識したテキスト・タップで編集 |
-| `detail.noThought` | 还没有想法。点下面的「＋ 新增想法」，写一句或说一句。 | No thoughts yet. Tap “Add a thought” below. | まだ気づきはありません。下の「気づきを追加」からどうぞ。 |
+| `detail.noThought` | 还没有想法。采集时不用急着写——想写的时候，点下面的「＋ 新增想法」。 | No thoughts yet. No rush — add one whenever you like, below. | まだ気づきはありません。急がなくても大丈夫。下の「気づきを追加」からどうぞ。 |
 | `detail.edit` | 点击编辑 | Tap to edit | タップで編集 |
 | `detail.composerPlaceholder` | 写下此刻的想法… | What are you thinking? | 今の気づきを書く… |
 | `detail.composerHint` | 支持打字与键盘听写 | Type or use keyboard dictation | 入力も音声入力も可 |
@@ -92,9 +91,7 @@ App 名 **ReadSnap** 三语都不译。中文副名「秒记书摘」只出现�
 | Key | 中文 | English | 日本語 |
 |---|---|---|---|
 | `capture.title` | 保存到 ReadSnap | Save to ReadSnap | ReadSnap に保存 |
-| `capture.nameShot` | 给截图起个名 | Name this screenshot | スクリーンショットに名前を付ける |
-| `capture.nameText` | 给这段文字起个名 | Name this excerpt | この抜粋に名前を付ける |
-| `capture.thoughtHint` | 换行写想法… | New line for a thought… | 改行して気づきを書く… |
+| `capture.titlePh` | 这是关于什么？（选填） | What is it about? (optional) | これは何について？（任意） |
 | `capture.recognized` | 本地识别 · 详情页可改 | Recognized on device · editable in the excerpt | 端末内で認識 · 詳細画面で編集可 |
 | `capture.save` | 保存 | Save | 保存 |
 | `capture.saved` | 已存入秒记书摘 · 焦点已回到阅读 App | Saved · Back to your book | 保存しました · 読書アプリに戻ります |
@@ -107,7 +104,7 @@ App 名 **ReadSnap** 三语都不译。中文副名「秒记书摘」只出现�
 | Key | 中文 | English | 日本語 |
 |---|---|---|---|
 | `compose.title` | 新建纯文字笔记 | New note | 新規メモ |
-| `compose.placeholder` | 第一行会自动成为标题\n之后的内容进入想法区 | First line becomes the title\nEverything below becomes a thought | 1行目がタイトルになります\n以降は気づきになります |
+| `compose.placeholder` | 第一行会自动成为标题\n之后的正文原样保存，不做任何拆分 | First line becomes the title\nThe rest is saved as-is | 1行目がタイトルになります\n本文はそのまま保存されます |
 | `compose.tagPlaceholder` | 标签（默认 #随手记） | Tag (default #Quick note) | タグ（既定 #クイックメモ） |
 | `compose.save` | 保存 | Save | 保存 |
 | `export.title` | 导出 | Export | 書き出す |
@@ -166,7 +163,7 @@ Apple 日文 UI 统一用动词终止形：`保存`、`書き出す`、`元に�
 `2026年11月9日 23:06` / `Nov 9, 2026 at 23:06` / `2026年11月9日 23:06`。英文用 `DateFormatter` 的 `.medium`，不要在字符串里写死月份名。
 
 **⑦ 长度预算**
-英文比中文长约 35%，日文与中文接近。列表页的 `待补充想法` 在英文下是 `Add a thought`（13 字符），仍能单行；但 `剪贴板里有文字` → `Text on your clipboard`（22 字符）在细条里会挤，建议细条标题英文改用 `Text on clipboard`（17），日文 `クリップボードにテキスト`（13 字）。
+英文比中文长约 35%，日文与中文接近。录入面板的单行说明框占位 `What is it about? (optional)`（29 字符）比中文长，但单行框宽度足够；日文 `これは何について？（任意）`（14 字）与中文相当。
 
 **⑧ 不要翻译的词**
 `ReadSnap`、`Markdown`、`OCR`、`ZIP`、`#tag` 前缀、邮箱、网址。

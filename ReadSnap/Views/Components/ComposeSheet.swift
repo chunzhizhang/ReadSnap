@@ -1,6 +1,6 @@
 //
 //  ComposeSheet.swift
-//  ReadSnap — §5.5 纯文字新建：一框两用 + 智能切分预览
+//  ReadSnap — §5.5 纯文字新建：正文原样保存，派生标题仅作识别
 //
 
 import SwiftUI
@@ -14,8 +14,8 @@ struct ComposeSheet: View {
     @State private var text = ""
     @State private var tag = ""
 
-    private var split: SmartSplit.Result {
-        SmartSplit.split(text)
+    private var derivedTitle: String? {
+        DerivedTitle.fromBody(text)
     }
 
     var body: some View {
@@ -47,17 +47,12 @@ struct ComposeSheet: View {
                     .padding(10)
 
                 if text.isEmpty {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("clip.notePh1")
-                            .font(AppTheme.sans(14))
-                            .foregroundStyle(Color(hex: 0x98937F))
-                        Text("clip.notePh2")
-                            .font(AppTheme.sans(11))
-                            .foregroundStyle(Color(hex: 0xBEBAAE))
-                    }
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 18)
-                    .allowsHitTesting(false)
+                    Text("compose.placeholder")
+                        .font(AppTheme.sans(14))
+                        .foregroundStyle(Color(hex: 0x98937F))
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 18)
+                        .allowsHitTesting(false)
                 }
             }
             .background(Color.white)
@@ -67,7 +62,7 @@ struct ComposeSheet: View {
                     .stroke(AppTheme.buttonBorder, lineWidth: 0.5)
             )
 
-            Text(split.previewLine)
+            Text(previewHint)
                 .font(AppTheme.sans(11))
                 .foregroundStyle(AppTheme.inkMuted)
                 .padding(.top, 8)
@@ -105,6 +100,16 @@ struct ComposeSheet: View {
         .background(AppTheme.sheetBackground)
     }
 
+    private var previewHint: String {
+        if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return String(localized: "compose.previewEmpty")
+        }
+        if let title = derivedTitle {
+            return String(localized: "compose.previewTitle \(title)")
+        }
+        return String(localized: "compose.previewBodyOnly")
+    }
+
     private func save() {
         let body = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !body.isEmpty else { return }
@@ -112,17 +117,12 @@ struct ComposeSheet: View {
         if label.isEmpty { label = String(localized: "clip.tagDefault") }
         if label.hasPrefix("#") { label = String(label.dropFirst()) }
 
-        let parts = SmartSplit.split(body)
         let note = Note(
-            title: parts.title,
-            sourceText: parts.thought ?? parts.title,
+            title: DerivedTitle.fromBody(body),
+            sourceText: body,
             tags: [label],
             source: "随手记"
         )
-        if let thought = parts.thought, !thought.isEmpty, parts.title != nil {
-            note.thoughts = [Thought(text: thought)]
-            note.sourceText = thought
-        }
         modelContext.insert(note)
         try? modelContext.save()
         onDismiss()

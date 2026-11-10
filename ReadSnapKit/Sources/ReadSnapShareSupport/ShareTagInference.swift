@@ -43,11 +43,11 @@ public enum ShareTagInference {
         let src = sourceName.trimmingCharacters(in: .whitespacesAndNewlines)
         let generics: Set<String> = ["截图", "选中文本", "未命名", "未命名截图", "未命名摘录"]
         if !src.isEmpty, !generics.contains(src) {
-            chips.append("# 来自 \(src)")
+            chips.append("# \(String(localized: "list.from \(src)"))")
         }
 
         if isImage, chips.count < 3 {
-            chips.append("#截图")
+            chips.append("#\(String(localized: "截图"))")
         }
         return Array(chips.prefix(3))
     }

@@ -79,7 +79,7 @@ public enum ShareInboxProcessor {
             context.insert(note)
         }
 
-        // 无面板标题时保持 nil：列表/详情用 displayTitle 回退到原文，避免把整段 OCR 写进 title
+        // 无面板标题时保持 nil：列表用 firstClause 派生展示，绝不把原文写进 title
 
         if let thought = item.userThought?.trimmingCharacters(in: .whitespacesAndNewlines),
            !thought.isEmpty {

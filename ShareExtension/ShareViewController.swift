@@ -307,7 +307,9 @@ final class ShareViewController: UIViewController {
         isBusy = true
         render()
 
-        let split = ShareSmartSplit.split(draft)
+        // v7.0：整框选填说明 = title；不收想法
+        let title = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        let titleOrNil = title.isEmpty ? nil : title
 
         do {
             switch payload {
@@ -315,16 +317,16 @@ final class ShareViewController: UIViewController {
                 _ = try ShareInbox.enqueueText(
                     text,
                     hostAppName: host,
-                    title: split.title,
-                    userThought: split.thought
+                    title: titleOrNil,
+                    userThought: nil
                 )
             case .image(let data, let ext, _, let host):
                 _ = try ShareInbox.enqueueImageData(
                     data,
                     fileExtension: ext,
                     hostAppName: host,
-                    title: split.title,
-                    userThought: split.thought
+                    title: titleOrNil,
+                    userThought: nil
                 )
             default:
                 isBusy = false
