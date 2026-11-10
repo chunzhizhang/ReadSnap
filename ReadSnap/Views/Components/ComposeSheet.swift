@@ -1,6 +1,6 @@
 //
 //  ComposeSheet.swift
-//  ReadSnap — §5.5 纯文字新建：正文原样保存，派生标题仅作识别
+//  ReadSnap — §5.5 纯文字新建：首行标题，原文从第二行起；默认标签「手动创建」
 //
 
 import SwiftUI
@@ -14,8 +14,8 @@ struct ComposeSheet: View {
     @State private var text = ""
     @State private var tag = ""
 
-    private var derivedTitle: String? {
-        DerivedTitle.fromBody(text)
+    private var composeSplit: DerivedTitle.ComposeSplit {
+        DerivedTitle.splitCompose(text)
     }
 
     var body: some View {
@@ -104,27 +104,34 @@ struct ComposeSheet: View {
         if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             return String(localized: "compose.previewEmpty")
         }
-        if let title = derivedTitle {
+        let split = composeSplit
+        if let title = split.title, split.sourceText != nil {
             return String(localized: "compose.previewTitle \(title)")
+        }
+        if let title = split.title {
+            return String(localized: "compose.previewTitleOnly \(title)")
         }
         return String(localized: "compose.previewBodyOnly")
     }
 
     private func save() {
-        let body = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !body.isEmpty else { return }
+        let split = DerivedTitle.splitCompose(text)
+        guard split.title != nil || split.sourceText != nil else { return }
+
+        // 入库哨兵用中文；展示再本地化。随手记 / Quick note 只给剪贴板速记。
         var label = tag.trimmingCharacters(in: .whitespacesAndNewlines)
-        if label.isEmpty { label = String(localized: "clip.tagDefault") }
+        if label.isEmpty { label = "手动创建" }
         if label.hasPrefix("#") { label = String(label.dropFirst()) }
 
         let note = Note(
-            title: DerivedTitle.fromBody(body),
-            sourceText: body,
+            title: split.title,
+            sourceText: split.sourceText,
             tags: [label],
-            source: "随手记"
+            source: "手动创建"
         )
         modelContext.insert(note)
         try? modelContext.save()
+        Note.dismissTutorials(in: modelContext)
         onDismiss()
     }
 }

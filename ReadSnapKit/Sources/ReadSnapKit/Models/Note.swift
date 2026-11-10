@@ -18,6 +18,8 @@ public final class Note {
     public var tags: [String] = []
     /// 来源标识，如 "番茄小说" / "微信读书" / "随手记"
     public var source: String = ""
+    /// 内置引导教程；用户创建第一条真实笔记后会被删除
+    public var isTutorial: Bool = false
 
     public init(
         id: UUID = UUID(),
@@ -27,7 +29,8 @@ public final class Note {
         thoughts: [Thought] = [],
         imagePath: String? = nil,
         tags: [String] = [],
-        source: String = ""
+        source: String = "",
+        isTutorial: Bool = false
     ) {
         self.id = id
         self.createdAt = createdAt
@@ -37,6 +40,19 @@ public final class Note {
         self.imagePath = imagePath
         self.tags = tags
         self.source = source
+        self.isTutorial = isTutorial
+    }
+
+    /// 用户保存了真实笔记后调用：清掉所有教程
+    public static func dismissTutorials(in context: ModelContext) {
+        let descriptor = FetchDescriptor<Note>(
+            predicate: #Predicate { $0.isTutorial == true }
+        )
+        guard let tutorials = try? context.fetch(descriptor), !tutorials.isEmpty else { return }
+        for note in tutorials {
+            context.delete(note)
+        }
+        try? context.save()
     }
 
     private static let genericTagNames: Set<String> = [

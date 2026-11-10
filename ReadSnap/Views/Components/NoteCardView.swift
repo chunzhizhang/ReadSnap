@@ -99,7 +99,7 @@ struct NoteCardView: View {
 
     /// 原型：`#《书名》` / `# 来自 来源` / `#截图`（哨兵用中文比对，展示再本地化）
     private func chipLabel(for tag: String) -> String {
-        if tag == "截图" || tag.hasPrefix("《") {
+        if tag == "截图" || tag == "教程" || tag == "手动创建" || tag.hasPrefix("《") {
             return "#\(L10n.displayTag(tag))"
         }
         return "# \(String(localized: "list.from \(L10n.displayTag(tag))"))"

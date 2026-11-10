@@ -209,6 +209,7 @@ struct NoteListView: View {
         )
         modelContext.insert(note)
         try? modelContext.save()
+        Note.dismissTutorials(in: modelContext)
         showClipSheet = false
 
         freshNoteID = note.id
@@ -275,12 +276,13 @@ struct NoteListView: View {
         Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
     }
 
-    /// 与 App 实际运行语言一致（系统偏好语言 ∩ App 已支持语言）
+    /// 与 App 界面语言一致：仅中 / 英 / 日，其余回落英文
     private var siteDocLang: SiteDocLang {
-        let matched = Bundle.main.preferredLocalizations.first ?? "en"
-        if matched.hasPrefix("zh") { return .zh }
-        if matched.hasPrefix("ja") { return .ja }
-        return .en
+        switch L10n.language {
+        case .zh: return .zh
+        case .ja: return .ja
+        case .en: return .en
+        }
     }
 
     private var privacyURL: URL {
@@ -321,7 +323,7 @@ struct NoteListView: View {
                 Text("秒记书摘")
                     .font(AppTheme.sans(24, weight: .medium))
                     .foregroundStyle(AppTheme.ink)
-                Text("ReadSnap · 共 \(notes.count) 条 · 全部本地保存")
+                Text("共 \(notes.count) 条 · 全部本地保存")
                     .font(AppTheme.sans(12))
                     .foregroundStyle(AppTheme.inkMuted)
             }

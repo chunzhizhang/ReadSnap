@@ -1,6 +1,6 @@
 //
 //  SampleData.swift
-//  ReadSnap
+//  ReadSnap — 空库时插入一篇本地化教程；用户首条真实笔记后自动消失
 //
 
 import Foundation
@@ -8,72 +8,106 @@ import SwiftData
 import ReadSnapKit
 
 enum SampleData {
+    private static let legacyDemoTitles: Set<String> = [
+        "舒适区边缘的刻意练习",
+        "把自己产品化",
+        "无数偶然汇成的洪流",
+        "土地金融的本质",
+    ]
+
     static func seedIfNeeded(context: ModelContext) {
-        let descriptor = FetchDescriptor<Note>()
-        let count = (try? context.fetchCount(descriptor)) ?? 0
-        guard count == 0 else { return }
+        removeLegacyDemoNotes(context: context)
 
-        let cal = Calendar.current
-
-        let n1 = Note(
-            createdAt: date(cal, 2026, 11, 8, 22, 0),
-            title: "舒适区边缘的刻意练习",
-            sourceText: "真正的成长不是焦虑地追赶，而是舒适区边缘的刻意练习。每一次把知识转化为行动，神经元之间的连接才会真正建立。",
-            imagePath: "sample/shot-cognitive",
-            tags: ["《认知觉醒》"],
-            source: "番茄小说"
-        )
-        let t1 = Thought(
-            createdAt: date(cal, 2026, 11, 8, 22, 3),
-            text: "这段让我想到最近学英语的事，我总是停在“收藏了就算学会了”，其实行动才是关键。明天开始每天用新学的表达造三个句子。"
-        )
-        n1.thoughts = [t1]
-
-        let n2 = Note(
-            createdAt: date(cal, 2026, 11, 7, 8, 30),
-            title: "把自己产品化",
-            sourceText: "把自己产品化：找到独属于你的知识、热情和责任感的交集，然后放大它。",
-            tags: ["《纳瓦尔宝典》"],
-            source: "微信读书"
-        )
-        let t2 = Thought(
-            createdAt: date(cal, 2026, 11, 7, 8, 41),
-            text: "“产品化” = 代码 + 媒体，边际成本为零的杠杆，跟现在的公众号实验正好对上。"
-        )
-        n2.thoughts = [t2]
-
-        let n3 = Note(
-            createdAt: date(cal, 2026, 11, 6, 21, 15),
-            title: "无数偶然汇成的洪流",
-            sourceText: "整个人类历史也是偶然，无数偶然汇成的洪流造就了眼前的一切。",
-            imagePath: "sample/shot-santi",
-            tags: ["《三体》"],
-            source: "截图"
-        )
-
-        let n4 = Note(
-            createdAt: date(cal, 2026, 10, 30, 9, 12),
-            title: "土地金融的本质",
-            sourceText: "土地金融的本质，是把未来的土地收益贴现到今天，用于当期的城市化和工业投资。",
-            tags: ["《置身事内》"],
-            source: "微信读书"
-        )
-        let t4 = Thought(
-            createdAt: date(cal, 2026, 10, 30, 9, 20),
-            text: "地方政府扩张的逻辑听懂了，回头把第二章的城投债部分再读一遍。"
-        )
-        n4.thoughts = [t4]
-
-        for note in [n1, n2, n3, n4] {
-            context.insert(note)
+        let all = (try? context.fetch(FetchDescriptor<Note>())) ?? []
+        let hasReal = all.contains { !$0.isTutorial }
+        if hasReal {
+            Note.dismissTutorials(in: context)
+            return
         }
+
+        if all.contains(where: \.isTutorial) { return }
+
+        let content = TutorialContent.current()
+        let base = Date()
+        let thoughts = content.thoughts.enumerated().map { index, text in
+            Thought(
+                createdAt: base.addingTimeInterval(TimeInterval(index + 1)),
+                text: text
+            )
+        }
+        let note = Note(
+            createdAt: base,
+            title: content.title,
+            sourceText: content.sourceText,
+            thoughts: thoughts,
+            tags: ["教程"],
+            source: "",
+            isTutorial: true
+        )
+        context.insert(note)
         try? context.save()
     }
 
-    private static func date(
-        _ cal: Calendar,
-        _ y: Int, _ m: Int, _ d: Int, _ h: Int, _ min: Int
-    ) -> Date {
-        cal.date(from: DateComponents(year: y, month: m, day: d, hour: h, minute: min)) ?? Date()
+    /// 清掉早期内置的演示书摘（按标题 / sample 图路径识别）
+    private static func removeLegacyDemoNotes(context: ModelContext) {
+        let all = (try? context.fetch(FetchDescriptor<Note>())) ?? []
+        let demos = all.filter { note in
+            if note.isTutorial { return false }
+            if let title = note.title, legacyDemoTitles.contains(title) { return true }
+            if let path = note.imagePath, path.hasPrefix("sample/") { return true }
+            return false
+        }
+        guard !demos.isEmpty else { return }
+        for note in demos {
+            context.delete(note)
+        }
+        try? context.save()
     }
+}
+
+private struct TutorialContent {
+    let title: String
+    let sourceText: String
+    let thoughts: [String]
+
+    static func current() -> TutorialContent {
+        switch L10n.language {
+        case .zh: return .zh
+        case .ja: return .ja
+        case .en: return .en
+        }
+    }
+
+    static let zh = TutorialContent(
+        title: "👋 欢迎使用 ReadSnap，如何开启极速采集？",
+        sourceText: "在这里，你不需要复杂的排版，只需专注于捕捉阅读时的灵感瞬间。",
+        thoughts: [
+            "📸 截图收集：在番茄小说或任意阅读 App 截图，点击分享，选择 ReadSnap，我会自动帮你提取文字并存入。",
+            "📋 剪贴板拦截：遇到无法分享的文字？长按复制，切回 App，我会自动弹出提示帮你瞬间保存。",
+            "📤 数据自由：所有内容纯本地存储，无账号无云端。随时一键打包导出为 Markdown 文件。",
+            "💡 当你创建第一条真实笔记后，这条教程会自动消失。现在，去试试吧！",
+        ]
+    )
+
+    static let en = TutorialContent(
+        title: "👋 Welcome to ReadSnap. Ready to capture?",
+        sourceText: "No complex formatting here. Just focus on capturing your sparks of inspiration while reading.",
+        thoughts: [
+            "📸 Capture Screenshots: Take a screenshot in any reading app, tap Share, and select ReadSnap. We'll extract the text and save it instantly.",
+            "📋 Clipboard Magic: App blocking the share sheet? Just copy the text, switch back to ReadSnap, and we'll automatically grab it for you.",
+            "📤 Data Freedom: 100% local storage. No account, no cloud. Export everything to Markdown anytime.",
+            "💡 This tutorial will disappear automatically once you create your first real note. Now, go ahead and try it!",
+        ]
+    )
+
+    static let ja = TutorialContent(
+        title: "👋 ReadSnapへようこそ。キャプチャの始め方",
+        sourceText: "複雑なレイアウトは不要です。読書中に閃いたインスピレーションを捉えることだけに集中できます。",
+        thoughts: [
+            "📸 スクショの収集：読書アプリでスクリーンショットを撮り、「共有」からReadSnapを選択。テキストを自動抽出して瞬時に保存します。",
+            "📋 クリップボードの自動キャッチ：共有できないアプリは？テキストをコピーしてReadSnapを開くだけで、自動的に読み取って保存します。",
+            "📤 データの自由：100%ローカル保存。アカウント不要、クラウドなし。いつでもMarkdown形式で一括エクスポートできます。",
+            "💡 初めての実際のノートを作成すると、このチュートリアルは自動的に消えます。さあ、試してみましょう！",
+        ]
+    )
 }

@@ -91,9 +91,10 @@ struct NoteDetailView: View {
                             commitCurrentEditIfNeeded()
                         } else if isComposing {
                             submitComposer()
+                        } else if isEditingTitle {
+                            commitTitleEditIfNeeded()
                         } else {
                             ocrFocused = false
-                            titleFocused = false
                         }
                     }
                     .font(AppTheme.sans(15, weight: .medium))
@@ -123,6 +124,11 @@ struct NoteDetailView: View {
             .onChange(of: editingFocused) { _, focused in
                 if !focused, editingThoughtID != nil {
                     commitCurrentEditIfNeeded()
+                }
+            }
+            .onChange(of: titleFocused) { _, focused in
+                if !focused, isEditingTitle {
+                    commitTitleEditIfNeeded()
                 }
             }
             .onAppear { scrubExistingOCRIfNeeded() }
@@ -244,7 +250,10 @@ struct NoteDetailView: View {
 
     private var topBar: some View {
         HStack(alignment: .center) {
-            Button { dismiss() } label: {
+            Button {
+                commitTitleEditIfNeeded()
+                dismiss()
+            } label: {
                 Image(systemName: "chevron.left")
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(AppTheme.goldInk)
@@ -292,7 +301,7 @@ struct NoteDetailView: View {
 
     private func detailChipLabel(for tag: String) -> String {
         // 哨兵值用入库中文比对；展示文案再走本地化，避免英文化后误判成「来自 Screenshot」
-        if tag == "截图" || tag.hasPrefix("《") {
+        if tag == "截图" || tag == "教程" || tag == "手动创建" || tag.hasPrefix("《") {
             return "#\(L10n.displayTag(tag))"
         }
         return "# \(String(localized: "list.from \(L10n.displayTag(tag))"))"
@@ -310,32 +319,39 @@ struct NoteDetailView: View {
         Group {
             if isEditingTitle {
                 TextField("标题", text: $titleDraft)
-                    .font(AppTheme.sans(detailTitleSize, weight: .medium))
+                    .font(AppTheme.sans(detailTitleSize))
+                    .fontWeight(.semibold)
                     .foregroundStyle(AppTheme.ink)
                     .focused($titleFocused)
-                    .onSubmit {
-                        let trimmed = titleDraft.trimmingCharacters(in: .whitespacesAndNewlines)
-                        note.title = trimmed.isEmpty ? nil : trimmed
-                        try? modelContext.save()
-                        isEditingTitle = false
-                    }
+                    .onSubmit { commitTitleEditIfNeeded() }
             } else {
-                HStack(alignment: .top, spacing: 8) {
-                    Text(note.displayTitle.isEmpty ? String(localized: "纯图片") : note.displayTitle)
-                        .font(AppTheme.sans(detailTitleSize, weight: .medium))
-                        .foregroundStyle(note.displayTitle.isEmpty ? AppTheme.inkFaint : AppTheme.ink)
-                        .lineSpacing(6)
-                        .lineLimit(2)
-                        .truncationMode(.tail)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .onTapGesture {
-                            titleDraft = note.title ?? ""
-                            isEditingTitle = true
-                            titleFocused = true
-                        }
-                }
+                Text(note.displayTitle.isEmpty ? String(localized: "纯图片") : note.displayTitle)
+                    .font(AppTheme.sans(detailTitleSize))
+                    // 与 font(weight:) 拆开写：多行 Text 时单独 weight 参数容易丢加粗
+                    .fontWeight(.semibold)
+                    .foregroundStyle(note.displayTitle.isEmpty ? AppTheme.inkFaint : AppTheme.ink)
+                    .lineSpacing(6)
+                    .lineLimit(2)
+                    .truncationMode(.tail)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    // 热区跟整行走，避免只点在字形上；右侧空白否则会点穿到下方截图
+                    .contentShape(Rectangle())
+                    .onTapGesture {
+                        titleDraft = note.title ?? ""
+                        isEditingTitle = true
+                        titleFocused = true
+                    }
             }
         }
+    }
+
+    private func commitTitleEditIfNeeded() {
+        guard isEditingTitle else { return }
+        let trimmed = titleDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        note.title = trimmed.isEmpty ? nil : trimmed
+        try? modelContext.save()
+        isEditingTitle = false
+        titleFocused = false
     }
 
     // MARK: - Source
@@ -350,6 +366,7 @@ struct NoteDetailView: View {
 
             if note.isScreenshot {
                 ScreenshotPreview(note: note)
+                    .contentShape(Rectangle())
                     .onTapGesture { showShotFullscreen = true }
 
                 if let text = note.sourceText, !text.isEmpty {
@@ -832,73 +849,78 @@ struct ScreenshotPreview: View {
     private let maxCardHeight: CGFloat = 172
 
     var body: some View {
-        GeometryReader { geo in
-            let cardWidth = min(geo.size.width * 0.74, 270)
-            HStack {
-                Spacer(minLength: 0)
-                ZStack(alignment: .bottom) {
-                    Group {
-                        if let path = note.imagePath, let image = ImageStore.load(relativePath: path) {
-                            Image(uiImage: image)
-                                .resizable()
-                                .scaledToFill()
-                        } else {
-                            VStack(spacing: 0) {
-                                Text(placeholderCaption)
-                                    .font(AppTheme.sans(8))
-                                    .foregroundStyle(AppTheme.goldMuted)
-                                    .tracking(1)
-                                    .padding(.bottom, 8)
-                                Text(note.sourceText ?? "")
-                                    .font(AppTheme.serif(11.5))
-                                    .foregroundStyle(AppTheme.shotText)
-                                    .lineSpacing(4)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                    .lineLimit(8)
-                            }
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 14)
-                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                            .background(AppTheme.shotBackground)
-                        }
-                    }
-                    .frame(width: cardWidth, height: maxCardHeight)
-                    .clipped()
-
-                    // 底边渐隐：暗示还有更多，点放大镜看全图
-                    LinearGradient(
-                        colors: [.clear, Color(hex: 0x1E1C16).opacity(0.35)],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                    .frame(height: 48)
-                    .allowsHitTesting(false)
-
+        // 先钉死高度，再 overlay GeometryReader，避免 GR 在 ScrollView 里向上侵占标题热区
+        Color.clear
+            .frame(height: maxCardHeight)
+            .overlay {
+                GeometryReader { geo in
+                    let cardWidth = min(geo.size.width * 0.74, 270)
                     HStack {
-                        Spacer()
-                        ZStack {
-                            Circle()
-                                .fill(Color(hex: 0x1E1C16).opacity(0.55))
-                                .frame(width: 26, height: 26)
-                            Image(systemName: "plus.magnifyingglass")
-                                .font(.system(size: 11, weight: .semibold))
-                                .foregroundStyle(AppTheme.cream)
+                        Spacer(minLength: 0)
+                        ZStack(alignment: .bottom) {
+                            Group {
+                                if let path = note.imagePath, let image = ImageStore.load(relativePath: path) {
+                                    Image(uiImage: image)
+                                        .resizable()
+                                        .scaledToFill()
+                                } else {
+                                    VStack(spacing: 0) {
+                                        Text(placeholderCaption)
+                                            .font(AppTheme.sans(8))
+                                            .foregroundStyle(AppTheme.goldMuted)
+                                            .tracking(1)
+                                            .padding(.bottom, 8)
+                                        Text(note.sourceText ?? "")
+                                            .font(AppTheme.serif(11.5))
+                                            .foregroundStyle(AppTheme.shotText)
+                                            .lineSpacing(4)
+                                            .frame(maxWidth: .infinity, alignment: .leading)
+                                            .lineLimit(8)
+                                    }
+                                    .padding(.horizontal, 16)
+                                    .padding(.vertical, 14)
+                                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                                    .background(AppTheme.shotBackground)
+                                }
+                            }
+                            .frame(width: cardWidth, height: maxCardHeight)
+                            .clipped()
+
+                            // 底边渐隐：暗示还有更多，点放大镜看全图
+                            LinearGradient(
+                                colors: [.clear, Color(hex: 0x1E1C16).opacity(0.35)],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                            .frame(height: 48)
+                            .allowsHitTesting(false)
+
+                            HStack {
+                                Spacer()
+                                ZStack {
+                                    Circle()
+                                        .fill(Color(hex: 0x1E1C16).opacity(0.55))
+                                        .frame(width: 26, height: 26)
+                                    Image(systemName: "plus.magnifyingglass")
+                                        .font(.system(size: 11, weight: .semibold))
+                                        .foregroundStyle(AppTheme.cream)
+                                }
+                                .padding(8)
+                            }
                         }
-                        .padding(8)
+                        .frame(width: cardWidth, height: maxCardHeight)
+                        .background(AppTheme.shotBackground)
+                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                .stroke(AppTheme.ocrBorder, lineWidth: 0.5)
+                        )
+                        .shadow(color: Color(hex: 0x3C341C).opacity(0.08), radius: 5, y: 2)
+                        Spacer(minLength: 0)
                     }
                 }
-                .frame(width: cardWidth, height: maxCardHeight)
-                .background(AppTheme.shotBackground)
-                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .stroke(AppTheme.ocrBorder, lineWidth: 0.5)
-                )
-                .shadow(color: Color(hex: 0x3C341C).opacity(0.08), radius: 5, y: 2)
-                Spacer(minLength: 0)
             }
-        }
-        .frame(height: maxCardHeight)
+            .clipped()
     }
 
     private var placeholderCaption: String {

@@ -165,7 +165,7 @@ enum NoteExporter {
     }
 
     private static func htmlDocument(sections: [String], stamp: String) -> String {
-        let lang = Locale.current.language.languageCode?.identifier ?? "en"
+        let lang = L10n.language.rawValue
         let tip = String(localized: "这是可直接查看截图的预览页。同目录（或压缩包内）的 notes.md + images/ 可用于导入笔记软件。")
         return """
         <!DOCTYPE html>

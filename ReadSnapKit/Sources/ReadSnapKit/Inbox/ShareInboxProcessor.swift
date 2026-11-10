@@ -86,6 +86,7 @@ public enum ShareInboxProcessor {
             note.thoughts.append(Thought(text: thought))
         }
 
+        Note.dismissTutorials(in: context)
         return note
     }
 

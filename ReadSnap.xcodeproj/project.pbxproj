@@ -185,7 +185,7 @@
 				};
 			};
 			buildConfigurationList = 512D110D30A061C900FE0A5B /* Build configuration list for PBXProject "ReadSnap" */;
-			developmentRegion = "zh-Hans";
+			developmentRegion = en;
 			hasScannedForEncodings = 0;
 			knownRegions = (
 				en,

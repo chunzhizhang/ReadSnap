@@ -1,34 +1,45 @@
 import Foundation
 
-/// v7.0：仅用于「纯文字新建」的派生标题。
-/// 正文整段进 `sourceText`；标题取首行/首句（≤30 字，超出加 …），不产生想法、不改写正文。
+/// v7.0：仅用于「纯文字新建」——首行作标题，原文从第二行起存。
 public enum DerivedTitle {
-    public static func fromBody(_ raw: String) -> String? {
+    public struct ComposeSplit: Equatable, Sendable {
+        public let title: String?
+        /// 第二行起的正文；仅有一行时为 nil（避免标题与原文重复）
+        public let sourceText: String?
+
+        public init(title: String?, sourceText: String?) {
+            self.title = title
+            self.sourceText = sourceText
+        }
+    }
+
+    /// 纯文字新建入库：首行 → title（≤30 字加 …），其余 → sourceText
+    public static func splitCompose(_ raw: String) -> ComposeSplit {
         let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else { return nil }
+        guard !text.isEmpty else { return ComposeSplit(title: nil, sourceText: nil) }
 
-        let firstLine: String
+        let titleRaw: String
+        let bodyRaw: String?
         if let nl = text.firstIndex(of: "\n") {
-            firstLine = String(text[..<nl]).trimmingCharacters(in: .whitespacesAndNewlines)
+            titleRaw = String(text[..<nl]).trimmingCharacters(in: .whitespacesAndNewlines)
+            let rest = String(text[text.index(after: nl)...])
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            bodyRaw = rest.isEmpty ? nil : rest
         } else {
-            firstLine = text
+            titleRaw = text
+            bodyRaw = nil
         }
-        guard !firstLine.isEmpty else { return nil }
 
-        let terminals: Set<Character> = ["。", "！", "？", "!", "?", "."]
-        var title = firstLine
-        if let idx = firstLine.firstIndex(where: { terminals.contains($0) }) {
-            title = String(firstLine[...idx])
-            while let last = title.last, terminals.contains(last) || last.isWhitespace {
-                title.removeLast()
-            }
+        guard !titleRaw.isEmpty else {
+            return ComposeSplit(title: nil, sourceText: bodyRaw)
         }
-        title = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !title.isEmpty else { return nil }
-        if title.count > 30 {
-            return String(title.prefix(30)) + "…"
-        }
-        return title
+        let title = titleRaw.count > 30 ? String(titleRaw.prefix(30)) + "…" : titleRaw
+        return ComposeSplit(title: title, sourceText: bodyRaw)
+    }
+
+    /// 预览用：仅取将入库的标题
+    public static func fromBody(_ raw: String) -> String? {
+        splitCompose(raw).title
     }
 }
 

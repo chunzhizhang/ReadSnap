@@ -2,10 +2,11 @@
 
 > 对应 `reading-notes-prototype.html` v7.0。可直接作为 String Catalog（`.xcstrings`）的录入底稿：`Key` 列即 key，三列即三种语言。
 >
-> 三条硬规则：
+> 四条硬规则：
 > 1. **术语只有一种译法**（见 §1），同义词不进 UI；
 > 2. **按钮用动词**，状态用过去/完成式；不写"点击此处"这类废话；
-> 3. 英文句首大写、其余小写（Apple 风格）；日文不加空格，靠 `letter-spacing` 拉开字距。
+> 3. 英文句首大写、其余小写（Apple 风格）；日文不加空格，靠 `letter-spacing` 拉开字距；
+> 4. **只支持中 / 英 / 日**：系统语言不在这三者时，一律回落英文（`developmentRegion = en`，代码走 `L10n.language`）。
 
 ---
 
@@ -29,7 +30,7 @@ App 名 **ReadSnap** 三语都不译。中文副名「秒记书摘」只出现�
 | Key | 中文 | English | 日本語 |
 |---|---|---|---|
 | `list.title` | 秒记书摘 | ReadSnap | ReadSnap |
-| `list.subtitle` | ReadSnap · 共 8 条 · 全部本地保存 | ReadSnap · 8 notes · On device | ReadSnap · 全8件 · 端末内に保存 |
+| `list.subtitle` | 共 8 条 · 全部本地保存 | 8 notes · Saved on device | 全8件 · 端末内に保存 |
 | `list.count` | 共 %d 条 | %d notes | 全%d件 |
 | `list.month` | 2026年11月 | November 2026 | 2026年11月 |
 | `list.monthCount` | %d 条 | %d | %d件 |
@@ -104,8 +105,8 @@ App 名 **ReadSnap** 三语都不译。中文副名「秒记书摘」只出现�
 | Key | 中文 | English | 日本語 |
 |---|---|---|---|
 | `compose.title` | 新建纯文字笔记 | New note | 新規メモ |
-| `compose.placeholder` | 第一行会自动成为标题\n之后的正文原样保存，不做任何拆分 | First line becomes the title\nThe rest is saved as-is | 1行目がタイトルになります\n本文はそのまま保存されます |
-| `compose.tagPlaceholder` | 标签（默认 #随手记） | Tag (default #Quick note) | タグ（既定 #クイックメモ） |
+| `compose.placeholder` | 第一行会自动成为标题\n从第二行起保存为原文 | First line becomes the title\nFrom the second line on is the source | 1行目がタイトルになります\n2行目以降が原文として保存されます |
+| `compose.tagPlaceholder` | 标签（默认 #手动创建） | Tag (default #Manual note) | タグ（既定 #手動メモ） |
 | `compose.save` | 保存 | Save | 保存 |
 | `export.title` | 导出 | Export | 書き出す |
 | `export.selected` | （已选 %d 条） | (%d selected) | （%d件を選択） |

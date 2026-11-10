@@ -1,5 +1,5 @@
 {
-  "sourceLanguage": "zh-Hans",
+  "sourceLanguage": "en",
   "strings": {
     "": {},
     " · 想法：": {
@@ -772,19 +772,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "First line becomes the title\nThe rest is saved as-is"
+            "value": "First line becomes the title\nFrom the second line on is the source"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "1行目がタイトルになります\n本文はそのまま保存されます"
+            "value": "1行目がタイトルになります\n2行目以降が原文として保存されます"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "第一行会自动成为标题\n之后的正文原样保存，不做任何拆分"
+            "value": "第一行会自动成为标题\n从第二行起保存为原文"
           }
         }
       }
@@ -794,19 +794,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Body saved as-is"
+            "value": "Source saved from line 2"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "本文はそのまま保存"
+            "value": "原文は2行目から保存"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正文原样保存"
+            "value": "原文从第二行起保存"
           }
         }
       }
@@ -838,19 +838,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Title: %@ · body saved as-is"
+            "value": "Title: %@ · source from line 2"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "タイトル：%@　·　本文はそのまま"
+            "value": "タイトル：%@　·　原文は2行目から"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "标题：%@　·　正文原样保存"
+            "value": "标题：%@　·　原文从第二行起"
           }
         }
       }
@@ -882,19 +882,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tag (default #Quick note)"
+            "value": "Tag (default #Manual note)"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "タグ（既定 #クイックメモ）"
+            "value": "タグ（既定 #手動メモ）"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "标签（默认 #随手记）"
+            "value": "标签（默认 #手动创建）"
           }
         }
       }
@@ -983,28 +983,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "OCR · 识别文字，点击可编辑"
-          }
-        }
-      }
-    },
-    "ReadSnap · 共 %lld 条 · 全部本地保存": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ReadSnap · %lld notes · Saved on device"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ReadSnap · 全%lld件 · すべて端末に保存"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ReadSnap · 共 %lld 条 · 全部本地保存"
           }
         }
       }
@@ -2886,6 +2864,94 @@
           "stringUnit": {
             "state": "translated",
             "value": "来自 %@"
+          }
+        }
+      }
+    },
+    "教程": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tutorial"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "チュートリアル"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "教程"
+          }
+        }
+      }
+    },
+    "共 %lld 条 · 全部本地保存": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld notes · Saved on device"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全%lld件 · 端末内に保存"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "共 %lld 条 · 全部本地保存"
+          }
+        }
+      }
+    },
+    "手动创建": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manual note"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "手動メモ"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "手动创建"
+          }
+        }
+      }
+    },
+    "compose.previewTitleOnly %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Title: %@ · no source body yet"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "タイトル：%@　·　原文なし"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "标题：%@　·　暂无原文"
           }
         }
       }

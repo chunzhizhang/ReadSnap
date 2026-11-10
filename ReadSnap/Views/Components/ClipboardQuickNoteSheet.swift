@@ -165,6 +165,7 @@ struct ClipboardQuickNoteSheet: View {
             return
         }
         sourceText = raw
+        // 输入框展示当前语言文案；入库时再归一成哨兵「随手记」
         tag = String(localized: "clip.tagDefault")
     }
 
@@ -176,9 +177,22 @@ struct ClipboardQuickNoteSheet: View {
         }
         let title = titleDraft.trimmingCharacters(in: .whitespacesAndNewlines)
         var label = tag.trimmingCharacters(in: .whitespacesAndNewlines)
-        if label.isEmpty { label = String(localized: "clip.tagDefault") }
         if label.hasPrefix("#") { label = String(label.dropFirst()) }
+        if label.isEmpty || Self.isClipboardDefaultTag(label) {
+            label = "随手记"
+        }
         onSave(source, title.isEmpty ? nil : title, label)
+    }
+
+    /// 各语言下的默认速记标签都归一成中文哨兵
+    private static func isClipboardDefaultTag(_ label: String) -> Bool {
+        let known: Set<String> = [
+            "随手记",
+            "Quick note",
+            "クイックメモ",
+            String(localized: "clip.tagDefault"),
+        ]
+        return known.contains(label)
     }
 }
 

@@ -701,7 +701,7 @@
         <div class="list-head">
           <div>
             <h2>秒记书摘</h2>
-            <p id="list-sub">ReadSnap · 共 4 条 · 全部本地保存</p>
+            <p id="list-sub">共 4 条 · 全部本地保存</p>
           </div>
           <div style="display:flex; gap:8px; align-items:center; margin-bottom:2px;">
             <button class="compose-btn" onclick="openCompose()" title="新建纯文字笔记">＋</button>
@@ -759,7 +759,7 @@
         <textarea id="compose-input" placeholder="第一行会自动成为标题&#10;之后的正文原样保存，不做任何拆分" style="height:180px"></textarea>
         <div class="cap-split" id="compose-split"></div>
         <div class="cap-actions" style="margin-top:12px">
-          <input class="cap-input" id="compose-tag" placeholder="标签（默认 #随手记）" style="font-size:13px; min-height:42px">
+          <input class="cap-input" id="compose-tag" placeholder="标签（默认 #手动创建）" style="font-size:13px; min-height:42px">
         </div>
         <div class="save-row">
           <button class="btn primary" onclick="saveCompose()">保存</button>
@@ -1061,23 +1061,21 @@
       + '</div>';
   }
 
-  /* ===== 智能切分（v7.0 起只剩一个用途：纯文字新建的派生标题） =====
-     分享面板 / 剪贴板速记的输入框已经是单行选填「说明」，整框内容 = title，
-     不存在「首行标题 + 换行想法」的拆分，也就没有 note 模式。
-     粘贴 / 分享进来的原文永远一字不动，从不参与任何切分。 */
+  /* ===== 纯文字新建：首行标题，原文从第二行起 =====
+     分享 / 剪贴板原文一字不动；「随手记」只给剪贴板，新建默认「手动创建」。 */
   function smartSplit(raw) {
     const t = (raw || '').trim();
-    if (!t) return { title: '', thought: '' };
+    if (!t) return { title: '', body: '' };
     const nl = t.indexOf('\n');
-    const line = nl > -1 ? t.slice(0, nl).trim() : t;
-    const sent = line.match(/^([^。！？!?\.]*[。！？!?\.])/);
-    let title = (sent ? sent[1] : line).replace(/[。！？!?\.]$/, '');
+    let title = nl > -1 ? t.slice(0, nl).trim() : t;
+    let body = nl > -1 ? t.slice(nl + 1).trim() : '';
     if ([...title].length > 30) title = [...title].slice(0, 30).join('') + '…';
-    return { title: title, thought: '' };
+    return { title: title, body: body };
   }
   function splitPreviewHTML(s) {
     if (!s.title) return '<span class="empty">第一行会自动成为标题</span>';
-    return '标题：<b>' + esc(s.title) + '</b>　·　正文原样保存';
+    if (s.body) return '标题：<b>' + esc(s.title) + '</b>　·　原文从第二行起';
+    return '标题：<b>' + esc(s.title) + '</b>　·　暂无原文';
   }
 
   /* ===== 列表：月份吸顶分组 + 卡片 + 多选 ===== */
@@ -1106,7 +1104,7 @@
         + '</div>';
     });
     document.getElementById('card-list').innerHTML = html;
-    document.getElementById('list-sub').textContent = 'ReadSnap · 共 ' + notes.length + ' 条 · 全部本地保存';
+    document.getElementById('list-sub').textContent = '共 ' + notes.length + ' 条 · 全部本地保存';
     updateSelUI();
   }
   function updateSelUI(silent) {
@@ -1609,12 +1607,12 @@
     const v = document.getElementById('compose-input').value.trim();
     if (!v) return;
     const s = smartSplit(v);
-    const tagRaw = document.getElementById('compose-tag').value.trim() || '随手记';
+    const tagRaw = document.getElementById('compose-tag').value.trim() || '手动创建';
     const tag = tagRaw.startsWith('#') ? tagRaw.slice(1) : tagRaw;
     notes.unshift({
       id: Date.now(), title: s.title || '',
-      book: tag, src: '随手记', time: '2026年11月8日 21:59',
-      text: v, thoughts: []
+      book: tag, src: '手动创建', time: '2026年11月8日 21:59',
+      text: s.body || '', thoughts: []
     });
     renderList();
     closeCompose();
