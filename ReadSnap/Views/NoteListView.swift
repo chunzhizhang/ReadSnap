@@ -221,12 +221,16 @@ struct NoteListView: View {
         }
     }
 
+    /// 月份吸顶：左年月、右条数（与原型 .month-head 一致）
     private func monthHeader(_ title: String, count: Int) -> some View {
         HStack(alignment: .firstTextBaseline) {
-            Text(String(localized: "\(title) · \(count) 条"))
+            Text(title)
                 .font(AppTheme.sans(13, weight: .medium))
                 .foregroundStyle(AppTheme.inkSecondary)
-            Spacer()
+            Spacer(minLength: 8)
+            Text(String(localized: "list.monthCount \(count)"))
+                .font(AppTheme.sans(11))
+                .foregroundStyle(AppTheme.inkFaint)
         }
         .padding(.horizontal, 22)
         .padding(.top, 24)

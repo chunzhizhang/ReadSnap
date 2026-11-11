@@ -83,24 +83,56 @@ public final class Note {
         thoughts.sorted { $0.createdAt < $1.createdAt }
     }
 
-    /// 列表芯片：书名 / 来源 / 至多一个「截图」，去掉「未命名*」重复
-    public var displayTags: [String] {
+    /// 用户可编辑的归类标签（§5.10）；不含来源 App
+    public var userTags: [String] {
         var result: [String] = []
         for raw in tags {
             let t = raw.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !t.isEmpty, !Self.genericTagNames.contains(t) else { continue }
             if !result.contains(t) { result.append(t) }
         }
+        return result
+    }
+
+    /// 只读来源展示名；空或「未命名*」不展示。
+    /// 「截图」「选中文本」是合法来源哨兵，必须保留（扩展面板也会露出 #截图）。
+    public var displaySourceName: String? {
         let src = source.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !src.isEmpty, !Self.genericTagNames.contains(src), !result.contains(src) {
-            result.append(src)
-        }
-        if isScreenshot, !result.contains("截图") {
-            if result.isEmpty || result.count < 3 {
-                result.append("截图")
+        guard !src.isEmpty else { return nil }
+        let hidden: Set<String> = ["未命名", "未命名截图", "未命名摘录"]
+        guard !hidden.contains(src) else { return nil }
+        return src
+    }
+
+    /// 兼容旧调用：用户标签（最多 3 个）。列表/详情请改用 `userTags` + `displaySourceName`
+    public var displayTags: [String] {
+        Array(userTags.prefix(3))
+    }
+
+    /// 库内其他笔记用过的标签，按最近出现排序，排除本条已有
+    public static func recentTags(
+        excluding noteID: UUID,
+        currentTags: [String],
+        in context: ModelContext,
+        limit: Int = 24
+    ) -> [String] {
+        var descriptor = FetchDescriptor<Note>(
+            sortBy: [SortDescriptor(\.createdAt, order: .reverse)]
+        )
+        descriptor.fetchLimit = 80
+        let notes = (try? context.fetch(descriptor)) ?? []
+        let owned = Set(currentTags)
+        var seen: [String] = []
+        for n in notes where n.id != noteID {
+            for raw in n.tags {
+                let t = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !t.isEmpty, !Self.genericTagNames.contains(t) else { continue }
+                guard !owned.contains(t), !seen.contains(t) else { continue }
+                seen.append(t)
+                if seen.count >= limit { return seen }
             }
         }
-        return Array(result.prefix(3))
+        return seen
     }
 
     /// 用户明确写过的标题（详情页有则显示，无则跳过标题区）

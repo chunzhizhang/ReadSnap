@@ -38,8 +38,8 @@ App 名 **ReadSnap** 三语都不译。中文副名「秒记书摘」只出现�
 | `list.new` | 新建 | New note | 新規メモ |
 | `list.thoughts` | %d 条想法 | %d thoughts | 気づき %d件 |
 | `list.addThought` | 待补充想法 | Add a thought | 気づきを追加 |
-| `list.from` | 来自 %@ | From %@ | %@ より |
-| `list.screenshot` | 截图 | Screenshot | スクリーンショット |
+| `list.screenshot` | 截图（相机图标的无障碍标签） | Screenshot | スクリーンショット |
+| `detail.from` | 来自 %@ | From %@ | %@ より |
 | `list.empty` | 还没有书摘 | No excerpts yet | まだ抜粋がありません |
 
 > `%d thoughts` 要在 String Catalog 里开 plural：`1 thought` / `2 thoughts`。
@@ -68,6 +68,15 @@ App 名 **ReadSnap** 三语都不译。中文副名「秒记书摘」只出现�
 | `detail.composerHint` | 支持打字与键盘听写 | Type or use keyboard dictation | 入力も音声入力も可 |
 | `detail.save` | 保存 | Save | 保存 |
 | `detail.done` | 完成 | Done | 完了 |
+| `detail.tagClose` | 关闭 | Close | 閉じる |
+| `detail.tagAdd` | ＋ 标签 | ＋ Tag | ＋ タグ |
+| `detail.tagSheetTitle` | 标签 | Tags | タグ |
+| `detail.tagSheetSub` | 用来归类：书名、主题、任何你想要的分法 | For filing: book, topic, however you like | 分類用：書名、テーマ、好きな分け方で |
+| `detail.tagEmpty` | 还没有标签 · 加一个书名或主题，方便以后找 | No tags yet · Add a book or topic so you can find it later | タグなし · 書名やテーマを追加すると後で探しやすくなります |
+| `detail.tagInputPh` | 输入新标签，如书名… | New tag, e.g. a book title… | 新しいタグ（書名など）… |
+| `detail.tagAddBtn` | 添加 | Add | 追加 |
+| `detail.tagRecent` | 最近使用 | Recently used | 最近使ったタグ |
+| `detail.tagDeleteA11y` | 删除标签 %@ | Delete tag %@ | タグ %@ を削除 |
 | `detail.menu` | ⋯ | ⋯ | ⋯ |
 | `detail.menuEdit` | 编辑标题 | Edit title | タイトルを編集 |
 | `detail.menuShare` | 分享卡片 | Share card | カードを共有 |

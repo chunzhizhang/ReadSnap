@@ -19,6 +19,7 @@ struct NoteDetailView: View {
 
     @State private var showShotFullscreen = false
     @State private var showMoreMenu = false
+    @State private var showTagEditor = false
     @State private var isComposing = false
     @State private var composerDraft = ""
     @State private var editingThoughtID: UUID?
@@ -145,6 +146,14 @@ struct NoteDetailView: View {
                 showShotFullscreen = false
             }
         }
+        .sheet(isPresented: $showTagEditor) {
+            TagEditorSheet(note: note) {
+                showTagEditor = false
+            }
+            .presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible)
+            .presentationBackground(AppTheme.sheetBackground)
+        }
         .overlay {
             if showMoreMenu {
                 GeometryReader { geo in
@@ -244,6 +253,7 @@ struct NoteDetailView: View {
             && !isEditingTitle
             && !showMoreMenu
             && !showShotFullscreen
+            && !showTagEditor
     }
 
     // MARK: - Top
@@ -290,21 +300,58 @@ struct NoteDetailView: View {
         .padding(.top, 8)
     }
 
+    /// v7.3：可点标签 → 编辑器；来源 / 截图只读；末尾常驻「＋ 标签」
     private var tagsRow: some View {
-        HStack(spacing: 8) {
-            ForEach(Array(note.displayTags.enumerated()), id: \.offset) { _, tag in
-                ChipView(text: detailChipLabel(for: tag), style: .detail)
+        ChipFlowLayout(spacing: 6) {
+            ForEach(note.userTags, id: \.self) { tag in
+                Button {
+                    showTagEditor = true
+                } label: {
+                    Text("#\(L10n.displayTag(tag))")
+                        .font(AppTheme.sans(12))
+                        .foregroundStyle(AppTheme.chipInk)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 4)
+                        .background(AppTheme.detailChipFill, in: Capsule())
+                }
+                .buttonStyle(.plain)
             }
-            Spacer(minLength: 0)
-        }
-    }
 
-    private func detailChipLabel(for tag: String) -> String {
-        // 哨兵值用入库中文比对；展示文案再走本地化，避免英文化后误判成「来自 Screenshot」
-        if tag == "截图" || tag == "教程" || tag == "手动创建" || tag.hasPrefix("《") {
-            return "#\(L10n.displayTag(tag))"
+            if let src = note.displaySourceName, src != "截图" {
+                Text("# \(String(localized: "list.from \(L10n.displayTag(src))"))")
+                    .font(AppTheme.sans(12))
+                    .foregroundStyle(AppTheme.inkSecondary)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 4)
+                    .background(AppTheme.chipGrayFill, in: Capsule())
+            }
+
+            // 与扩展面板一致：截图笔记常驻只读 #截图
+            if note.isScreenshot {
+                Text("#\(L10n.displayTag("截图"))")
+                    .font(AppTheme.sans(12))
+                    .foregroundStyle(AppTheme.inkSecondary)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 4)
+                    .background(AppTheme.chipGrayFill, in: Capsule())
+            }
+
+            Button {
+                showTagEditor = true
+            } label: {
+                Text("detail.tagAdd")
+                    .font(AppTheme.sans(12))
+                    .foregroundStyle(Color(hex: 0xA98A2E))
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 4)
+                    .overlay(
+                        Capsule()
+                            .strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
+                            .foregroundStyle(Color(hex: 0xC9B88C))
+                    )
+            }
+            .buttonStyle(.plain)
         }
-        return "# \(String(localized: "list.from \(L10n.displayTag(tag))"))"
     }
 
     /// §5.3：字多则略缩字号，不截断存储

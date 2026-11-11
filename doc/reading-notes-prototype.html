@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>ReadSnap 秒记书摘 · 交互原型 v7.1</title>
+<title>ReadSnap 秒记书摘 · 交互原型 v7.3</title>
 <style>
   * { margin:0; padding:0; box-sizing:border-box; -webkit-font-smoothing:antialiased; }
   body {
@@ -94,7 +94,14 @@
     border-radius:16px; padding:16px 18px; cursor:pointer; transition:transform .12s; position:relative;
   }
   .note-card:active { transform:scale(.985); }
-  .note-card .meta { display:flex; align-items:center; gap:6px; margin-bottom:8px; flex-wrap:wrap; padding-right:30px; }
+  /* 标签行固定单行：标签过长时省略，来源与截图徽标不许被挤走（否则卡片高度会参差） */
+  .note-card .meta { display:flex; align-items:center; gap:6px; margin-bottom:8px; flex-wrap:nowrap; overflow:hidden; padding-right:30px; }
+  .note-card .meta .chip { flex-shrink:0; }
+  .note-card .meta .tag-chip {
+    flex-shrink:1; min-width:0; display:inline-block; line-height:19px;
+    overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  }
+  .note-card .meta .cam { width:11px; height:11px; margin-right:2px; stroke:#8E897C; fill:none; stroke-width:1.9; }
   .note-card .c-title {
     font-size:15px; font-weight:500; color:#2C2C2A; line-height:1.5; margin-bottom:5px; padding-right:28px;
     display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;
@@ -175,8 +182,45 @@
     background:rgba(255,255,255,.6); color:#633806; cursor:pointer;
     display:flex; align-items:center; justify-content:center; font-size:16px; line-height:1;
   }
-  .d-tags { margin-top:14px; }
-  .d-tags .chip { background:#F3E5BC; }
+  .d-tags { margin-top:14px; display:flex; flex-wrap:wrap; gap:6px; }
+  .d-tags .chip { background:#F3E5BC; cursor:pointer; }
+  /* 「＋ 标签」：虚线胶囊，标签行末尾常驻 */
+  .chip-add {
+    background:transparent !important; border:1px dashed #C9B88C; color:#A98A2E;
+    cursor:pointer; font-weight:400;
+  }
+  /* 编辑器里可删除的标签：标签右侧一个小 × */
+  .tag-chip-x {
+    display:inline-flex; align-items:center; justify-content:center;
+    width:15px; height:15px; margin-left:5px; margin-right:-4px; border-radius:50%;
+    background:rgba(133,79,11,.16); color:#854F0B; font-size:10px; line-height:1; cursor:pointer;
+  }
+
+  /* ===== 标签编辑器（v7.3） ===== */
+  .tag-sub { font-size:11px; color:#A9A69C; margin-top:3px; }
+  .tag-cur { display:flex; flex-wrap:wrap; gap:7px; margin:16px 0 4px; min-height:30px; }
+  .tag-cur .chip { background:#F3E5BC; font-size:12.5px; padding:6px 12px; }
+  .tag-cur .tag-empty { font-size:12px; color:#BFB7A3; padding:6px 0; }
+  .tag-input-row { display:flex; gap:8px; margin-top:12px; }
+  .tag-input-row input {
+    flex:1; border:0.5px solid #D3D1C7; border-radius:12px; background:#fff;
+    padding:11px 13px; font-family:inherit; font-size:14px; color:#3A3226; outline:none;
+  }
+  .tag-input-row input:focus { border-color:#854F0B; }
+  .tag-input-row button {
+    border:none; border-radius:12px; padding:0 18px; font-family:inherit; font-size:13.5px;
+    background:#E9DFC4; color:#633806; cursor:pointer; transition:opacity .15s;
+  }
+  .tag-input-row button:disabled { opacity:.4; cursor:default; }
+  .tag-sug-label { font-size:10px; letter-spacing:2px; color:#B49A5E; margin:18px 2px 8px; }
+  .tag-sug { display:flex; flex-wrap:wrap; gap:7px; }
+  .tag-sug .chip { background:#F1EFE8; color:#5F5E5A; font-size:12px; padding:6px 12px; cursor:pointer; }
+  .tag-sug .chip:active { background:#E7E3D6; }
+  .tag-done {
+    width:100%; margin-top:20px; border:none; border-radius:14px; padding:14px;
+    background:#2C2C2A; color:#FAEEDA; font-size:15px; font-family:inherit;
+    letter-spacing:.3px; cursor:pointer;
+  }
   .d-title {
     margin-top:16px; font-size:20px; font-weight:500; color:#2C2C2A; line-height:1.5;
     display:flex; align-items:flex-start; gap:8px;
@@ -636,7 +680,7 @@
 <body>
 
 <div class="proto-head">
-  <h1>ReadSnap 秒记书摘 · 交互原型 v7.2</h1>
+  <h1>ReadSnap 秒记书摘 · 交互原型 v7.3</h1>
   <p>V1.0 范围：列表（含多选批量删除）· 详情（含想法编辑态）· 分享面板 · 导出（含加载态）｜ 录入端只有一个选填单行框，想法留给详情页 ｜ 语音输入 = iOS 系统键盘听写 ｜ 桌面小组件为后续版本设计稿</p>
 </div>
 
@@ -748,6 +792,24 @@
         <div class="save-row">
           <button class="btn primary" onclick="saveCompose()">保存</button>
         </div>
+      </div>
+
+      <!-- ============ 标签编辑器（v7.3） ============ -->
+      <div class="sheet" id="tag-sheet">
+        <div class="cap-head" style="margin-bottom:4px">
+          <div><div class="cap-title">标签</div><div class="tag-sub">用来归类：书名、主题、任何你想要的分法</div></div>
+          <button class="cap-close" onclick="closeTagSheet()"><svg viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+        </div>
+        <div class="tag-cur" id="tag-cur"></div>
+        <div class="tag-input-row">
+          <input id="tag-input" placeholder="输入新标签，如书名…" spellcheck="false">
+          <button id="tag-add-btn" onclick="addTagFromInput()">添加</button>
+        </div>
+        <div id="tag-sug-wrap">
+          <div class="tag-sug-label">最近使用</div>
+          <div class="tag-sug" id="tag-sug"></div>
+        </div>
+        <button class="tag-done" onclick="closeTagSheet()">完成</button>
       </div>
 
     </div>
@@ -953,6 +1015,12 @@
   · 确认后立即退出多选、列表即时刷新，toast「已删除 N 条笔记」+「撤销」（4.2s）：撤销按<b>删除前整表快照</b>原样放回，顺序、条数一字不差<br>
   · 没有回收站页：V1.0 不做「最近删除」，靠确认框挡误触、靠撤销兜底；真机若要更稳，后续版本再考虑延迟落盘<br>
   · 全部删空时列表显示空态「还没有书摘 · 分享一段文字来开始」<br><br>
+  <b>v7.3 标签可编辑：采集时的推断只是初值，归类由用户说了算</b><br>
+  · 动机：采集时自动推断的标签（书名 / 来源）只是「尽力猜」，猜不到书名、或用户想换一种分法（按主题、按项目）时，之前没有任何入口改它——标签会一路错到导出<br>
+  · 数据结构落地：<code>book</code> 字段废除，统一进 <code>tags: [String]</code> 数组；<code>src</code>（来自哪个 App）是客观事实，保持只读、不进编辑器<br>
+  · 详情页标签行：标签点击或点末尾常驻的虚线「＋ 标签」→ 半屏标签编辑器；列表卡片显示第一个标签，无标签时不显示（不拿「未分类」占位）<br>
+  · 编辑器：现有标签带 ✕ 直接删（删了立即生效，详情页在编辑器底下同步刷新）；输入框 + 「添加」（回车同效）；下方「最近使用」列出其他笔记用过的标签，点一下即加——书名打一次就够了，第二条不用再敲<br>
+  · 不做（V1.0）：全局重命名标签（改一本「书名」要遍历所有笔记，等真有这需求再说）、按标签筛选列表、标签排序管理页<br><br>
   <b>v7.2 移除「进 App 检测剪贴板」速记：自动弹窗打扰大于收益</b><br>
   · 实际用下来问题很明显：iOS 16+ 读一次剪贴板就弹一次系统「允许粘贴」，加上 App 自己的速记面板，<b>每次打开 App 都可能被弹两次</b>——对一个「打开就看列表」的工具来说，这比「少一种录入方式」烦得多<br>
   · 真机还有固定开销：App 冷启动后 <code>UIPasteboard.hasStrings</code> 只能判断「有没有」，内容合不合格要等用户点完「允许」才知道；弹窗为不合格内容（验证码、网址）白白出现，体验更差<br>
@@ -974,7 +1042,7 @@
   const notes = [
     {
       id: 1, title: '舒适区边缘的刻意练习',
-      book: '《认知觉醒》', src: '番茄小说', time: '2026年11月8日 22:00',
+      tags: ['《认知觉醒》'], src: '番茄小说', time: '2026年11月8日 22:00',
       image: true,
       ocr: '真正的成长不是焦虑地追赶，而是舒适区边缘的刻意练习。每一次把知识转化为行动，神经元之间的连接才会真正建立。',
       thoughts: [
@@ -984,7 +1052,7 @@
     },
     {
       id: 2, title: '把自己产品化',
-      book: '《纳瓦尔宝典》', src: '微信读书', time: '2026年11月7日 08:30',
+      tags: ['《纳瓦尔宝典》'], src: '微信读书', time: '2026年11月7日 08:30',
       text: '把自己产品化：找到独属于你的知识、热情和责任感的交集，然后放大它。',
       thoughts: [
         { type: 'keyboard', text: '“产品化” = 代码 + 媒体，边际成本为零的杠杆，跟现在的公众号实验正好对上。', src: '键盘输入 · 11月7日 08:41' }
@@ -992,7 +1060,7 @@
     },
     {
       id: 3, title: '人类历史是无数偶然的洪流',
-      book: '《三体》', src: '截图', time: '2026年11月6日 21:15',
+      tags: ['《三体》'], src: '截图', time: '2026年11月6日 21:15',
       image: true,
       shotTitle: '番茄小说 · 三体 · 第二章',
       shotText: '“是的，整个人类历史也是偶然，从石器时代到今天，都没什么必然性，无数偶然汇成的洪流造就了眼前的一切。人类文明的命运，就悬在一次次的偶然之上。”汪淼没有说话。他想起自己昨夜的梦，梦里那些排列成阵的无限延伸的线条。',
@@ -1001,7 +1069,7 @@
     },
     {
       id: 4, title: '土地金融：把未来收益贴现到今天',
-      book: '《置身事内》', src: '微信读书', time: '2026年10月30日 09:12',
+      tags: ['《置身事内》'], src: '微信读书', time: '2026年10月30日 09:12',
       text: '土地金融的本质，是把未来的土地收益贴现到今天，用于当期的城市化和工业投资。',
       thoughts: [
         { type: 'keyboard', text: '地方政府扩张的逻辑听懂了，回头把第二章的城投债部分再读一遍。', src: '键盘听写 · 10月30日 09:20' }
@@ -1064,15 +1132,17 @@
         lastMonth = m;
       }
       const excerpt = n.thoughts.length ? n.thoughts[n.thoughts.length - 1].text : (n.text || n.ocr || '');
-      const badge = n.image ? '<span class="chip gray" style="font-size:10px;margin-right:0">截图</span>' : '';
+      /* 标签行只放两枚 chip：标签 + 来源；截图状态收成来源 chip 里的一个小相机图标，避免第三枚 chip 挤爆宽度 */
+      const cam = n.image ? '<svg class="cam" viewBox="0 0 24 24"><path d="M3 8.5h4l1.5-2h7L17 8.5h4v11H3z"/><circle cx="12" cy="14" r="3"/></svg>' : '';
       const th = n.thoughts.length
         ? n.thoughts.length + ' 条想法'
         : '<span class="todo">待补充想法</span>';
       const picked = selected.has(n.id) ? ' picked' : '';
       const longTitle = [...displayTitle(n)].length > 34 ? ' long' : '';
+      const tag0 = (n.tags && n.tags[0]) ? '<span class="chip tag-chip">#' + esc(n.tags[0]) + '</span>' : '';
       html += '<div class="note-card' + picked + longTitle + '" onclick="cardClick(' + n.id + ')">'
         + '<div class="card-check"><svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg></div>'
-        + '<div class="meta"><span class="chip">#' + esc(n.book) + '</span><span class="chip gray"># 来自 ' + esc(n.src) + '</span>' + badge + '</div>'
+        + '<div class="meta">' + tag0 + '<span class="chip gray">' + cam + esc(n.src) + '</span></div>'
         + '<div class="c-title">' + esc(displayTitle(n)) + '</div>'
         + '<div class="excerpt">' + esc(excerpt) + '</div>'
         + '<div class="foot"><span>' + esc(n.time) + '</span><span>' + th + '</span></div>'
@@ -1281,7 +1351,11 @@
       '<div class="d-top"><button class="back-btn" onclick="go(\'list\')"><svg class="icon" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>'
       + '<div style="display:flex; align-items:center; gap:10px"><div class="d-time" style="text-align:right">' + esc(n.time) + '</div>'
       + '<button class="more-btn" onclick="noteMenu()">⋯</button></div></div>'
-      + '<div class="d-tags"><span class="chip">#' + esc(n.book) + '</span><span class="chip"># 来自' + esc(n.src) + '</span></div>'
+      + '<div class="d-tags">'
+      + (n.tags || []).map(t => '<span class="chip" onclick="openTagSheet()">#' + esc(t) + '</span>').join('')
+      + '<span class="chip gray" style="cursor:default"># 来自' + esc(n.src) + '</span>'
+      + '<span class="chip chip-add" onclick="openTagSheet()">＋ 标签</span>'
+      + '</div>'
       + (n.title ? '<div class="d-title' + ([...n.title].length > 48 ? ' t-xlong' : ([...n.title].length > 24 ? ' t-long' : '')) + '">' + esc(n.title) + '</div>' : '')
       + src
       + '<div class="divider"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M9 18h6"/><path d="M10 21h4"/><path d="M12 3a6 6 0 0 1 4 10c-.7.6-1 1.3-1 2h-6c0-.7-.3-1.4-1-2a6 6 0 0 1 4-10z"/></svg></div>'
@@ -1428,6 +1502,62 @@
     }, { once: true });
   }
   function noteMenu() { alert('编辑标题 / 分享卡片 / 导出本条 / 删除这条笔记'); }
+
+  /* ===== 标签编辑（v7.3）：详情页标签行 → 半屏编辑器，增 / 删 / 最近使用 ===== */
+  function openTagSheet() {
+    renderTagSheet();
+    updateTagAddBtn();
+    document.getElementById('tag-sheet').style.display = 'block';
+  }
+  function closeTagSheet() { document.getElementById('tag-sheet').style.display = 'none'; }
+  function renderTagSheet() {
+    const n = currentNote;
+    const cur = (n.tags && n.tags.length)
+      ? n.tags.map((t, i) =>
+          '<span class="chip">#' + esc(t)
+          + '<span class="tag-chip-x" onclick="removeTagAt(' + i + ')">✕</span></span>').join('')
+      : '<span class="tag-empty">还没有标签 · 加一个书名或主题，方便以后找</span>';
+    document.getElementById('tag-cur').innerHTML = cur;
+    /* 最近使用：其他笔记用过的标签，排除本条已有的，按最近出现排序 */
+    const used = [];
+    notes.forEach(x => {
+      if (x.id === n.id) return;
+      (x.tags || []).forEach(t => {
+        if (t && !used.includes(t) && !(n.tags || []).includes(t)) used.push(t);
+      });
+    });
+    document.getElementById('tag-sug-wrap').style.display = used.length ? 'block' : 'none';
+    document.getElementById('tag-sug').innerHTML =
+      used.map(t => '<span class="chip" data-t="' + esc(t) + '" onclick="addTag(this.dataset.t)">#' + esc(t) + '</span>').join('');
+  }
+  function addTag(raw) {
+    const t = String(raw || '').trim().replace(/^#/, '');
+    if (!t || !currentNote) return;
+    if (!currentNote.tags) currentNote.tags = [];
+    if (currentNote.tags.includes(t)) { document.getElementById('tag-input').value = ''; updateTagAddBtn(); return; }
+    currentNote.tags.push(t);
+    document.getElementById('tag-input').value = '';
+    updateTagAddBtn();
+    renderTagSheet();
+    renderDetail(currentNote);     // 编辑器开着也能看到详情页标签行实时变化
+  }
+  function addTagFromInput() {
+    addTag(document.getElementById('tag-input').value);
+    document.getElementById('tag-input').focus();
+  }
+  function removeTagAt(i) {
+    currentNote.tags.splice(i, 1);
+    renderTagSheet();
+    renderDetail(currentNote);
+  }
+  function updateTagAddBtn() {
+    document.getElementById('tag-add-btn').disabled = !document.getElementById('tag-input').value.trim();
+  }
+  document.getElementById('tag-input').addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); addTagFromInput(); }
+  });
+  document.getElementById('tag-input').addEventListener('input', updateTagAddBtn);
+
   function openShot(id) { document.getElementById('shot-overlay').style.display = 'flex'; }
   function closeOverlay() { document.getElementById('shot-overlay').style.display = 'none'; }
 
@@ -1437,19 +1567,19 @@
       thumb: '“是的，整个人类历史也是偶然，<em>无数偶然汇成的洪流</em>造就了眼前的一切。人类文明的命运，就悬在一次次的偶然之上。”',
       ocr: '整个人类历史也是偶然，无数偶然汇成的洪流造就了眼前的一切。人类文明的命运，就悬在一次次的偶然之上。',
       tags: ['#《三体》', '# 来自 番茄小说'],
-      note: { book: '《三体》', src: '截图', image: true, shotTitle: '番茄小说 · 三体 · 第二章', shotText: '“是的，整个人类历史也是偶然，无数偶然汇成的洪流造就了眼前的一切。”' }
+      note: { tags: ['《三体》'], src: '截图', image: true, shotTitle: '番茄小说 · 三体 · 第二章', shotText: '“是的，整个人类历史也是偶然，无数偶然汇成的洪流造就了眼前的一切。”' }
     },
     text: {
       thumb: null,
       ocr: '把自己产品化：找到独属于你的知识、热情和责任感的交集，然后放大它。财富的杠杆是代码和媒体，它们是不需要许可的杠杆。',
       tags: ['#《纳瓦尔宝典》', '# 来自 微信读书'],
-      note: { book: '《纳瓦尔宝典》', src: '微信读书', text: '把自己产品化：找到独属于你的知识、热情和责任感的交集，然后放大它。财富的杠杆是代码和媒体，它们是不需要许可的杠杆，边际成本为零。' }
+      note: { tags: ['《纳瓦尔宝典》'], src: '微信读书', text: '把自己产品化：找到独属于你的知识、热情和责任感的交集，然后放大它。财富的杠杆是代码和媒体，它们是不需要许可的杠杆，边际成本为零。' }
     },
     clip: {
       thumb: null,
       ocr: '真正的成长不是焦虑地追赶，而是舒适区边缘的刻意练习。',
       tags: ['#《认知觉醒》', '# 来自 番茄小说'],
-      note: { book: '《认知觉醒》', src: '剪贴板', text: '真正的成长不是焦虑地追赶，而是舒适区边缘的刻意练习。' }
+      note: { tags: ['《认知觉醒》'], src: '剪贴板', text: '真正的成长不是焦虑地追赶，而是舒适区边缘的刻意练习。' }
     }
   };
   let capMode = 'shot';
@@ -1526,7 +1656,7 @@
     const tag = tagRaw.startsWith('#') ? tagRaw.slice(1) : tagRaw;
     notes.unshift({
       id: Date.now(), title: s.title || '',
-      book: tag, src: '随手记', time: '2026年11月8日 21:59',
+      tags: [tag], src: '随手记', time: '2026年11月8日 21:59',
       text: v, thoughts: []
     });
     renderList();

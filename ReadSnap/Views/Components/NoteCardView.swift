@@ -15,14 +15,38 @@ struct NoteCardView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if !note.displayTags.isEmpty {
-                ChipFlowLayout(spacing: 6) {
-                    ForEach(Array(note.displayTags.enumerated()), id: \.offset) { index, tag in
-                        ChipView(
-                            text: chipLabel(for: tag),
-                            style: style(for: tag, index: index)
-                        )
+            // v7.3：单行「首个标签 + 来源」；无标签不占位，来源照常
+            if note.userTags.first != nil || note.displaySourceName != nil || note.isScreenshot {
+                HStack(spacing: 6) {
+                    if let tag = note.userTags.first {
+                        Text("#\(L10n.displayTag(tag))")
+                            .font(AppTheme.sans(12))
+                            .foregroundStyle(AppTheme.chipInk)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 4)
+                            .background(AppTheme.chipFill, in: Capsule())
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                            .layoutPriority(0)
                     }
+                    if note.displaySourceName != nil || note.isScreenshot {
+                        HStack(spacing: 4) {
+                            if note.isScreenshot {
+                                Image(systemName: "camera.fill")
+                                    .font(.system(size: 11))
+                                    .accessibilityLabel(Text("截图"))
+                            }
+                            Text(L10n.displayTag(note.displaySourceName ?? "截图"))
+                                .lineLimit(1)
+                        }
+                        .font(AppTheme.sans(12))
+                        .foregroundStyle(AppTheme.inkSecondary)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 4)
+                        .background(AppTheme.chipGrayFill, in: Capsule())
+                        .layoutPriority(1)
+                    }
+                    Spacer(minLength: 0)
                 }
                 .padding(.trailing, isSelecting ? 30 : 0)
                 .padding(.bottom, 8)
@@ -90,21 +114,6 @@ struct NoteCardView: View {
         .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
-    private func style(for tag: String, index: Int) -> ChipView.Style {
-        if tag == "截图" { return .badge }
-        if tag.hasPrefix("《") { return .book }
-        if index == 0 { return .book }
-        return .source
-    }
-
-    /// 原型：`#《书名》` / `# 来自 来源` / `#截图`（哨兵用中文比对，展示再本地化）
-    private func chipLabel(for tag: String) -> String {
-        if tag == "截图" || tag == "教程" || tag == "手动创建" || tag.hasPrefix("《") {
-            return "#\(L10n.displayTag(tag))"
-        }
-        return "# \(String(localized: "list.from \(L10n.displayTag(tag))"))"
-    }
-
     private var thoughtLabel: String {
         let count = note.thoughts.count
         return count > 0
@@ -126,47 +135,5 @@ struct NoteCardView: View {
                     .foregroundStyle(AppTheme.cream)
             }
         }
-    }
-}
-
-private struct ChipFlowLayout: Layout {
-    var spacing: CGFloat = 6
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        arrange(proposal: proposal, subviews: subviews).size
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let result = arrange(proposal: proposal, subviews: subviews)
-        for (index, frame) in result.frames.enumerated() {
-            subviews[index].place(
-                at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY),
-                proposal: ProposedViewSize(frame.size)
-            )
-        }
-    }
-
-    private func arrange(proposal: ProposedViewSize, subviews: Subviews) -> (size: CGSize, frames: [CGRect]) {
-        let maxWidth = proposal.width ?? .infinity
-        var frames: [CGRect] = []
-        var x: CGFloat = 0
-        var y: CGFloat = 0
-        var rowHeight: CGFloat = 0
-        var maxX: CGFloat = 0
-
-        for subview in subviews {
-            let size = subview.sizeThatFits(.unspecified)
-            if x + size.width > maxWidth, x > 0 {
-                x = 0
-                y += rowHeight + spacing
-                rowHeight = 0
-            }
-            frames.append(CGRect(origin: CGPoint(x: x, y: y), size: size))
-            rowHeight = max(rowHeight, size.height)
-            x += size.width + spacing
-            maxX = max(maxX, x - spacing)
-        }
-
-        return (CGSize(width: maxX, height: y + rowHeight), frames)
     }
 }

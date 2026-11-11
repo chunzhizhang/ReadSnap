@@ -79,9 +79,9 @@ enum NoteExporter {
         let title = note.title?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
             ?? note.displayTitle.nilIfEmpty
             ?? String(localized: "未命名")
-        let tags = note.displayTags.isEmpty
+        let tags = note.userTags.isEmpty
             ? "—"
-            : note.displayTags.map { "#\(L10n.displayTag($0))" }.joined(separator: " ")
+            : note.userTags.map { "#\(L10n.displayTag($0))" }.joined(separator: " ")
         let time = DateFormatters.noteCard.string(from: note.createdAt)
         let shotLabel = String(localized: "截图")
 
@@ -122,9 +122,9 @@ enum NoteExporter {
         let title = (note.title?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
             ?? note.displayTitle.nilIfEmpty
             ?? String(localized: "未命名")).htmlEscaped
-        let tags = note.displayTags.isEmpty
+        let tags = note.userTags.isEmpty
             ? "—"
-            : note.displayTags.map { "#\(L10n.displayTag($0))" }.joined(separator: " ")
+            : note.userTags.map { "#\(L10n.displayTag($0))" }.joined(separator: " ")
         let time = DateFormatters.noteCard.string(from: note.createdAt)
         let source = L10n.displayTag(note.source).htmlEscaped
         let shotLabel = String(localized: "截图")
@@ -315,7 +315,7 @@ enum NoteExporter {
             color: UIColor(red: 0x2C / 255, green: 0x2C / 255, blue: 0x2A / 255, alpha: 1)
         )
 
-        let tags = note.displayTags.map { "#\($0)" }.joined(separator: " ")
+        let tags = note.userTags.map { "#\($0)" }.joined(separator: " ")
         let meta = "\(tags.isEmpty ? "" : tags + " · ")\(DateFormatters.noteCard.string(from: note.createdAt))"
         y = drawText(
             meta,
