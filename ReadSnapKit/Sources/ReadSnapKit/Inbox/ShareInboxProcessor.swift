@@ -68,12 +68,20 @@ public enum ShareInboxProcessor {
                 isImage: true
             )
 
+            // suggestedName 清洗标签优先；没有则只靠 OCR 书名 / 来源 chip 兜底
+            var tags = inferred.tags
+            if let suggested = item.suggestedTag?.trimmingCharacters(in: .whitespacesAndNewlines),
+               !suggested.isEmpty,
+               !tags.contains(suggested) {
+                tags.insert(suggested, at: 0)
+            }
+
             note = Note(
                 createdAt: item.createdAt,
                 title: item.title,
                 sourceText: ocrText.isEmpty ? nil : ocrText,
                 imagePath: permanentPath,
-                tags: inferred.tags,
+                tags: tags,
                 source: inferred.sourceName
             )
             context.insert(note)

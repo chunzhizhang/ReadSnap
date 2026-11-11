@@ -17,7 +17,7 @@ final class ShareViewController: UIViewController {
     private enum PendingPayload {
         case loading
         case text(String, host: String?)
-        case image(Data, ext: String, thumb: UIImage, host: String?)
+        case image(Data, ext: String, thumb: UIImage, host: String?, suggestedTag: String?)
         case failed(String)
     }
 
@@ -133,7 +133,7 @@ final class ShareViewController: UIViewController {
         case .loading: preview = .loading
         case .failed(let message): preview = .failed(message)
         case .text(let text, _): preview = .text(text)
-        case .image(_, _, let thumb, _): preview = .image(thumb)
+        case .image(_, _, let thumb, _, _): preview = .image(thumb)
         }
 
         return SharePanelView(
@@ -151,7 +151,7 @@ final class ShareViewController: UIViewController {
         )
     }
 
-    /// 对齐原型：`#《书名》` `# 来自 宿主` `#截图`（截图分享暂无 OCR，书名待主 App 补）
+    /// `#suggestedName`（优先）/ `#《书名》` + `# 来自 宿主` + `#截图`；无 suggestedName 时退回来源 chip
     private func inferredDisplayTags() -> [String] {
         switch payload {
         case .text(let text, let host):
@@ -162,8 +162,16 @@ final class ShareViewController: UIViewController {
                 sourceName: source,
                 isImage: false
             )
-        case .image(_, _, _, let host):
+        case .image(_, _, _, let host, let suggestedTag):
             let source = ShareTagInference.resolveSourceName(hostAppName: host, isImage: true)
+            // suggestedName 优先；没有时才用「来自 Safari」等来源 chip 兜底
+            if let suggestedTag, !suggestedTag.isEmpty {
+                return ShareTagInference.displayChipLabels(
+                    bookTitle: suggestedTag,
+                    sourceName: "截图",
+                    isImage: true
+                )
+            }
             return ShareTagInference.displayChipLabels(
                 bookTitle: nil,
                 sourceName: source,
@@ -200,7 +208,16 @@ final class ShareViewController: UIViewController {
                         let thumb = downsample(data: loaded.data, maxPixel: 160)
                             ?? UIImage(systemName: "photo")
                             ?? UIImage()
-                        payload = .image(loaded.data, ext: loaded.ext, thumb: thumb, host: hostName)
+                        let suggestedTag = ShareTagInference.tagFromSuggestedName(
+                            suggestedName(for: provider, item: item)
+                        )
+                        payload = .image(
+                            loaded.data,
+                            ext: loaded.ext,
+                            thumb: thumb,
+                            host: hostName,
+                            suggestedTag: suggestedTag
+                        )
                         await MainActor.run { render() }
                         return
                     }
@@ -299,6 +316,22 @@ final class ShareViewController: UIViewController {
         return nil
     }
 
+    /// 优先 `NSItemProvider.suggestedName`；部分宿主会把标题放在 extension item 上
+    private func suggestedName(for provider: NSItemProvider, item: NSExtensionItem) -> String? {
+        if let name = provider.suggestedName?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !name.isEmpty {
+            return name
+        }
+        if let content = item.attributedContentText?.string
+            .trimmingCharacters(in: .whitespacesAndNewlines),
+           !content.isEmpty {
+            // 长正文不当文件名；只取首行短标题
+            let first = content.split(whereSeparator: \.isNewline).first.map(String.init) ?? content
+            if first.count <= 80 { return first }
+        }
+        return nil
+    }
+
     // MARK: - Save
 
     private func finish() {
@@ -320,13 +353,14 @@ final class ShareViewController: UIViewController {
                     title: titleOrNil,
                     userThought: nil
                 )
-            case .image(let data, let ext, _, let host):
+            case .image(let data, let ext, _, let host, let suggestedTag):
                 _ = try ShareInbox.enqueueImageData(
                     data,
                     fileExtension: ext,
                     hostAppName: host,
                     title: titleOrNil,
-                    userThought: nil
+                    userThought: nil,
+                    suggestedTag: suggestedTag
                 )
             default:
                 isBusy = false

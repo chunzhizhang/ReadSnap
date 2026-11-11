@@ -13,9 +13,11 @@ public struct ShareInboxItem: Codable, Identifiable, Equatable, Sendable {
     public let text: String?
     public let imageRelativePath: String?
     public let hostAppName: String?
-    /// 智能切分后的标题（有回车取首行；无回车则全文）
+    /// 面板选填说明 → title
     public let title: String?
     public let userThought: String?
+    /// 图片分享 `suggestedName` 清洗后的自动标签（无 #）
+    public let suggestedTag: String?
 
     public init(
         id: UUID = UUID(),
@@ -25,7 +27,8 @@ public struct ShareInboxItem: Codable, Identifiable, Equatable, Sendable {
         imageRelativePath: String? = nil,
         hostAppName: String? = nil,
         title: String? = nil,
-        userThought: String? = nil
+        userThought: String? = nil,
+        suggestedTag: String? = nil
     ) {
         self.id = id
         self.createdAt = createdAt
@@ -35,11 +38,12 @@ public struct ShareInboxItem: Codable, Identifiable, Equatable, Sendable {
         self.hostAppName = hostAppName
         self.title = title
         self.userThought = userThought
+        self.suggestedTag = suggestedTag
     }
 
     enum CodingKeys: String, CodingKey {
         case id, createdAt, kind, text, imageRelativePath
-        case hostAppName, title, userThought
+        case hostAppName, title, userThought, suggestedTag
     }
 
     public init(from decoder: Decoder) throws {
@@ -52,6 +56,7 @@ public struct ShareInboxItem: Codable, Identifiable, Equatable, Sendable {
         hostAppName = try c.decodeIfPresent(String.self, forKey: .hostAppName)
         title = try c.decodeIfPresent(String.self, forKey: .title)
         userThought = try c.decodeIfPresent(String.self, forKey: .userThought)
+        suggestedTag = try c.decodeIfPresent(String.self, forKey: .suggestedTag)
     }
 }
 
@@ -102,7 +107,8 @@ public enum ShareInbox {
         fileExtension: String = "jpg",
         hostAppName: String?,
         title: String? = nil,
-        userThought: String? = nil
+        userThought: String? = nil,
+        suggestedTag: String? = nil
     ) throws -> UUID {
         guard let dir = AppGroup.inboxDirectory else {
             appendDebug("enqueue image FAILED: no App Group container")
@@ -117,10 +123,11 @@ public enum ShareInbox {
             imageRelativePath: "ShareInbox/\(name)",
             hostAppName: hostAppName,
             title: normalized(title),
-            userThought: normalized(userThought)
+            userThought: normalized(userThought),
+            suggestedTag: normalized(suggestedTag)
         )
         try append(item)
-        appendDebug("enqueue image id=\(item.id)")
+        appendDebug("enqueue image id=\(item.id) tag=\(item.suggestedTag ?? "nil")")
         return item.id
     }
 
