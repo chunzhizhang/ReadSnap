@@ -903,7 +903,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld"
+            "value" : "%lld notes"
           }
         },
         "ja" : {
@@ -915,7 +915,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld 条"
+            "value" : "%lld条"
           }
         }
       }

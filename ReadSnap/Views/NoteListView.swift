@@ -33,21 +33,18 @@ struct NoteListView: View {
                 AppTheme.listBackground.ignoresSafeArea()
 
                 ScrollView {
-                    LazyVStack(spacing: 0, pinnedViews: [.sectionHeaders]) {
+                    LazyVStack(spacing: 0) {
                         header
                             .padding(.horizontal, 22)
                             .padding(.top, 8)
                             .padding(.bottom, 6)
 
                         ForEach(monthGroups, id: \.key) { group in
-                            Section {
-                                ForEach(group.notes, id: \.id) { note in
-                                    cardRow(note)
-                                        .padding(.horizontal, 18)
-                                        .padding(.vertical, 5)
-                                }
-                            } header: {
-                                monthHeader(group.key, count: group.notes.count)
+                            monthHeader(group.key, count: group.notes.count)
+                            ForEach(group.notes, id: \.id) { note in
+                                cardRow(note)
+                                    .padding(.horizontal, 18)
+                                    .padding(.vertical, 5)
                             }
                         }
 
@@ -221,7 +218,7 @@ struct NoteListView: View {
         }
     }
 
-    /// 月份吸顶：左年月、右条数（与原型 .month-head 一致）
+    /// 月份分区头：固定在该月笔记起始处（随列表滚动，不吸顶）
     private func monthHeader(_ title: String, count: Int) -> some View {
         HStack(alignment: .firstTextBaseline) {
             Text(title)
@@ -235,8 +232,7 @@ struct NoteListView: View {
         .padding(.horizontal, 22)
         .padding(.top, 24)
         .padding(.bottom, 6)
-        .frame(maxWidth: .infinity)
-        .background(AppTheme.listBackground.opacity(0.96))
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     // MARK: - Card
