@@ -31,8 +31,8 @@ public extension String {
                 paragraphs.append(current)
                 current = line
             } else {
-                // 软折行：直接拼接成完整句子/段落
-                current += line
+                // 软折行：中文直接粘；英文词间补空格（含行末连字符折行）
+                current = Self.joinSoftWrapped(current, line)
             }
         }
         if !current.isEmpty {
@@ -82,6 +82,38 @@ public extension String {
         return sentenceTerminators.contains(last)
     }
 
+    /// 合并 OCR 软折行：`My`+`feelings` → `My feelings`；中文仍无空格粘连。
+    private static func joinSoftWrapped(_ left: String, _ right: String) -> String {
+        // 英文行末连字符折行：feel- + ings → feelings
+        if let last = left.last, Self.lineEndHyphens.contains(last),
+           left.count >= 2,
+           left.dropLast().last?.isLetter == true,
+           right.first?.isLetter == true {
+            return String(left.dropLast()) + right
+        }
+
+        if let a = left.last, let b = right.first, needsInterWordSpace(a, b) {
+            return left + " " + right
+        }
+        return left + right
+    }
+
+    private static let lineEndHyphens: Set<Character> = ["-", "‐", "‑", "‒"]
+
+    private static func needsInterWordSpace(_ a: Character, _ b: Character) -> Bool {
+        if isLatinTokenChar(a), isLatinTokenChar(b) { return true }
+        // `do.` + `My` → `do. My`（英文句号不在 sentenceTerminators 里，走软折行）
+        let trailingPunct: Set<Character> = [
+            ".", ",", ";", ":", "!", "?", ")", "]", "\"", "'", "\u{2019}", "\u{201D}",
+        ]
+        if trailingPunct.contains(a), isLatinTokenChar(b) || b.isNumber { return true }
+        return false
+    }
+
+    private static func isLatinTokenChar(_ c: Character) -> Bool {
+        c.isASCII && (c.isLetter || c.isNumber)
+    }
+
     private static func isJunkOCRLine(_ s: String) -> Bool {
         // 第X章 / 章节标题行
         if s.range(of: #"第\s*\d+\s*章"#, options: .regularExpression) != nil { return true }
@@ -98,9 +130,11 @@ public extension String {
         // 单独成行的气泡数字 / 误读字（1、14、回、同…）
         if s.range(of: #"^\d{1,3}$"#, options: .regularExpression) != nil { return true }
         if isBubbleConfusableToken(s) { return true }
-        // 过短且无汉字
+        // 过短噪音：无汉字且无拉丁字母（避免误删英文短行如 "My" / "I"）
         let han = s.unicodeScalars.filter { (0x4E00...0x9FFF).contains($0.value) }.count
-        if han == 0, s.count <= 8 { return true }
+        if han == 0, !s.contains(where: { $0.isASCII && $0.isLetter }), s.count <= 8 {
+            return true
+        }
         return false
     }
 
