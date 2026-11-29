@@ -19,9 +19,14 @@ public enum LicenseGate {
     public static let trialDays = 7
     public static let productID = "chriszhang.ReadSnap.fullVersion"
 
+    /// 首个「免费下载 + 试用 + IAP」版本的 `CFBundleVersion`（iOS 上 `AppTransaction.originalAppVersion` 对应 build）
+    /// 原先付费下载的用户：originalAppVersion < 此值 → 自动视为高级版
+    public static let freemiumSinceBuild = "5"
+
     private static let trialStartedAtKey = "license.trialStartedAt"
     private static let premiumUnlockedKey = "license.premiumUnlocked"
     private static let premiumPurchasedAtKey = "license.premiumPurchasedAt"
+    private static let legacyPaidUnlockKey = "license.legacyPaidUnlock"
     private static let cachedNoteCountKey = "license.cachedNoteCount"
     private static let pendingPaywallKey = "license.pendingPaywallWhy"
 
@@ -49,11 +54,12 @@ public enum LicenseGate {
         AppGroup.sharedDefaults.set(unlocked, forKey: premiumUnlockedKey)
         if !unlocked {
             AppGroup.sharedDefaults.removeObject(forKey: premiumPurchasedAtKey)
+            AppGroup.sharedDefaults.set(false, forKey: legacyPaidUnlockKey)
         }
         AppGroup.sharedDefaults.synchronize()
     }
 
-    /// 买断成交时间（StoreKit `purchaseDate`）；未记录则为 nil
+    /// 买断成交时间（StoreKit `purchaseDate` / 付费下载的 originalPurchaseDate）；未记录则为 nil
     public static var premiumPurchasedAt: Date? {
         let raw = AppGroup.sharedDefaults.double(forKey: premiumPurchasedAtKey)
         guard raw > 0 else { return nil }
@@ -67,6 +73,21 @@ public enum LicenseGate {
             AppGroup.sharedDefaults.removeObject(forKey: premiumPurchasedAtKey)
         }
         AppGroup.sharedDefaults.synchronize()
+    }
+
+    /// 因「付费下载时代」购入 App 而解锁（非 IAP）
+    public static var isLegacyPaidUnlock: Bool {
+        AppGroup.sharedDefaults.bool(forKey: legacyPaidUnlockKey)
+    }
+
+    public static func setLegacyPaidUnlock(_ unlocked: Bool) {
+        AppGroup.sharedDefaults.set(unlocked, forKey: legacyPaidUnlockKey)
+        AppGroup.sharedDefaults.synchronize()
+    }
+
+    /// iOS：`originalAppVersion` 是购入时的 CFBundleVersion；小于 freemiumSinceBuild 即为老付费用户
+    public static func isLegacyPaidAppVersion(_ originalAppVersion: String) -> Bool {
+        originalAppVersion.compare(freemiumSinceBuild, options: .numeric) == .orderedAscending
     }
 
     public static var cachedNoteCount: Int {

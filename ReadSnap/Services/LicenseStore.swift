@@ -5,7 +5,8 @@
 //  解锁契约：
 //  1. 验单成功的购买 / 兑换 / Transaction.updates → 立刻 grantPremium（写 App Group + 刷新 UI）
 //  2. 冷启动用 currentEntitlements 对齐；已是高级版则绝不被「瞬时读空」冲掉
-//  3. 只有「恢复购买确认无权益」或「交易被撤销」才会收回高级版
+//  3. 付费下载→免费转型：AppTransaction.originalAppVersion < freemiumSinceBuild → 自动高级版
+//  4. 只有「恢复购买确认无 IAP 且非旧付费下载用户」或「IAP 被撤销且非旧付费」才会收回
 //
 
 import Foundation
@@ -64,16 +65,20 @@ final class LicenseStore {
         Task { await refresh() }
     }
 
-    /// 启动 / 回前台：发现权益则解锁；已解锁则保持，避免读空冲掉
+    /// 启动 / 回前台：IAP 或旧付费下载 → 解锁；已解锁则保持，避免读空冲掉
     func refresh() async {
         await loadProduct()
         if let transaction = await activePremiumTransaction() {
             grantPremium(using: transaction)
-        } else {
-            // 不在这里收回：购买弹窗关闭时 entitlements 可能短暂为空
-            purchaseDate = LicenseGate.premiumPurchasedAt
-            applyStatusFromGate()
+            return
         }
+        if let legacy = await legacyPaidAppPurchase() {
+            grantLegacyPaidPremium(purchaseDate: legacy)
+            return
+        }
+        // 不在这里收回：购买弹窗关闭时 entitlements 可能短暂为空
+        purchaseDate = LicenseGate.premiumPurchasedAt
+        applyStatusFromGate()
     }
 
     func updateCachedNoteCount(_ count: Int) {
@@ -142,8 +147,12 @@ final class LicenseStore {
             if let transaction = await activePremiumTransaction() {
                 grantPremium(using: transaction)
                 toastMessage = String(localized: "license.toast.restored")
+            } else if let legacy = await legacyPaidAppPurchase() {
+                // 付费下载时期购入的用户：无 IAP 也算已购
+                grantLegacyPaidPremium(purchaseDate: legacy)
+                toastMessage = String(localized: "license.toast.restored")
             } else {
-                // 恢复购买是用户主动对齐：确认无权益才收回
+                // 确认既无 IAP、也非旧付费下载，才收回
                 revokePremiumLocally()
                 lastErrorMessage = String(localized: "license.error.noPurchase")
             }
@@ -193,9 +202,18 @@ final class LicenseStore {
     }
 
     private func grantPremium(using transaction: Transaction) {
+        LicenseGate.setLegacyPaidUnlock(false)
         LicenseGate.setPremiumPurchasedAt(transaction.purchaseDate)
         LicenseGate.setPremiumUnlocked(true)
         purchaseDate = transaction.purchaseDate
+        status = .premium
+    }
+
+    private func grantLegacyPaidPremium(purchaseDate date: Date) {
+        LicenseGate.setLegacyPaidUnlock(true)
+        LicenseGate.setPremiumPurchasedAt(date)
+        LicenseGate.setPremiumUnlocked(true)
+        purchaseDate = date
         status = .premium
     }
 
@@ -203,6 +221,21 @@ final class LicenseStore {
         LicenseGate.setPremiumUnlocked(false)
         purchaseDate = nil
         applyStatusFromGate()
+    }
+
+    /// 付费 App → 免费转型：购入时的 build < freemiumSinceBuild 即旧买家
+    /// - Note: 沙盒里 originalAppVersion 常为 "0"，会被判为旧买家（便于自测）
+    private func legacyPaidAppPurchase() async -> Date? {
+        do {
+            let shared = try await AppTransaction.shared
+            guard case .verified(let appTransaction) = shared else { return nil }
+            guard LicenseGate.isLegacyPaidAppVersion(appTransaction.originalAppVersion) else {
+                return nil
+            }
+            return appTransaction.originalPurchaseDate
+        } catch {
+            return nil
+        }
     }
 
     private func applyStatusFromGate() {
@@ -247,7 +280,12 @@ final class LicenseStore {
         guard transaction.productID == LicenseGate.productID else { return }
 
         if transaction.revocationDate != nil {
-            revokePremiumLocally()
+            // IAP 撤销后：若仍是旧付费下载用户，保持高级版
+            if let legacy = await legacyPaidAppPurchase() {
+                grantLegacyPaidPremium(purchaseDate: legacy)
+            } else {
+                revokePremiumLocally()
+            }
             await transaction.finish()
             return
         }
