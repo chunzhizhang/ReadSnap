@@ -72,8 +72,24 @@ final class LicenseStore {
             grantPremium(using: transaction)
             return
         }
+
+        // DEBUG 真机：强制新免费用户（清掉上次模拟留下的高级版）
+        if LicenseDebugSim.forceNewFreeUser {
+            if LicenseGate.isPremiumUnlocked {
+                revokePremiumLocally()
+            } else {
+                purchaseDate = LicenseGate.premiumPurchasedAt
+                applyStatusFromGate()
+            }
+            return
+        }
+
         if let legacy = await legacyPaidAppPurchase() {
+            let alreadyLegacy = LicenseGate.isLegacyPaidUnlock && LicenseGate.isPremiumUnlocked
             grantLegacyPaidPremium(purchaseDate: legacy)
+            if LicenseDebugSim.simulateLegacyPaidUser, !alreadyLegacy {
+                toastMessage = "【调试】已模拟旧付费用户 → 高级版"
+            }
             return
         }
         // 不在这里收回：购买弹窗关闭时 entitlements 可能短暂为空
@@ -226,6 +242,12 @@ final class LicenseStore {
     /// 付费 App → 免费转型：购入时的 build < freemiumSinceBuild 即旧买家
     /// - Note: 沙盒里 originalAppVersion 常为 "0"，会被判为旧买家（便于自测）
     private func legacyPaidAppPurchase() async -> Date? {
+        if LicenseDebugSim.forceNewFreeUser { return nil }
+        if LicenseDebugSim.simulateLegacyPaidUser {
+            // 固定一个「很早以前」的购入日，方便状态页展示
+            return Date(timeIntervalSince1970: 1_704_067_200)
+        }
+
         do {
             let shared = try await AppTransaction.shared
             guard case .verified(let appTransaction) = shared else { return nil }
