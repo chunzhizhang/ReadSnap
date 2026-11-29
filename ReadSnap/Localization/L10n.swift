@@ -6,14 +6,14 @@
 import Foundation
 
 enum L10n {
-    /// App 支持的界面语言。非中 / 日一律回落英文（与 String Catalog developmentRegion = en 一致）
+    /// 站点文档 / 示例数据用的粗粒度语言；UI 文案由 String Catalog 按系统语言解析
     enum Language: String {
         case zh
         case en
         case ja
     }
 
-    /// 解析当前应使用的界面语言：仅 zh / ja / en，其余 → en
+    /// 简中/繁中 → zh（站点暂用简中页）；日 → ja；其余 → en
     static var language: Language {
         let candidates = Bundle.main.preferredLocalizations
             + [Locale.current.language.languageCode?.identifier].compactMap { $0 }

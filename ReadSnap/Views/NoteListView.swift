@@ -26,6 +26,7 @@ struct NoteListView: View {
     @State private var showTimeRange = false
     @State private var showPaywall = false
     @State private var showLicenseStatus = false
+    @State private var showMoreApps = false
     @State private var paywallReason: PaywallReason?
     /// 等导出 sheet 完全关掉后再弹系统分享，避免叠层被吃掉
     @State private var pendingShareURLs: [URL] = []
@@ -134,6 +135,16 @@ struct NoteListView: View {
                 .presentationDragIndicator(.visible)
                 .presentationBackground(AppTheme.premiumPaper)
             }
+            .sheet(isPresented: $showMoreApps) {
+                MoreAppsSheet(
+                    privacyURL: privacyURL,
+                    supportURL: supportURL,
+                    onClose: { showMoreApps = false }
+                )
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+                .presentationBackground(AppTheme.premiumPaper)
+            }
             .alert("导出失败", isPresented: Binding(
                 get: { exportErrorMessage != nil },
                 set: { if !$0 { exportErrorMessage = nil } }
@@ -236,28 +247,42 @@ struct NoteListView: View {
     }
 
     private var listFooter: some View {
-        HStack(spacing: 6) {
-            Text("ReadSnap v\(appVersion)")
-            Text("·")
-            Link("隐私政策", destination: privacyURL)
-            Text("·")
-            Link("技术支持", destination: supportURL)
-            Text("·")
-            if license.status == .premium {
-                Button("license.footer.unlocked") {
-                    showLicenseStatus = true
+        // 方案 A：上行冷链接下沉，下行金棕热链接独占一行
+        VStack(spacing: 12) {
+            HStack(spacing: 8) {
+                Link("隐私政策", destination: privacyURL)
+                Text("·")
+                Link("技术支持", destination: supportURL)
+                Text("·")
+                Text("v\(appVersion)")
+            }
+            .font(AppTheme.sans(12))
+            .foregroundStyle(AppTheme.inkFaint)
+            .tint(AppTheme.inkFaint)
+
+            HStack(spacing: 10) {
+                if license.status == .premium {
+                    Button("license.footer.unlocked") {
+                        showLicenseStatus = true
+                    }
+                    .buttonStyle(.plain)
+                } else {
+                    Button("legal.restore") {
+                        Task { await license.restore() }
+                    }
+                    .buttonStyle(.plain)
                 }
-                .buttonStyle(.plain)
-            } else {
-                Button("legal.restore") {
-                    Task { await license.restore() }
+                Text("·")
+                    .foregroundStyle(AppTheme.inkFaint)
+                Button("moreApps.footer") {
+                    showMoreApps = true
                 }
                 .buttonStyle(.plain)
             }
+            .font(AppTheme.sans(13, weight: .medium))
+            .foregroundStyle(AppTheme.premiumGold)
+            .tint(AppTheme.premiumGold)
         }
-        .font(AppTheme.sans(12))
-        .foregroundStyle(AppTheme.inkFaint)
-        .tint(AppTheme.inkFaint)
         .frame(maxWidth: .infinity)
     }
 

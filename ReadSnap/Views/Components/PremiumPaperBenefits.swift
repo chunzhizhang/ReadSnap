@@ -44,14 +44,15 @@ enum PremiumPaperCopy {
 
 /// 顶部 eyebrow + 宋体大标题 + 副文案 + 金线
 struct PremiumPaperHeader: View {
+    var eyebrow: String = String(localized: "license.paper.eyebrow")
     let title: String
-    let subtitle: String
+    var subtitle: String? = nil
     var onClose: () -> Void
 
     var body: some View {
         ZStack(alignment: .topTrailing) {
             VStack(alignment: .leading, spacing: 0) {
-                Text("license.paper.eyebrow")
+                Text(eyebrow)
                     .font(AppTheme.sans(11, weight: .semibold))
                     .tracking(3.2)
                     .textCase(.uppercase)
@@ -63,11 +64,13 @@ struct PremiumPaperHeader: View {
                     .tracking(2)
                     .foregroundStyle(AppTheme.premiumInk)
 
-                Text(subtitle)
-                    .font(AppTheme.sans(14))
-                    .foregroundStyle(Color(hex: 0x8C8A83))
-                    .tracking(0.4)
-                    .padding(.top, 8)
+                if let subtitle, !subtitle.isEmpty {
+                    Text(subtitle)
+                        .font(AppTheme.sans(14))
+                        .foregroundStyle(Color(hex: 0x8C8A83))
+                        .tracking(0.4)
+                        .padding(.top, 8)
+                }
 
                 PremiumGoldRule()
                     .padding(.top, 22)
