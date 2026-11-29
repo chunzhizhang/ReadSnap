@@ -6,14 +6,20 @@ public enum AppTheme {
     public static let detailBackground = Color(hex: 0xFBF4DE)
     public static let cardBackground = Color.white
     public static let sheetBackground = Color(hex: 0xFFFDF7)
+    /// 付费墙 / 高级版状态页纸白（方案 A）
+    public static let premiumPaper = Color(hex: 0xFCFBF8)
     public static let sourceBlockBackground = Color.white.opacity(0.85)
     public static let shotBackground = Color(hex: 0xFFF9EA)
 
     // MARK: - Ink
     public static let ink = Color(hex: 0x2C2C2A)
+    /// 纸感金印标题墨色
+    public static let premiumInk = Color(hex: 0x26241F)
     public static let inkSecondary = Color(hex: 0x5F5E5A)
     public static let inkMuted = Color(hex: 0x888780)
     public static let inkFaint = Color(hex: 0xB4B2A9)
+    public static let premiumDesc = Color(hex: 0x9A988F)
+    public static let premiumHairline = Color(hex: 0xF2F0EA)
     public static let excerpt = Color(hex: 0x3A3A36)
     public static let sourceText = Color(hex: 0x3A3222)
     public static let thoughtText = Color(hex: 0x55524A)
@@ -24,6 +30,11 @@ public enum AppTheme {
     public static let goldSoft = Color(hex: 0xD9C58A)
     public static let goldInk = Color(hex: 0x633806)
     public static let goldMuted = Color(hex: 0xB49A5E)
+    /// 纸感金印主色 #A9894F
+    public static let premiumGold = Color(hex: 0xA9894F)
+    public static let premiumGoldFill = Color(hex: 0xF6EFE2)
+    public static let premiumGoldStroke = Color(hex: 0xE5D9BF)
+    public static let premiumCloseFill = Color(hex: 0xF1EFE9)
     public static let cream = Color(hex: 0xFAEEDA)
     public static let chipFill = Color(hex: 0xF5EDD6)
     public static let chipInk = Color(hex: 0x854F0B)

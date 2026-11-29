@@ -6,11 +6,24 @@ import ReadSnapShareSupport
 /// 主 App 消费 Share Extension 暂存队列：OCR + 写入 SwiftData。
 @MainActor
 public enum ShareInboxProcessor {
-    public static func processPending(modelContext: ModelContext) async {
+    /// - Returns: 是否因免费版条数上限被拦住（剩余条目已 requeue）
+    @discardableResult
+    public static func processPending(modelContext: ModelContext) async -> Bool {
         let items = ShareInbox.takeAll()
-        guard !items.isEmpty else { return }
+        guard !items.isEmpty else { return false }
 
-        for item in items {
+        var blocked = false
+        var remaining: [ShareInboxItem] = []
+
+        for (index, item) in items.enumerated() {
+            let countable = countableNoteCount(in: modelContext)
+            if !LicenseGate.canCreateNote(currentCount: countable) {
+                remaining = Array(items[index...])
+                blocked = true
+                ShareInbox.appendDebug("ingest blocked by free limit at \(countable)/\(LicenseGate.freeNoteLimit)")
+                break
+            }
+
             do {
                 _ = try await ingest(item, into: modelContext)
             } catch {
@@ -18,7 +31,24 @@ public enum ShareInboxProcessor {
                 ShareInbox.appendDebug("ingest failed \(item.id): \(error)")
             }
         }
+
         try? modelContext.save()
+
+        if !remaining.isEmpty {
+            ShareInbox.requeue(remaining)
+            LicenseGate.markPendingPaywall(.freeLimit)
+        }
+
+        // 刷新 Extension 用的计数缓存
+        LicenseGate.setCachedNoteCount(countableNoteCount(in: modelContext))
+        return blocked
+    }
+
+    public static func countableNoteCount(in context: ModelContext) -> Int {
+        let descriptor = FetchDescriptor<Note>(
+            predicate: #Predicate { $0.isTutorial == false }
+        )
+        return (try? context.fetchCount(descriptor)) ?? 0
     }
 
     private static func ingest(

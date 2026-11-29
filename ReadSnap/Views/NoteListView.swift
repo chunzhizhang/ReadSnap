@@ -7,6 +7,7 @@ import SwiftUI
 import SwiftData
 import UIKit
 import ReadSnapKit
+import ReadSnapShareSupport
 
 private enum SiteDocLang {
     case zh, ja, en
@@ -14,6 +15,8 @@ private enum SiteDocLang {
 
 struct NoteListView: View {
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(LicenseStore.self) private var license
     @Query(sort: \Note.createdAt, order: .reverse) private var notes: [Note]
 
     @State private var isSelecting = false
@@ -21,6 +24,9 @@ struct NoteListView: View {
     @State private var showCompose = false
     @State private var showExport = false
     @State private var showTimeRange = false
+    @State private var showPaywall = false
+    @State private var showLicenseStatus = false
+    @State private var paywallReason: PaywallReason?
     /// 等导出 sheet 完全关掉后再弹系统分享，避免叠层被吃掉
     @State private var pendingShareURLs: [URL] = []
     @State private var exportErrorMessage: String?
@@ -38,6 +44,17 @@ struct NoteListView: View {
                             .padding(.horizontal, 22)
                             .padding(.top, 8)
                             .padding(.bottom, 6)
+
+                        // premium：不渲染横幅，标题区直接接到月份分组
+                        if license.status != .premium {
+                            LicenseBanner(
+                                status: license.status,
+                                remainingTrialDays: license.remainingTrialDays,
+                                noteCount: countableNoteCount,
+                                freeLimit: license.freeNoteLimit,
+                                onUpgrade: { openPaywall(nil) }
+                            )
+                        }
 
                         ForEach(monthGroups, id: \.key) { group in
                             monthHeader(group.key, count: group.notes.count)
@@ -66,10 +83,13 @@ struct NoteListView: View {
                 NoteDetailPager(initialID: id, notes: notes)
             }
             .sheet(isPresented: $showCompose) {
-                ComposeSheet { showCompose = false }
-                    .presentationDetents([.medium, .large])
-                    .presentationDragIndicator(.visible)
-                    .presentationBackground(AppTheme.sheetBackground)
+                ComposeSheet(
+                    onDismiss: { showCompose = false },
+                    onFreeLimitReached: { openPaywall(.freeLimit) }
+                )
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+                .presentationBackground(AppTheme.sheetBackground)
             }
             .sheet(isPresented: $showExport, onDismiss: presentPendingShareIfNeeded) {
                 ExportSheet(
@@ -95,6 +115,25 @@ struct NoteListView: View {
                 .presentationDragIndicator(.visible)
                 .presentationBackground(AppTheme.sheetBackground)
             }
+            .sheet(isPresented: $showPaywall) {
+                PaywallSheet(
+                    reason: paywallReason,
+                    license: license,
+                    onClose: { showPaywall = false }
+                )
+                .presentationDetents([.large, .medium])
+                .presentationDragIndicator(.visible)
+                .presentationBackground(AppTheme.premiumPaper)
+            }
+            .sheet(isPresented: $showLicenseStatus) {
+                LicenseStatusSheet(
+                    license: license,
+                    onClose: { showLicenseStatus = false }
+                )
+                .presentationDetents([.large, .medium])
+                .presentationDragIndicator(.visible)
+                .presentationBackground(AppTheme.premiumPaper)
+            }
             .alert("导出失败", isPresented: Binding(
                 get: { exportErrorMessage != nil },
                 set: { if !$0 { exportErrorMessage = nil } }
@@ -102,6 +141,14 @@ struct NoteListView: View {
                 Button("好", role: .cancel) { exportErrorMessage = nil }
             } message: {
                 Text(exportErrorMessage ?? "")
+            }
+            .alert("license.error.title", isPresented: Binding(
+                get: { license.lastErrorMessage != nil },
+                set: { if !$0 { license.clearError() } }
+            )) {
+                Button("好", role: .cancel) { license.clearError() }
+            } message: {
+                Text(license.lastErrorMessage ?? "")
             }
             .overlay(alignment: .top) {
                 if let deepLinkToast {
@@ -114,11 +161,45 @@ struct NoteListView: View {
                         .clipShape(Capsule())
                         .padding(.top, 10)
                         .transition(.move(edge: .top).combined(with: .opacity))
+                } else if let toast = license.toastMessage {
+                    Text(toast)
+                        .font(AppTheme.sans(13))
+                        .foregroundStyle(AppTheme.cream)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 10)
+                        .background(AppTheme.ink.opacity(0.92))
+                        .clipShape(Capsule())
+                        .padding(.top, 10)
+                        .transition(.move(edge: .top).combined(with: .opacity))
+                        .onAppear {
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 2.2) {
+                                license.clearToast()
+                            }
+                        }
                 }
             }
             .onOpenURL(perform: handleDeepLink)
+            .onAppear {
+                syncNoteCount()
+                presentPendingPaywallIfNeeded()
+            }
+            .onChange(of: notes.count) { _, _ in
+                syncNoteCount()
+            }
+            .onChange(of: scenePhase) { _, phase in
+                guard phase == .active else { return }
+                // App 侧 drainInbox 可能刚因条数门控写入 pending
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
+                    presentPendingPaywallIfNeeded()
+                    syncNoteCount()
+                }
+            }
         }
         .preferredColorScheme(.light)
+    }
+
+    private var countableNoteCount: Int {
+        notes.filter { !$0.isTutorial }.count
     }
 
     private var isAllSelected: Bool {
@@ -161,6 +242,18 @@ struct NoteListView: View {
             Link("隐私政策", destination: privacyURL)
             Text("·")
             Link("技术支持", destination: supportURL)
+            Text("·")
+            if license.status == .premium {
+                Button("license.footer.unlocked") {
+                    showLicenseStatus = true
+                }
+                .buttonStyle(.plain)
+            } else {
+                Button("legal.restore") {
+                    Task { await license.restore() }
+                }
+                .buttonStyle(.plain)
+            }
         }
         .font(AppTheme.sans(12))
         .foregroundStyle(AppTheme.inkFaint)
@@ -307,6 +400,10 @@ struct NoteListView: View {
 
                 Button {
                     guard !selectedIDs.isEmpty else { return }
+                    guard license.canBatchExport else {
+                        openPaywall(.export)
+                        return
+                    }
                     showExport = true
                 } label: {
                     Text("导出")
@@ -392,7 +489,26 @@ struct NoteListView: View {
         }
     }
 
+    private func openPaywall(_ reason: PaywallReason?) {
+        paywallReason = reason
+        showPaywall = true
+    }
+
+    private func presentPendingPaywallIfNeeded() {
+        guard let pending = LicenseGate.consumePendingPaywall() else { return }
+        openPaywall(pending)
+    }
+
+    private func syncNoteCount() {
+        license.updateCachedNoteCount(countableNoteCount)
+    }
+
     private func handleExport(_ format: ExportFormat, _ exported: [Note]) {
+        guard license.canBatchExport else {
+            showExport = false
+            openPaywall(.export)
+            return
+        }
         withAnimation {
             isSelecting = false
             selectedIDs.removeAll()
@@ -429,5 +545,6 @@ struct NoteListView: View {
 
 #Preview {
     NoteListView()
+        .environment(LicenseStore.shared)
         .modelContainer(for: [Note.self, Thought.self], inMemory: true)
 }

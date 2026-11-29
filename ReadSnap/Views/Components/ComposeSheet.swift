@@ -9,7 +9,10 @@ import ReadSnapKit
 
 struct ComposeSheet: View {
     @Environment(\.modelContext) private var modelContext
+    @Environment(LicenseStore.self) private var license
     var onDismiss: () -> Void
+    /// 免费版达上限时回调，由列表页弹出付费墙
+    var onFreeLimitReached: (() -> Void)? = nil
 
     @State private var text = ""
     @State private var tag = ""
@@ -118,6 +121,13 @@ struct ComposeSheet: View {
         let split = DerivedTitle.splitCompose(text)
         guard split.title != nil || split.sourceText != nil else { return }
 
+        let countable = ShareInboxProcessor.countableNoteCount(in: modelContext)
+        guard license.canCreateNote(currentCount: countable) else {
+            onDismiss()
+            onFreeLimitReached?()
+            return
+        }
+
         // 入库哨兵用中文；展示再本地化
         var label = tag.trimmingCharacters(in: .whitespacesAndNewlines)
         if label.isEmpty { label = "手动创建" }
@@ -132,6 +142,9 @@ struct ComposeSheet: View {
         modelContext.insert(note)
         try? modelContext.save()
         Note.dismissTutorials(in: modelContext)
+        license.updateCachedNoteCount(
+            ShareInboxProcessor.countableNoteCount(in: modelContext)
+        )
         onDismiss()
     }
 }

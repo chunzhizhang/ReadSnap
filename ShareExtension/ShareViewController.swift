@@ -344,6 +344,14 @@ final class ShareViewController: UIViewController {
         let title = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         let titleOrNil = title.isEmpty ? nil : title
 
+        // 免费版条数早拦：避免入队后主 App 再弹墙才发现存不进
+        if !LicenseGate.canCreateNote() {
+            isBusy = false
+            payload = .failed(String(localized: "license.share.limit \(LicenseGate.freeNoteLimit)"))
+            render()
+            return
+        }
+
         do {
             switch payload {
             case .text(let text, let host):

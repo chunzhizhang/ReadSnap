@@ -1,0 +1,51 @@
+{
+  "identifier" : "ReadSnap",
+  "nonRenewingSubscriptions" : [
+
+  ],
+  "products" : [
+    {
+      "displayPrice" : "12.00",
+      "familyShareable" : true,
+      "internalID" : "A1000000000000000000P1",
+      "localizations" : [
+        {
+          "description" : "Unlock unlimited notes and batch export forever.",
+          "displayName" : "ReadSnap Premium",
+          "locale" : "en_US"
+        },
+        {
+          "description" : "解锁无限笔记与批量导出，一次买断永久使用。",
+          "displayName" : "秒记书摘高级版",
+          "locale" : "zh_CN"
+        },
+        {
+          "description" : "ノート無制限と一括書き出しを永久に解除。",
+          "displayName" : "ReadSnap プレミアム",
+          "locale" : "ja"
+        }
+      ],
+      "productID" : "chriszhang.ReadSnap.fullVersion",
+      "referenceName" : "ReadSnap Premium",
+      "type" : "NonConsumable"
+    }
+  ],
+  "settings" : {
+    "_applicationInternalID" : "0",
+    "_developerTeamID" : "XFK5M5K3GT",
+    "_failTransactionsEnabled" : false,
+    "_lastSynchronizedDate" : 0,
+    "_locale" : "zh_CN",
+    "_storefront" : "CHN",
+    "_storeKitErrors" : [
+
+    ]
+  },
+  "subscriptionGroups" : [
+
+  ],
+  "version" : {
+    "major" : 3,
+    "minor" : 0
+  }
+}

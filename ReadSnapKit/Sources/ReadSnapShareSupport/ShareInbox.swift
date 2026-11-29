@@ -144,6 +144,18 @@ public enum ShareInbox {
         return items
     }
 
+    /// 把未消费完的条目放回队首（免费版条数门控时保留分享内容）
+    public static func requeue(_ items: [ShareInboxItem]) {
+        guard !items.isEmpty else { return }
+        var existing = load()
+        existing.insert(contentsOf: items, at: 0)
+        if let data = try? JSONEncoder().encode(existing) {
+            AppGroup.sharedDefaults.set(data, forKey: queueKey)
+            AppGroup.sharedDefaults.synchronize()
+            appendDebug("requeue count=\(items.count)")
+        }
+    }
+
     // MARK: - Private
 
     private static func append(_ item: ShareInboxItem) throws {

@@ -5,6 +5,7 @@
 
 import SwiftUI
 import SwiftData
+import UIKit
 import ReadSnapKit
 
 struct NoteDetailView: View {
@@ -88,15 +89,7 @@ struct NoteDetailView: View {
                 ToolbarItemGroup(placement: .keyboard) {
                     Spacer()
                     Button("完成") {
-                        if editingThoughtID != nil {
-                            commitCurrentEditIfNeeded()
-                        } else if isComposing {
-                            submitComposer()
-                        } else if isEditingTitle {
-                            commitTitleEditIfNeeded()
-                        } else {
-                            ocrFocused = false
-                        }
+                        dismissKeyboardEditing()
                     }
                     .font(AppTheme.sans(15, weight: .medium))
                 }
@@ -134,7 +127,11 @@ struct NoteDetailView: View {
             }
             .onAppear { scrubExistingOCRIfNeeded() }
             .onChange(of: ocrFocused) { _, focused in
-                if focused { ocrExpanded = true }
+                if focused {
+                    ocrExpanded = true
+                } else {
+                    try? modelContext.save()
+                }
             }
         }
         .navigationBarBackButtonHidden(true)
@@ -438,6 +435,7 @@ struct NoteDetailView: View {
                 .font(AppTheme.serif(17))
                 .foregroundStyle(AppTheme.sourceText)
                 .lineSpacing(6)
+                .focused($ocrFocused)
             }
         }
         .padding(.vertical, 20)
@@ -526,6 +524,24 @@ struct NoteDetailView: View {
         note.sourceText = cleaned.isEmpty ? nil : cleaned
         note.tags.removeAll { ["未命名", "未命名截图", "未命名摘录"].contains($0) }
         try? modelContext.save()
+    }
+
+    /// 键盘工具栏「完成」：按当前编辑目标收起并提交；原文区必须绑了 `$ocrFocused` 才会真正失焦
+    private func dismissKeyboardEditing() {
+        if editingThoughtID != nil {
+            commitCurrentEditIfNeeded()
+        } else if isComposing {
+            submitComposer()
+        } else if isEditingTitle {
+            commitTitleEditIfNeeded()
+        } else {
+            ocrFocused = false
+            try? modelContext.save()
+        }
+        UIApplication.shared.sendAction(
+            #selector(UIResponder.resignFirstResponder),
+            to: nil, from: nil, for: nil
+        )
     }
 
     private func prepareShare(format: ExportFormat) {
