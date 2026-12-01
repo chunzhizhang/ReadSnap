@@ -28,6 +28,7 @@ struct NoteListView: View {
     @State private var showLicenseStatus = false
     @State private var showMoreApps = false
     @State private var paywallReason: PaywallReason?
+    @State private var stitchJob: StitchJob?
     /// 等导出 sheet 完全关掉后再弹系统分享，避免叠层被吃掉
     @State private var pendingShareURLs: [URL] = []
     @State private var exportErrorMessage: String?
@@ -86,11 +87,26 @@ struct NoteListView: View {
             .sheet(isPresented: $showCompose) {
                 ComposeSheet(
                     onDismiss: { showCompose = false },
-                    onFreeLimitReached: { openPaywall(.freeLimit) }
+                    onFreeLimitReached: { openPaywall(.freeLimit) },
+                    onScreenRecPaywall: { openPaywall(.screenRec) },
+                    onStartStitch: { job in
+                        // 等收集 sheet 关掉后再进全屏处理页
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                            stitchJob = job
+                        }
+                    }
                 )
-                .presentationDetents([.medium, .large])
+                .presentationDetents([.large, .medium])
                 .presentationDragIndicator(.visible)
                 .presentationBackground(AppTheme.sheetBackground)
+            }
+            .fullScreenCover(item: $stitchJob) { job in
+                StitchFlowView(
+                    job: job,
+                    onClose: { stitchJob = nil },
+                    onFreeLimitReached: { openPaywall(.freeLimit) }
+                )
+                .environment(license)
             }
             .sheet(isPresented: $showExport, onDismiss: presentPendingShareIfNeeded) {
                 ExportSheet(

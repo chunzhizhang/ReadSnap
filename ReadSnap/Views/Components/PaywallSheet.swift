@@ -117,6 +117,8 @@ struct PaywallSheet: View {
             String(localized: "license.why.freeLimit \(LicenseGate.freeNoteLimit)")
         case .export:
             String(localized: "license.why.export")
+        case .screenRec:
+            String(localized: "license.why.screenRec")
         }
     }
 }

@@ -29,6 +29,7 @@ struct ReadSnapApp: App {
                 .preferredColorScheme(.light)
                 .onAppear {
                     license.start()
+                    Note.migrateImagePaths(in: sharedModelContainer.mainContext)
                     SampleData.seedIfNeeded(context: sharedModelContainer.mainContext)
                     refreshNoteCountCache()
                     Task { await drainInbox() }

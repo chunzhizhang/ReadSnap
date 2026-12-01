@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		A10000000000000000000001 /* ReadSnapKit in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000011 /* ReadSnapKit */; };
 		A10000000000000000000002 /* ReadSnapShareSupport in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000012 /* ReadSnapShareSupport */; };
+		A10000000000000000000004 /* ReadSnapStitch in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000013 /* ReadSnapStitch */; };
 		A10000000000000000000003 /* ShareExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A10000000000000000000022 /* ShareExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
@@ -83,6 +84,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				A10000000000000000000001 /* ReadSnapKit in Frameworks */,
+				A10000000000000000000004 /* ReadSnapStitch in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -138,6 +140,7 @@
 			name = ReadSnap;
 			packageProductDependencies = (
 				A10000000000000000000011 /* ReadSnapKit */,
+				A10000000000000000000013 /* ReadSnapStitch */,
 			);
 			productName = ReadSnap;
 			productReference = 512D111230A061C900FE0A5B /* ReadSnap.app */;
@@ -398,6 +401,8 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = ReadSnap/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "秒记书摘";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "用于将拼接完成的长图保存到相册";
+				INFOPLIST_KEY_NSCameraUsageDescription = "用于拍摄图片并保存为书摘笔记";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -433,6 +438,8 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = ReadSnap/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "秒记书摘";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "用于将拼接完成的长图保存到相册";
+				INFOPLIST_KEY_NSCameraUsageDescription = "用于拍摄图片并保存为书摘笔记";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -564,6 +571,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = A100000000000000000000D0 /* XCLocalSwiftPackageReference "ReadSnapKit" */;
 			productName = ReadSnapShareSupport;
+		};
+		A10000000000000000000013 /* ReadSnapStitch */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A100000000000000000000D0 /* XCLocalSwiftPackageReference "ReadSnapKit" */;
+			productName = ReadSnapStitch;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

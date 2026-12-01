@@ -11,6 +11,7 @@ public enum LicenseStatus: String, Sendable {
 public enum PaywallReason: String, Sendable {
     case freeLimit = "free-limit"
     case export = "export"
+    case screenRec = "screen-rec"
 }
 
 /// App Group 共享的授权快照与门控（主 App 写 StoreKit 结果，Extension 只读）

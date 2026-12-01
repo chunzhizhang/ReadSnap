@@ -16,6 +16,12 @@ enum PremiumPaperCopy {
 
     static var benefits: [Benefit] {[
         Benefit(
+            id: "screenRec",
+            title: String(localized: "license.feature.screenRec.title"),
+            subtitle: String(localized: "license.feature.screenRec.sub"),
+            tag: String(localized: "license.feature.screenRec.tag")
+        ),
+        Benefit(
             id: "notes",
             title: String(localized: "license.feature.unlimited.title"),
             subtitle: String(localized: "license.feature.unlimited.sub"),

@@ -12,8 +12,10 @@ public final class Note {
     /// 用户想法，一笔记可以有 0..n 条
     @Relationship(deleteRule: .cascade, inverse: \Thought.note)
     public var thoughts: [Thought] = []
-    /// 截图本地相对路径；nil 表示纯文本笔记
+    /// 截图本地相对路径（遗留单图字段；与 `images.first` 保持同步）
     public var imagePath: String?
+    /// 图片附件相对路径（截图 / 照片 / 长图），存 App Group 容器
+    public var images: [String] = []
     /// 自动/手动标签（含书名等）
     public var tags: [String] = []
     /// 来源标识，如 "番茄小说" / "微信读书" / "随手记"
@@ -28,6 +30,7 @@ public final class Note {
         sourceText: String? = nil,
         thoughts: [Thought] = [],
         imagePath: String? = nil,
+        images: [String] = [],
         tags: [String] = [],
         source: String = "",
         isTutorial: Bool = false
@@ -37,10 +40,37 @@ public final class Note {
         self.title = title
         self.sourceText = sourceText
         self.thoughts = thoughts
-        self.imagePath = imagePath
+        var merged = images
+        if let imagePath, !imagePath.isEmpty, !merged.contains(imagePath) {
+            merged.insert(imagePath, at: 0)
+        }
+        self.images = merged
+        self.imagePath = merged.first
         self.tags = tags
         self.source = source
         self.isTutorial = isTutorial
+    }
+
+    /// 一次性：把遗留 `imagePath` 并入 `images`
+    public static func migrateImagePaths(in context: ModelContext) {
+        let descriptor = FetchDescriptor<Note>()
+        guard let notes = try? context.fetch(descriptor) else { return }
+        var changed = false
+        for note in notes {
+            if let path = note.imagePath, !path.isEmpty, !note.images.contains(path) {
+                note.images.insert(path, at: 0)
+                changed = true
+            } else if note.imagePath == nil, let first = note.images.first {
+                note.imagePath = first
+                changed = true
+            }
+        }
+        if changed { try? context.save() }
+    }
+
+    public func setImages(_ paths: [String]) {
+        images = paths
+        imagePath = paths.first
     }
 
     /// 用户保存了真实笔记后调用：清掉所有教程
@@ -64,7 +94,12 @@ public final class Note {
     }
 
     public var isScreenshot: Bool {
-        imagePath != nil
+        !images.isEmpty || imagePath != nil
+    }
+
+    /// 主展示图路径（多图时取第一张）
+    public var primaryImagePath: String? {
+        images.first ?? imagePath
     }
 
     /// 无有效标题/OCR 的纯截图

@@ -1,0 +1,76 @@
+import CoreGraphics
+import XCTest
+@testable import ReadSnapStitch
+
+final class StitchEngineTests: XCTestCase {
+    func testChromeAwareStitchGrowsByScrollDelta() async throws {
+        let w = 240
+        let h = 480
+        let top = 40
+        let bottom = 30
+        // 固定顶/底栏 + 可滚动中区
+        let f0 = Self.makeChromeScreen(width: w, viewH: h, top: top, bottom: bottom, offsetY: 0)
+        let f1 = Self.makeChromeScreen(width: w, viewH: h, top: top, bottom: bottom, offsetY: 120)
+        let f2 = Self.makeChromeScreen(width: w, viewH: h, top: top, bottom: bottom, offsetY: 260)
+
+        let result = try await StitchEngine.stitch(images: [f0, f1, f2], fromVideo: true)
+        // 顶栏 + 首屏滚动区 + 追加 260 + 底栏 ≈ top + (h-top-bottom) + 260 + bottom = h + 260
+        XCTAssertLessThanOrEqual(abs(result.image.height - (h + 260)), 4)
+    }
+
+    func testPairwiseExactDy() async throws {
+        let w = 240
+        let h = 480
+        let a = Self.makeChromeScreen(width: w, viewH: h, top: 36, bottom: 28, offsetY: 0)
+        let b = Self.makeChromeScreen(width: w, viewH: h, top: 36, bottom: 28, offsetY: 90)
+        let result = try await StitchEngine.stitch(images: [a, b], fromVideo: true)
+        XCTAssertLessThanOrEqual(abs(result.image.height - (h + 90)), 4)
+    }
+
+    /// 顶/底固定色带 + 中间滚动纹理
+    private static func makeChromeScreen(
+        width: Int,
+        viewH: Int,
+        top: Int,
+        bottom: Int,
+        offsetY: Int
+    ) -> CGImage {
+        let ctx = CGContext(
+            data: nil,
+            width: width,
+            height: viewH,
+            bitsPerComponent: 8,
+            bytesPerRow: 0,
+            space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        )!
+        for visualY in 0..<viewH {
+            let quartzY = viewH - 1 - visualY
+            if visualY < top {
+                ctx.setFillColor(CGColor(red: 0.12, green: 0.12, blue: 0.14, alpha: 1))
+            } else if visualY >= viewH - bottom {
+                ctx.setFillColor(CGColor(red: 0.95, green: 0.95, blue: 0.97, alpha: 1))
+            } else {
+                let contentY = offsetY + (visualY - top)
+                let band = (contentY / 20) % 5
+                let colors: [(CGFloat, CGFloat, CGFloat)] = [
+                    (0.92, 0.25, 0.22),
+                    (0.22, 0.78, 0.35),
+                    (0.22, 0.35, 0.9),
+                    (0.95, 0.82, 0.2),
+                    (0.62, 0.25, 0.82)
+                ]
+                let c = colors[band]
+                ctx.setFillColor(CGColor(red: c.0, green: c.1, blue: c.2, alpha: 1))
+            }
+            ctx.fill(CGRect(x: 0, y: quartzY, width: width, height: 1))
+            if visualY >= top, visualY < viewH - bottom {
+                let contentY = offsetY + (visualY - top)
+                let xMark = (contentY * 17) % max(1, width - 24)
+                ctx.setFillColor(CGColor(red: 0, green: 0, blue: 0, alpha: 1))
+                ctx.fill(CGRect(x: 12 + xMark, y: quartzY, width: 5, height: 1))
+            }
+        }
+        return ctx.makeImage()!
+    }
+}

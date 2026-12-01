@@ -11,3 +11,7 @@ xcuserdata/
 # SPM
 Packages/
 Package.resolved
+
+# SPM / stitch fixtures
+ReadSnapKit/.build/
+Fixtures/*.png

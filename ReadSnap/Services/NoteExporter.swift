@@ -43,7 +43,7 @@ enum NoteExporter {
         for note in notes {
             var imageRelative: String?
             var imageData: Data?
-            if let path = note.imagePath,
+            if let path = note.primaryImagePath,
                let image = ImageStore.load(relativePath: path),
                let data = image.jpegData(compressionQuality: 0.92) {
                 imageIndex += 1
@@ -281,7 +281,7 @@ enum NoteExporter {
         h += 8
         h += 16 // meta
         h += 14
-        if note.isScreenshot, let path = note.imagePath, let img = ImageStore.load(relativePath: path) {
+        if note.isScreenshot, let path = note.primaryImagePath, let img = ImageStore.load(relativePath: path) {
             // 按内容宽度等比完整显示，不裁切；顺序与详情页一致：图在前
             let ratio = img.size.height / max(img.size.width, 1)
             h += contentWidth * ratio + 12
@@ -325,7 +325,7 @@ enum NoteExporter {
             color: UIColor(red: 0x88 / 255, green: 0x87 / 255, blue: 0x80 / 255, alpha: 1)
         ) + 10
 
-        if note.isScreenshot, let path = note.imagePath, let img = ImageStore.load(relativePath: path) {
+        if note.isScreenshot, let path = note.primaryImagePath, let img = ImageStore.load(relativePath: path) {
             let ratio = img.size.height / max(img.size.width, 1)
             let drawH = width * ratio
             let rect = CGRect(x: x, y: y, width: width, height: drawH)

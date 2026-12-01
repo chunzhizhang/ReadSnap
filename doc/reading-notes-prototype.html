@@ -663,6 +663,33 @@
   }
   .wg-seg button.on { background:#F5EDD6; border-color:#D9A72E; color:#854F0B; }
 
+  /* ===== 授权状态（v7.4）：试用横幅 + 付费墙 ===== */
+  .lic-banner {
+    display:flex; justify-content:space-between; align-items:center; gap:10px;
+    margin:2px 14px 10px; padding:9px 13px; border-radius:12px;
+    font-size:11.5px; line-height:1.5;
+  }
+  .lic-banner span { flex:1; }
+  .lic-banner a { font-weight:600; cursor:pointer; white-space:nowrap; text-decoration:underline; text-underline-offset:2.5px; }
+  .lic-banner.trial { background:#F5EDD6; color:#854F0B; }
+  .lic-banner.trial a { color:#854F0B; }
+  .lic-banner.free  { background:#FBEDE6; color:#9C3B1E; }
+  .lic-banner.free a { color:#9C3B1E; }
+  .lic-banner.pro   { background:#EDF3EA; color:#3F6B44; }
+
+  .pay-why {
+    display:none; font-size:11.5px; line-height:1.55; color:#9C3B1E;
+    background:#FBEDE6; border-radius:9px; padding:8px 11px; margin-bottom:10px;
+  }
+  .pay-why.show { display:block; }
+  .pay-feats { display:flex; flex-direction:column; gap:11px; margin:4px 0 12px; }
+  .pf { display:flex; gap:10px; align-items:flex-start; }
+  .pf svg { width:17px; height:17px; stroke:#B98A2E; fill:none; stroke-width:2.4; stroke-linecap:round; stroke-linejoin:round; flex-shrink:0; margin-top:2px; }
+  .pf b { display:block; font-size:13.5px; font-weight:600; color:#2A2620; }
+  .pf span { display:block; font-size:11px; color:#8A8375; margin-top:1px; }
+  .pay-note { font-size:10.5px; color:#A9A69C; text-align:center; margin-bottom:12px; }
+  .pay-sub { font-size:10.5px; color:#A9A69C; text-align:center; margin-top:8px; }
+
   .proto-foot { max-width:375px; margin-top:30px; font-size:12px; line-height:2; color:#888780; }
   .proto-foot b { color:#5F5E5A; font-weight:500; }
 
@@ -675,13 +702,92 @@
   .spec-strip .sp b { display:block; font-size:19px; font-weight:500; color:#854F0B; letter-spacing:-.3px; line-height:1.15; }
   .spec-strip .sp b i { font-style:normal; font-size:10.5px; color:#B49A5E; margin-left:1px; }
   .spec-strip .sp span { display:block; font-size:10px; color:#9C9585; margin-top:5px; line-height:1.4; }
+
+  /* ===== 拼长图集成（v7.5）：备忘录式收集 + 两段切换「笔记｜拼长图」 ===== */
+  .cmp-seg { display:flex; background:#F1EEE6; border-radius:11px; padding:3px; margin-bottom:12px; }
+  .cmp-seg button { flex:1; border:none; background:none; font-size:13px; color:#8C887D; padding:8px 0; border-radius:9px; cursor:pointer; font-family:inherit; font-weight:500; }
+  .cmp-seg button.on { background:#fff; color:#2C2C2A; font-weight:600; box-shadow:0 1px 4px rgba(0,0,0,.06); }
+  .ed-tools { display:flex; gap:10px; margin-top:12px; }
+  .ed-tool { flex:1; background:#fff; border:0.5px solid #D3D1C7; border-radius:12px; padding:12px 0 10px;
+    text-align:center; font-size:12.5px; color:#2C2C2A; cursor:pointer; font-family:inherit; }
+  .ed-tool:active { background:#F5F2EA; }
+  .ed-tool .ico { font-size:19px; margin-bottom:4px; }
+  .pick-entry { border:1.5px dashed #CFC8B5; border-radius:14px; background:#FBFAF6; padding:28px 0 22px;
+    text-align:center; cursor:pointer; }
+  .pick-entry .ico { font-size:26px; margin-bottom:7px; }
+  .pick-entry .t1 { font-size:14px; font-weight:600; color:#2C2C2A; }
+  .pick-entry .t2 { font-size:11.5px; color:#8C887D; margin-top:5px; line-height:1.6; }
+  .pick-entry.live { margin-top:10px; border-style:solid; border-color:#E5D9BF; background:#F6EFE2; }
+  .pick-entry.live .t1 { color:#854F0B; }
+  .pick-entry.live .t2 b { color:#854F0B; }
+  .chip-row { margin-top:10px; display:flex; flex-direction:column; gap:7px; }
+  .chip { display:flex; align-items:center; gap:9px; background:#fff; border:0.5px solid #D3D1C7;
+    border-radius:10px; padding:8px 12px; font-size:12.5px; color:#2C2C2A; }
+  .chip .meta { color:#A9A69C; font-size:11px; margin-left:auto; }
+  .chip .rm { color:#B5B2A9; cursor:pointer; font-size:13px; padding:0 2px; }
+  /* 相册选择器（模拟 PHPicker，实机由系统呈现） */
+  .pk-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-bottom:12px; }
+  .pk-cell { aspect-ratio:9/14; border-radius:8px; position:relative; cursor:pointer;
+    border:2px solid transparent; background:#F0EEE7; }
+  .pk-cell.sel { border-color:#854F0B; }
+  .pk-cell .ck { position:absolute; top:4px; right:4px; width:17px; height:17px; border-radius:50%;
+    background:rgba(255,255,255,.6); color:#fff; font-size:10px; display:flex; align-items:center; justify-content:center; }
+  .pk-cell.sel .ck { background:#854F0B; }
+  .pk-cell.shot { background:linear-gradient(165deg,#FBFAF6,#EFECE3); }
+  .pk-cell.shot .sb { position:absolute; top:0; left:0; right:0; height:6px; background:#2C2C2A; opacity:.85; }
+  .pk-cell.shot .ln { position:absolute; left:7px; right:7px; height:3px; border-radius:2px; background:#DDD9CD; }
+  .pk-cell.video { background:linear-gradient(160deg,#3A382F,#1E1C16); display:flex; align-items:center; justify-content:center; }
+  .pk-cell.video .play { font-size:13px; color:#E8E4D8; }
+  .pk-cell.video .dur { position:absolute; bottom:3px; right:4px; font-size:8.5px; color:#fff;
+    background:rgba(0,0,0,.55); padding:1px 4px; border-radius:3px; }
+  .pk-cell.video .rec { position:absolute; top:4px; left:4px; font-size:8.5px; color:#FFB84D;
+    background:rgba(255,150,40,.18); padding:1px 4px; border-radius:3px; font-weight:600; }
+  .pk-note { font-size:10.5px; color:#A9A69C; text-align:center; margin-bottom:10px; line-height:1.6; }
+  /* 拼长图处理页 + 结果页（全屏） */
+  .proc-body { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:0 30px; }
+  .proc-visual { width:160px; height:160px; border-radius:22px; background:#fff; border:0.5px solid #E2DED1;
+    box-shadow:0 4px 18px rgba(0,0,0,.06); display:flex; align-items:center; justify-content:center;
+    margin-bottom:26px; position:relative; overflow:hidden; }
+  .strip { position:absolute; left:20px; right:20px; height:16px; border-radius:5px; background:#E9E4D8; opacity:.85; }
+  .strip.s1{top:20px}.strip.s2{top:46px}.strip.s3{top:72px}.strip.s4{top:98px}.strip.s5{top:124px}
+  .strip.moving { background:linear-gradient(90deg,#E7D5AE,#D8BC82); animation:slide 1.6s ease-in-out infinite; }
+  @keyframes slide { 0%,100%{transform:translateY(0);} 50%{transform:translateY(8px);} }
+  .proc-stage { font-size:15px; font-weight:600; margin-bottom:8px; }
+  .proc-desc { font-size:12px; color:#8C887D; text-align:center; line-height:1.6; margin-bottom:20px; }
+  .pbar { width:100%; height:5px; background:#E7E4DC; border-radius:99px; overflow:hidden; }
+  .pbar i { display:block; height:100%; background:#D9A72E; border-radius:99px; width:0%; transition:width .5s; }
+  .scr-top { padding:56px 20px 0; display:flex; align-items:center; gap:10px; }
+  .scr-top .bk { width:30px; height:30px; border-radius:50%; background:#fff; border:0.5px solid #D3D1C7;
+    display:flex; align-items:center; justify-content:center; cursor:pointer; font-size:14px; color:#2C2C2A; }
+  .scr-top .tt { font-size:16px; font-weight:600; }
+  .res-view { flex:1; overflow-y:auto; margin:10px 20px 0; background:#fff; border-radius:14px; border:0.5px solid #E2DED1; }
+  .res-view::-webkit-scrollbar { width:0; }
+  .chat { padding:14px 12px 16px; font-size:12.5px; }
+  .chat .day { text-align:center; font-size:10px; color:#B5B2A9; margin:4px 0 12px; }
+  .msg { display:flex; margin-bottom:10px; gap:7px; align-items:flex-start; }
+  .msg .av { width:28px; height:28px; border-radius:8px; flex-shrink:0; }
+  .msg .bub { max-width:190px; padding:8px 11px; border-radius:11px; line-height:1.55; }
+  .msg.left .bub { background:#F2F0EA; border-top-left-radius:4px; }
+  .msg.left .av { background:linear-gradient(135deg,#8CA37F,#5E7355); }
+  .msg.right { flex-direction:row-reverse; }
+  .msg.right .bub { background:#D8BC82; border-top-right-radius:4px; }
+  .msg.right .av { background:linear-gradient(135deg,#E0C48E,#C99F55); }
+  .res-note { margin:8px 26px 0; font-size:10.5px; color:#8C887D; text-align:center; line-height:1.6; }
+  .res-actions { padding:10px 20px 30px; display:flex; flex-direction:column; gap:8px; }
+  .res-actions .row { display:flex; gap:8px; }
+  .seg-chip { font-size:11.5px; padding:5px 12px; border-radius:99px; background:#F1EEE6; color:#6E6C64; cursor:pointer; }
+  .seg-chip.on { background:#D9A72E; color:#fff; font-weight:600; }
+  .rec-pill { position:absolute; top:64px; left:50%; transform:translateX(-50%); z-index:200;
+    background:#B44A3C; color:#fff; font-size:11.5px; padding:6px 13px; border-radius:99px;
+    display:none; white-space:nowrap; box-shadow:0 8px 22px rgba(0,0,0,.2); }
+  .rec-pill.on { display:block; }
 </style>
 </head>
 <body>
 
 <div class="proto-head">
-  <h1>ReadSnap 秒记书摘 · 交互原型 v7.3</h1>
-  <p>V1.0 范围：列表（含多选批量删除）· 详情（含想法编辑态）· 分享面板 · 导出（含加载态）｜ 录入端只有一个选填单行框，想法留给详情页 ｜ 语音输入 = iOS 系统键盘听写 ｜ 桌面小组件为后续版本设计稿</p>
+  <h1>ReadSnap 秒记书摘 · 交互原型 v7.5</h1>
+  <p>V1.0 范围：列表（含多选批量删除）· 详情（含想法编辑态）· 分享面板 · 导出（含加载态）· 授权状态（7 天试用 / 免费版 / ¥12 买断）· <b>拼长图集成（v7.5：备忘录式收集「笔记｜拼长图」两段切换、多选合并为一条笔记、实时录屏转长图）</b>｜ 录入端只有一个选填单行框，想法留给详情页 ｜ 语音输入 = iOS 系统键盘听写 ｜ 桌面小组件为后续版本设计稿</p>
 </div>
 
 <div class="tabs">
@@ -696,6 +802,13 @@
   <span>这是 <b>v1.1 后续版本</b> 的设计稿，V1.0 不开发。数据层预留深链 <code>readsnap://note/{id}</code> 即可，其余不进本期里程碑。</span>
 </div>
 
+<div class="state-bar" id="lic-bar">
+  <span class="lb">授权状态</span>
+  <button data-lic="trial" class="on" onclick="setLic('trial')">试用中 · 剩 3 天</button>
+  <button data-lic="free" onclick="setLic('free')">免费版 · 试用结束</button>
+  <button data-lic="pro" onclick="setLic('pro')">高级版 · 已买断</button>
+</div>
+
 <div class="state-bar" id="wg-bar">
   <span class="lb">组件尺寸</span>
   <button data-wg="s" onclick="wgRender('s')">小号 2×2</button>
@@ -707,6 +820,7 @@
 <div class="phone">
   <div class="phone-screen">
     <div class="island"></div>
+    <div class="rec-pill" id="rec-pill">● 录制中 — 滚动页面，停止后自动生成长图</div>
 
     <!-- ============ 列表页 ============ -->
     <div class="screen active" id="scr-list">
@@ -717,11 +831,11 @@
             <p id="list-sub">ReadSnap · 共 4 条 · 全部本地保存</p>
           </div>
           <div style="display:flex; gap:8px; align-items:center; margin-bottom:2px;">
-            <button class="compose-btn" onclick="openCompose()" title="新建纯文字笔记">＋</button>
+            <button class="compose-btn" onclick="openCompose()" title="新建笔记（备忘录式收集 + 拼长图）">＋</button>
             <button class="select-btn" id="select-btn" onclick="toggleSelect()">选择</button>
           </div>
         </div>
-</div>
+        <div class="lic-banner trial" id="lic-banner"></div>
         <div id="card-list"></div>
         <div class="legal">
           <span>ReadSnap v1.0</span><i>·</i><a onclick="openLegal('privacy')">隐私政策</a><i>·</i><a onclick="openLegal('support')">技术支持</a>
@@ -733,6 +847,27 @@
           </div>
           <div class="legal-body" id="legal-body"></div>
           <div class="save-row"><button class="btn primary" onclick="closeLegal()">好的</button></div>
+        </div>
+        <div class="sheet" id="pay-sheet">
+          <div class="cap-head" style="margin-bottom:6px">
+            <div class="from">秒记书摘 高级版</div>
+            <button class="cap-close" onclick="closePaywall()"><svg viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+          </div>
+          <div class="pay-why" id="pay-why"></div>
+          <div class="pay-feats">
+            <div class="pf"><svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg><div><b>录屏转长图 <i style="font-style:normal;font-size:9px;color:#fff;background:#B44A3C;border-radius:3px;padding:1px 5px;margin-left:6px;font-weight:600;vertical-align:2px">新</i></b><span>边录边拼：滚动页面停止即得长图；也可导入已录视频自动处理</span></div></div>
+            <div class="pf"><svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg><div><b>无限笔记</b><span>免费版上限 30 条，升级后不限条数</span></div></div>
+            <div class="pf"><svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg><div><b>批量导出</b><span>Markdown / 纯文本 / 长图，多选打包一键导出</span></div></div>
+            <div class="pf"><svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg><div><b>全部卡片模板</b><span>排版模板随版本更新持续增加</span></div></div>
+          </div>
+          <div class="pay-note">单张卡片分享永远免费、无水印</div>
+          <div class="save-row"><button class="btn primary" style="width:100%;padding:13px;font-size:15px" onclick="doBuy()">¥12 · 一次买断，永久使用</button></div>
+          <div class="pay-sub">支持家庭共享 · 不做订阅，没有月费年费</div>
+          <div class="save-row" style="justify-content:center;gap:18px;margin-top:2px">
+            <button class="btn" style="border:none;background:none;color:#8A8375" onclick="doRestore()">恢复购买</button>
+            <span style="color:#D3D1C7">·</span>
+            <button class="btn" style="border:none;background:none;color:#8A8375" onclick="doRedeem()">兑换码</button>
+          </div>
         </div>
         <div style="height:120px"></div>
       </div>
@@ -780,17 +915,64 @@
         <button class="cancel-btn" onclick="closeRange()">取消</button>
       </div>
       <div class="sheet" id="compose-sheet">
-        <div class="cap-head" style="margin-bottom:14px">
-          <div class="from">新建纯文字笔记</div>
+        <div class="cap-head" style="margin-bottom:10px">
+          <div class="from">新建笔记</div>
           <button class="cap-close" onclick="closeCompose()"><svg viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
         </div>
-        <textarea id="compose-input" placeholder="第一行会自动成为标题&#10;之后的正文原样保存，不做任何拆分" style="height:180px"></textarea>
-        <div class="cap-split" id="compose-split"></div>
-        <div class="cap-actions" style="margin-top:12px">
-          <input class="cap-input" id="compose-tag" placeholder="标签（默认 #随手记）" style="font-size:13px; min-height:42px">
+        <div class="cmp-seg" id="cmp-seg">
+          <button class="on" data-m="note" onclick="setCmpMode('note')">笔记</button>
+          <button data-m="stitch" onclick="setCmpMode('stitch')">拼长图</button>
+        </div>
+        <div id="cmp-note">
+          <textarea id="compose-input" placeholder="写点什么…&#10;第一行会自动成为标题" style="height:110px"></textarea>
+          <div class="cap-split" id="compose-split"></div>
+          <div class="ed-tools">
+            <button class="ed-tool" onclick="openPicker('note')"><div class="ico">🖼️</div>选择图片</button>
+            <button class="ed-tool" onclick="showToast('已调起系统相机 · 拍摄后作为图片素材加入笔记（原型未模拟拍照）')"><div class="ico">📷</div>拍照</button>
+          </div>
+          <div class="chip-row" id="note-chips"></div>
+          <div class="cap-actions" style="margin-top:12px">
+            <input class="cap-input" id="compose-tag" placeholder="标签（默认 #随手记）" style="font-size:13px; min-height:42px">
+          </div>
+        </div>
+        <div id="cmp-stitch" style="display:none">
+          <div class="pick-entry" onclick="openPicker('stitch')">
+            <div class="ico">🖼️</div>
+            <div class="t1">从相册选择</div>
+            <div class="t2">2 张以上截图自动拼接（免费）<br>也可选屏幕录制转长图</div>
+          </div>
+          <div class="pick-entry live" id="live-entry" style="display:none" onclick="startLive()">
+            <div class="ico">⏺️</div>
+            <div class="t1">实时录屏转长图</div>
+            <div class="t2">边录边拼 — 滚动页面，停止录制即得长图<br><b>高级版功能 · 试用期内可体验</b></div>
+          </div>
+          <div class="chip-row" id="stitch-chips"></div>
         </div>
         <div class="save-row">
-          <button class="btn primary" onclick="saveCompose()">保存</button>
+          <button class="btn primary" id="cmp-btn" onclick="cmpAction()">保存</button>
+        </div>
+      </div>
+
+      <!-- ============ 相册选择器（模拟 PHPicker，v7.5） ============ -->
+      <div class="sheet" id="picker-sheet">
+        <div class="cap-head" style="margin-bottom:8px">
+          <div class="from">相册</div>
+          <button class="cap-close" onclick="closePicker()"><svg viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+        </div>
+        <div class="pk-note">系统相册选择器（PHPicker · 原型模拟）· 实机由系统呈现，App 内不重复展示相册</div>
+        <div class="pk-grid" id="pk-grid">
+          <div class="pk-cell shot" data-type="shot" data-label="截图 · 11月30日" onclick="pkTg(this)"><div class="sb"></div><div class="ck">✓</div><div class="ln" style="top:22%"></div><div class="ln" style="top:36%;width:70%"></div><div class="ln" style="top:50%;width:85%"></div><div class="ln" style="top:64%;width:60%"></div></div>
+          <div class="pk-cell shot" data-type="shot" data-label="截图 · 11月30日" onclick="pkTg(this)"><div class="sb"></div><div class="ck">✓</div><div class="ln" style="top:22%"></div><div class="ln" style="top:36%;width:75%"></div><div class="ln" style="top:50%;width:55%"></div><div class="ln" style="top:64%;width:82%"></div></div>
+          <div class="pk-cell shot" data-type="shot" data-label="截图 · 11月29日" onclick="pkTg(this)"><div class="sb"></div><div class="ck">✓</div><div class="ln" style="top:22%"></div><div class="ln" style="top:36%;width:62%"></div><div class="ln" style="top:50%;width:78%"></div><div class="ln" style="top:64%;width:52%"></div></div>
+          <div class="pk-cell shot" data-type="shot" data-label="截图 · 11月29日" onclick="pkTg(this)"><div class="sb"></div><div class="ck">✓</div><div class="ln" style="top:22%"></div><div class="ln" style="top:36%;width:80%"></div><div class="ln" style="top:50%;width:58%"></div><div class="ln" style="top:64%;width:72%"></div></div>
+          <div class="pk-cell video" data-type="video" data-label="屏幕录制 00:42" onclick="pkTg(this)"><div class="ck">✓</div><div class="rec">录屏</div><div class="play">▶</div><div class="dur">00:42</div></div>
+          <div class="pk-cell shot" data-type="shot" data-label="照片 · 九寨沟" data-photo="1" onclick="pkTg(this)"><div class="ck">✓</div></div>
+          <div class="pk-cell shot" data-type="shot" data-label="截图 · 11月28日" onclick="pkTg(this)"><div class="sb"></div><div class="ck">✓</div><div class="ln" style="top:22%"></div><div class="ln" style="top:36%;width:66%"></div><div class="ln" style="top:50%;width:84%"></div><div class="ln" style="top:64%;width:58%"></div></div>
+          <div class="pk-cell shot" data-type="shot" data-label="照片 · 旅行" data-photo="1" onclick="pkTg(this)"><div class="ck">✓</div></div>
+        </div>
+        <div class="save-row">
+          <button class="btn" onclick="closePicker()">取消</button>
+          <button class="btn primary" id="pk-btn" disabled onclick="confirmPicker()">添加所选素材</button>
         </div>
       </div>
 
@@ -882,6 +1064,37 @@
       <div class="cap-toast" id="cap-toast">
         <svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg>
         已存入秒记书摘 · 焦点已回到阅读 App
+      </div>
+    </div>
+
+    <!-- ============ 拼长图 · 处理页（v7.5 集成） ============ -->
+    <div class="screen" id="scr-proc" style="background:#FAF7EF">
+      <div class="scr-top"><div class="bk" onclick="go('list')">‹</div><div class="tt" id="proc-title">正在拼接</div></div>
+      <div class="proc-body">
+        <div class="proc-visual">
+          <div class="strip s1"></div><div class="strip s2"></div>
+          <div class="strip s3 moving"></div>
+          <div class="strip s4"></div><div class="strip s5"></div>
+        </div>
+        <div class="proc-stage" id="proc-stage">分析素材</div>
+        <div class="proc-desc" id="proc-desc">正在读取内容</div>
+        <div class="pbar"><i id="proc-bar"></i></div>
+      </div>
+    </div>
+
+    <!-- ============ 拼长图 · 结果页（v7.5 集成） ============ -->
+    <div class="screen" id="scr-stresult" style="background:#FAF7EF">
+      <div class="scr-top" style="justify-content:center"><div class="tt">拼接完成</div></div>
+      <div style="text-align:center;font-size:11px;color:#8C887D;padding:2px 20px 0" id="res-meta"></div>
+      <div class="seg-chips" id="seg-row" style="display:none;justify-content:center;gap:8px;padding:8px 20px 0;display:none"></div>
+      <div class="res-view"><div class="chat" id="seg-content"></div></div>
+      <div class="res-note">↑ 可上下滑动预览 · 状态栏与重复内容已自动剔除</div>
+      <div class="res-actions">
+        <button class="btn primary" style="width:100%;padding:13px;font-size:15px" onclick="extractText()">提取文字进摘录</button>
+        <div class="row">
+          <button class="btn" style="flex:1" onclick="showToast('长图已保存到相册（干净原图，无水印）')">保存到相册</button>
+          <button class="btn" style="flex:1" onclick="showToast('已调起系统分享面板')">分享</button>
+        </div>
       </div>
     </div>
 
@@ -983,6 +1196,13 @@
 </div>
 
 <div class="proto-foot">
+  <b>v7.4 商业化落位：免费下载 + 7 天全功能试用 + ¥12 买断（与「帧选」配额墙、「宏观罗盘」试用制三 App 统一）</b><br>
+  · 列表页顶部新增<b>授权状态切换条</b>（试用中 / 免费版 / 高级版），三个状态都可直接点开演示<br>
+  · <b>试用中</b>：全部功能可用，列表只多一条琥珀色横幅「全功能试用中 · 剩 3 天」+「了解高级版」——试用期内不打断任何操作，付费墙只在用户主动点进来时出现<br>
+  · <b>免费版（试用结束）</b>：浏览 / 编辑 / <b>单张卡片分享永远免费无水印</b>；两条硬门槛走付费墙——① 新建笔记超条数上限（正式版 30 条，原型取 5 条便于演示），② 多选「导出」批量打包<br>
+  · <b>付费墙</b>只有一个主按钮：<b>¥12 · 一次买断，永久使用</b>；不做订阅、不做月费，页面写明「支持家庭共享」；下面一行小字「恢复购买」（审核指南 3.1.1）与「兑换码」（内测官 Offer Code 入口）<br>
+  · 门槛触发时付费墙顶部有一句<b>情境原因</b>（「免费版最多保存 N 条…」/「批量导出是高级版功能…」），先解释为什么弹，再卖——不做冷启动强弹<br>
+  · 老用户（¥12 付费下载时期购买）经「恢复购买」直接获得高级版；内测官走兑换码，两条路都汇到同一授权状态<br><br>
   <b>v6.2 想法编辑态：点击任意一条想法即可查看</b><br>
   ① 编辑时整条想法换成白色卡片：图标与时间收进顶栏，正文拿到整宽，字号从 14 提到 16（此前是"辅助文字"的字号，撑不起编辑）<br>
   ② 卡片最小 96pt（约 3 行），打字自动长高，最高 180pt（约 6 行）后内部滚动——不长成整屏，也不挤成一行<br>
@@ -1278,6 +1498,68 @@
   function hideToast() {
     clearTimeout(showToast._t);
     document.getElementById('app-toast').classList.remove('show');
+  }
+
+  /* ===== 授权状态（v7.4）：免费下载 + 7 天全功能试用 + ¥12 买断 =====
+     试用中：全部功能可用，横幅提示剩余天数（不打断任何操作）
+     免费版（试用结束）：可浏览/编辑/单张卡片分享（免费无水印）；
+       新建超上限、批量导出 → 付费墙
+     高级版：一次买断，全部解锁 */
+  const FREE_LIMIT = 5;                    // 正式版 30 条；原型取 5 便于演示门槛
+  const WHY = {
+    'free-limit': '免费版最多保存 ' + FREE_LIMIT + ' 条笔记。升级高级版后不限条数，已有笔记不受影响。',
+    'export': '批量导出是高级版功能。单张卡片的分享保持免费、无水印。',
+    'screen-rec': '录屏转长图是高级版功能（边录边拼 / 导入视频）。截图拼接始终免费，试用期内可体验录屏功能。'
+  };
+  let lic = 'trial';
+  function licOpen() { return lic !== 'free'; }   // 试用 / 高级版都放开
+  function setLic(s) {
+    lic = s;
+    document.querySelectorAll('#lic-bar button[data-lic]').forEach(b => b.classList.toggle('on', b.dataset.lic === s));
+    renderLic();
+  }
+  function renderLic() {
+    const b = document.getElementById('lic-banner');
+    if (lic === 'trial') {
+      b.innerHTML = '<span>全功能试用中 · 剩 3 天，结束后免费版可存 ' + FREE_LIMIT + ' 条</span><a onclick="openPaywall()">了解高级版 ›</a>';
+      b.className = 'lic-banner trial';
+    } else if (lic === 'free') {
+      b.innerHTML = '<span>试用已结束 · 免费版可存 ' + FREE_LIMIT + ' 条（当前 ' + notes.length + ' 条）</span><a onclick="openPaywall()">升级 ›</a>';
+      b.className = 'lic-banner free';
+    } else {
+      b.innerHTML = '<span>高级版 · 一次买断，全部功能已解锁</span>';
+      b.className = 'lic-banner pro';
+    }
+    renderList();
+  }
+  function openPaywall(why) {
+    const w = document.getElementById('pay-why');
+    if (why && WHY[why]) { w.innerHTML = WHY[why]; w.classList.add('show'); }
+    else w.classList.remove('show');
+    document.getElementById('pay-sheet').style.display = 'block';
+  }
+  function closePaywall() { document.getElementById('pay-sheet').style.display = 'none'; }
+  function doBuy() {
+    closePaywall();
+    setLic('pro');
+    showToast('高级版已解锁 · 一次买断，永久使用（演示）');
+  }
+  function doRestore() {
+    closePaywall();
+    setLic('pro');
+    showToast('已恢复你的购买（演示）');
+  }
+  function doRedeem() {
+    closePaywall();
+    setLic('pro');
+    showToast('内测官兑换码兑换成功（演示）');
+  }
+
+  function openExport() {
+    if (!selected.size) return;
+    if (!licOpen()) { openPaywall('export'); return; }   // 免费版：批量导出 → 付费墙
+    document.getElementById('exp-cnt').textContent = '（已选 ' + selected.size + ' 条）';
+    document.getElementById('export-sheet').style.display = 'block';
   }
   function doExport() {
     if (expBusy) return;                       // 防双击
@@ -1636,33 +1918,246 @@
 
   function resetCap() { setCapMode(capMode); }
 
-  /* ===== 随手记 / 纯文字新建 ===== */
+  /* ===== 收集（v7.5）：备忘录式编辑器 + 两段切换「笔记｜拼长图」 =====
+     笔记模式：直接打字，或下方「选择图片 / 拍照」添加图片素材；
+       保存时图片逐张 OCR 引文，与文字合并为一条笔记（条数成本只算 1 条）
+     拼长图模式：从相册选 2+ 截图拼接（免费）/ 选录屏或实时录屏转长图（高级版） */
+  let cmpMode = 'note';
+  let noteSel = [], stitchSel = [];
+  function curSel() { return cmpMode === 'note' ? noteSel : stitchSel; }
+  function setCmpMode(m) {
+    cmpMode = m;
+    document.querySelectorAll('#cmp-seg button').forEach(b => b.classList.toggle('on', b.dataset.m === m));
+    document.getElementById('cmp-note').style.display = m === 'note' ? 'block' : 'none';
+    document.getElementById('cmp-stitch').style.display = m === 'stitch' ? 'block' : 'none';
+    updateCmpFoot();
+  }
+  function renderChips() {
+    const boxId = cmpMode === 'note' ? 'note-chips' : 'stitch-chips';
+    document.getElementById(boxId).innerHTML = curSel().map((s, i) =>
+      '<div class="chip"><span>' + (s.type === 'video' ? '🎬' : '🖼️') + '</span><span>' + esc(s.label) + '</span>'
+      + '<span class="meta">' + (s.type === 'video' ? '录屏' : (s.label.startsWith('照片') ? '照片' : '截图')) + '</span>'
+      + '<span class="rm" onclick="rmSel(' + i + ')">✕</span></div>').join('');
+    document.getElementById('live-entry').style.display = (cmpMode === 'stitch' && !stitchSel.length) ? 'block' : 'none';
+    updateCmpFoot();
+  }
+  function rmSel(i) { curSel().splice(i, 1); renderChips(); }
+  function updateCmpFoot() {
+    const btn = document.getElementById('cmp-btn');
+    if (cmpMode === 'note') {
+      const v = document.getElementById('compose-input').value.trim();
+      const n = noteSel.length;
+      if (!v && !n) { btn.disabled = true; btn.textContent = '保存'; }
+      else if (n) { btn.disabled = false; btn.textContent = '保存（识别 ' + n + ' 张图片）'; }
+      else { btn.disabled = false; btn.textContent = '保存'; }
+      updateComposeSplit();
+    } else {
+      const vids = stitchSel.filter(s => s.type === 'video').length;
+      const shots = stitchSel.length - vids;
+      if (!stitchSel.length) { btn.disabled = true; btn.textContent = '开始拼接'; }
+      else if (vids && shots) { btn.disabled = false; btn.textContent = '开始处理'; }
+      else if (vids) { btn.disabled = false; btn.textContent = '转换为长图'; }
+      else if (shots === 1) { btn.disabled = true; btn.textContent = '开始拼接（再选 1 张以上）'; }
+      else { btn.disabled = false; btn.textContent = '开始拼接（' + shots + ' 张）'; }
+    }
+  }
   function openCompose() {
     document.getElementById('compose-sheet').style.display = 'block';
     document.getElementById('compose-input').value = '';
     document.getElementById('compose-tag').value = '';
-    updateComposeSplit();
+    noteSel = []; stitchSel = [];
+    setCmpMode('note');
+    renderChips();
   }
-  function closeCompose() { document.getElementById('compose-sheet').style.display = 'none'; }
-  function updateComposeSplit() {
-    const v = document.getElementById('compose-input').value;
-    document.getElementById('compose-split').innerHTML = splitPreviewHTML(smartSplit(v));
+  function closeCompose() {
+    document.getElementById('compose-sheet').style.display = 'none';
+    closePicker();
+  }
+  function cmpAction() {
+    if (cmpMode === 'note') { saveCompose(); return; }
+    const vids = stitchSel.filter(s => s.type === 'video').length;
+    const shots = stitchSel.length - vids;
+    if (vids) {
+      runPipeline(VIDEO_STAGES, '正在拼接（屏幕录制）', () => {
+        stitchSel = []; renderChips();
+        showStitchResult('1080 × 2876 · 来自屏幕录制');
+        showToast('拼接完成，用时 4.2 秒');
+      });
+    } else if (shots >= 2) {
+      runPipeline(SHOT_STAGES, '正在拼接（截图）', () => {
+        const segs = shots >= 4 ? 2 : 1;
+        stitchSel = []; renderChips();
+        showStitchResult('1080 × 2214 · 来自 ' + shots + ' 张截图' + (segs > 1 ? ' · 自动识别为 ' + segs + ' 段' : ''), segs);
+        showToast('拼接完成 · 已剔除状态栏与重复内容');
+      });
+    }
   }
   function saveCompose() {
     const v = document.getElementById('compose-input').value.trim();
-    if (!v) return;
+    const n = noteSel.length;
+    if (!v && !n) return;
+    if (!licOpen() && notes.length >= FREE_LIMIT) {      // 免费版：条数上限 → 付费墙
+      closeCompose();
+      openPaywall('free-limit');
+      return;
+    }
     const s = smartSplit(v);
     const tagRaw = document.getElementById('compose-tag').value.trim() || '随手记';
     const tag = tagRaw.startsWith('#') ? tagRaw.slice(1) : tagRaw;
+    if (n) {   // 有图片素材：逐张识别引文，与文字合并为一条笔记
+      runPipeline(NOTE_STAGES, '正在识别（' + n + ' 张）', () => {
+        const demo = DEMO_QUOTES[(notes.length) % DEMO_QUOTES.length];
+        notes.unshift({
+          id: Date.now(), title: s.title || '', tags: [tag],
+          src: v ? '随手记' : '截图摘录', time: '刚刚',
+          text: v ? v + '\n\n' + demo : demo, thoughts: []
+        });
+        noteSel = []; renderChips();
+        document.getElementById('compose-input').value = '';
+        renderList();
+        go('list');
+        showToast(n > 1 ? '已生成 1 条笔记 · 合并 ' + n + ' 段引文 ✓' : '已生成书摘笔记 ✓');
+      });
+      return;
+    }
     notes.unshift({
       id: Date.now(), title: s.title || '',
-      tags: [tag], src: '随手记', time: '2026年11月8日 21:59',
+      tags: [tag], src: '随手记', time: '刚刚',
       text: v, thoughts: []
     });
     renderList();
     closeCompose();
   }
+  function updateComposeSplit() {
+    const v = document.getElementById('compose-input').value;
+    document.getElementById('compose-split').innerHTML = splitPreviewHTML(smartSplit(v));
+  }
   document.getElementById('compose-input').addEventListener('input', updateComposeSplit);
+
+  /* ---- 相册选择器（模拟 PHPicker，实机由系统呈现） ---- */
+  let pkCtx = 'note';
+  function openPicker(ctx) {
+    pkCtx = ctx;
+    document.querySelectorAll('#pk-grid .pk-cell').forEach(c => c.classList.remove('sel'));
+    updatePkBtn();
+    document.getElementById('picker-sheet').style.display = 'block';
+  }
+  function closePicker() { document.getElementById('picker-sheet').style.display = 'none'; }
+  function pkTg(el) {
+    if (el.dataset.type === 'video') {
+      if (pkCtx === 'note') { showToast('笔记只支持图片素材 · 录屏请在「拼长图」中使用'); return; }
+      if (!licOpen()) { closePicker(); openPaywall('screen-rec'); return; }   // 免费版：选录屏 → 付费墙
+    }
+    el.classList.toggle('sel');
+    updatePkBtn();
+  }
+  function updatePkBtn() {
+    const n = document.querySelectorAll('#pk-grid .pk-cell.sel').length;
+    const b = document.getElementById('pk-btn');
+    b.disabled = !n;
+    b.textContent = n ? '添加 ' + n + ' 项素材' : '添加所选素材';
+  }
+  function confirmPicker() {
+    document.querySelectorAll('#pk-grid .pk-cell.sel').forEach(c => {
+      curSel().push({ type: c.dataset.type, label: c.dataset.label });
+    });
+    closePicker();
+    renderChips();
+  }
+
+  /* ---- 拼长图处理与结果 ---- */
+  const VIDEO_STAGES = [
+    ['分析视频帧序列', '正在读取屏幕录制，检测页面静止的干净帧'],
+    ['静止帧检测', '剔除运动模糊，只保留画面停住时的清晰帧'],
+    ['增量拼接', '相邻帧一维匹配，自动去除重复内容'],
+    ['固定层剔除', '状态栏、导航栏、吸底元素已自动移除']
+  ];
+  const SHOT_STAGES = [
+    ['分析截图序列', '按时间排序，识别重叠与断链分组'],
+    ['自动拼接', '中间图状态栏已剔除，重复内容已去重']
+  ];
+  const NOTE_STAGES = [
+    ['识别文字', '本地 OCR，逐张提取引文与出处'],
+    ['合并为一条笔记', '引文与已输入文字按顺序合并']
+  ];
+  const DEMO_QUOTES = [
+    '「都道是金玉良缘，俺只念木石前盟。」',
+    '「多少人用「意难平」这三个字来做网名，可谁又真的能做到意难平呢。」',
+    '「我们把世界看错，反说它欺骗了我们。」'
+  ];
+  function runPipeline(stages, title, done) {
+    document.getElementById('proc-title').textContent = title;
+    go('proc');
+    let i = 0;
+    document.getElementById('proc-bar').style.width = '10%';
+    (function step() {
+      if (i < stages.length) {
+        document.getElementById('proc-stage').textContent = stages[i][0];
+        document.getElementById('proc-desc').textContent = stages[i][1];
+        document.getElementById('proc-bar').style.width = (10 + (i + 1) * 90 / stages.length) + '%';
+        i++; setTimeout(step, 850);
+      } else setTimeout(done, 300);
+    })();
+  }
+  const CHAT_HTML =
+      '<div class="day">— 11月30日 —</div>'
+    + '<div class="msg left"><div class="av"></div><div class="bub">下午 3 点的评审会议改到会议室 B 了</div></div>'
+    + '<div class="msg right"><div class="av"></div><div class="bub">收到，方案我会提前发群里</div></div>'
+    + '<div class="msg left"><div class="av"></div><div class="bub">把这段聊天记录拼成长图存档一下，以后好找</div></div>'
+    + '<div class="msg right"><div class="av"></div><div class="bub">选这几张截图，自动就拼好了 👍</div></div>';
+  const ART_HTML =
+      '<div class="day" style="font-family:\'Songti SC\',serif">— 网页文章 —</div>'
+    + '<div style="font-size:15px;font-weight:700;line-height:1.6;margin-bottom:10px">为什么工具类 App 的核心竞争力是「完成质量」</div>'
+    + '<div style="font-size:13px;color:#3a3a3c;line-height:1.9">工具类 App 的技术从来不是护城河。真正的护城河是分发渠道、口碑评分、完成的品质感。一张错位的长图，比一句「这两张可能不是同一页面」的伤害大十倍。</div>';
+  let segData = [];
+  function showStitchResult(meta, segs = 1) {
+    document.getElementById('res-meta').textContent = meta;
+    segData = segs > 1 ? [CHAT_HTML, ART_HTML] : [CHAT_HTML];
+    const row = document.getElementById('seg-row');
+    if (segs > 1) {
+      row.style.display = 'flex';
+      row.innerHTML = '<div class="seg-chip on" onclick="segTo(0,this)">第 1 段 · 聊天记录</div>'
+                    + '<div class="seg-chip" onclick="segTo(1,this)">第 2 段 · 网页文章</div>';
+    } else row.style.display = 'none';
+    document.getElementById('seg-content').innerHTML = segData[0];
+    go('stresult');
+  }
+  function segTo(i, chip) {
+    document.querySelectorAll('#seg-row .seg-chip').forEach(c => c.classList.remove('on'));
+    chip.classList.add('on');
+    document.getElementById('seg-content').innerHTML = segData[i];
+  }
+  function extractText() {   // 闭环卖点：长图 → 提取文字 → 一条摘录笔记
+    if (!licOpen() && notes.length >= FREE_LIMIT) { openPaywall('free-limit'); return; }
+    notes.unshift({
+      id: Date.now(), title: '下午 3 点的评审会议改到会议室 B 了',
+      tags: ['聊天记录'], src: '拼长图提取', time: '刚刚',
+      text: '下午 3 点的评审会议改到会议室 B 了。收到，方案我会提前发群里。把这段聊天记录拼成长图存档一下，以后好找。',
+      thoughts: []
+    });
+    renderList();
+    go('list');
+    showToast('已提取文字，生成一条摘录 ✓');
+  }
+
+  /* ---- 实时录屏转长图（Broadcast；App 内入口与控制中心长按同源，同一个扩展） ---- */
+  let liveBusy = false;
+  function startLive() {
+    if (liveBusy) return;
+    if (!licOpen()) { openPaywall('screen-rec'); return; }   // 免费版 → 付费墙
+    liveBusy = true;
+    document.getElementById('rec-pill').classList.add('on');
+    showToast('已调起系统录屏（Broadcast）· 现在可以离开 App 去滚动页面');
+    setTimeout(() => {
+      document.getElementById('rec-pill').classList.remove('on');
+      runPipeline(VIDEO_STAGES, '正在拼接（实时录屏）', () => {
+        liveBusy = false;
+        stitchSel = []; renderChips();
+        showStitchResult('1080 × 2876 · 来自实时录屏 · 边录边拼');
+        showToast('录制已停止 · 长图已生成');
+      });
+    }, 2200);
+  }
 
   /* ===== 桌面小组件（WidgetKit 视觉预览） ===== */
   const wgData = {
@@ -1739,15 +2234,16 @@
   }
 
   /* ===== 路由 ===== */
-  const screens = ['list','detail','capture','widget'];
+  const screens = ['list','detail','capture','widget','proc','stresult'];
   function go(name) {
     screens.forEach(s => document.getElementById('scr-' + s).classList.toggle('active', s === name));
     document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.s === name));
     document.getElementById('wg-bar').classList.toggle('show', name === 'widget');
+    document.getElementById('lic-bar').classList.toggle('show', name === 'list');
     document.getElementById('later-note').classList.toggle('show', name === 'widget');
+    if (name !== 'list') closeExport(), closeCompose(), closeRange(), closeLegal(), closePaywall();
     if (name === 'capture') resetCap();
     if (name === 'widget') wgRender(wgSize);
-    if (name !== 'list') closeExport(), closeCompose(), closeRange(), closeLegal();
     if (name !== 'detail') { closeOverlay(); hideKeyboard(); document.getElementById('wg-banner').classList.remove('show'); }
     if (name !== 'widget') closeWgConfig();
   }
@@ -1757,7 +2253,7 @@
   }));
 
   wgRender('m');
-  renderList();
+  setLic('trial');   // 内部会调 renderList()
 </script>
 </body>
 </html>

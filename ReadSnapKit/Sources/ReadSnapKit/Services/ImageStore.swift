@@ -17,6 +17,24 @@ public enum ImageStore {
         return "Images/\(name)"
     }
 
+    /// 拼长图等无损产物（PNG）
+    public static func savePNG(_ image: UIImage) throws -> String {
+        guard let dir = AppGroup.imagesDirectory else {
+            throw StoreError.noAppGroup
+        }
+        let name = "stitch-\(filenameTimestamp()).png"
+        let url = dir.appendingPathComponent(name)
+        guard let data = image.pngData() else {
+            throw StoreError.encodeFailed
+        }
+        try data.write(to: url, options: .atomic)
+        return "Images/\(name)"
+    }
+
+    public static func savePNG(_ cgImage: CGImage) throws -> String {
+        try savePNG(UIImage(cgImage: cgImage))
+    }
+
     /// 将 Inbox 暂存文件移动到 Images 永久目录，返回新相对路径
     public static func promoteFromInbox(relativePath: String) throws -> String {
         guard let src = AppGroup.absoluteURL(forRelativePath: relativePath),

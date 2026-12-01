@@ -922,7 +922,7 @@ struct ScreenshotPreview: View {
                         Spacer(minLength: 0)
                         ZStack(alignment: .bottom) {
                             Group {
-                                if let path = note.imagePath, let image = ImageStore.load(relativePath: path) {
+                                if let path = note.primaryImagePath, let image = ImageStore.load(relativePath: path) {
                                     Image(uiImage: image)
                                         .resizable()
                                         .scaledToFill()
@@ -1004,7 +1004,7 @@ private struct ScreenshotFullscreenView: View {
     var body: some View {
         ZStack {
             Color.black.opacity(0.94).ignoresSafeArea()
-            if let path = note.imagePath, let image = ImageStore.load(relativePath: path) {
+            if let path = note.primaryImagePath, let image = ImageStore.load(relativePath: path) {
                 Image(uiImage: image)
                     .resizable()
                     .scaledToFit()

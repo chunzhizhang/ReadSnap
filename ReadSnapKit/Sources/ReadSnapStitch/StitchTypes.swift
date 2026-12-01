@@ -1,0 +1,90 @@
+import CoreGraphics
+import Foundation
+
+public struct StitchOptions: Sendable {
+    /// 固定栏检测失败时的顶部回退裁切比例
+    public var topCropRatio: CGFloat
+    /// 固定栏检测失败时的底部回退裁切比例
+    public var bottomCropRatio: CGFloat
+    /// 低于此相关分数则截图断链
+    public var breakThreshold: Float
+    /// 匹配用降采样最大宽度
+    public var matchMaxWidth: Int
+    /// 单次滚动追加占滚动区高度的上限
+    public var maxOverlapRatio: CGFloat
+    /// 行差低于此值视为「该行未变」（固定栏）
+    public var chromeRowDiff: Float
+
+    public static let `default` = StitchOptions(
+        topCropRatio: 0.08,
+        bottomCropRatio: 0.05,
+        breakThreshold: 0.55,
+        matchMaxWidth: 280,
+        maxOverlapRatio: 0.92,
+        chromeRowDiff: 0.02
+    )
+
+    public init(
+        topCropRatio: CGFloat,
+        bottomCropRatio: CGFloat,
+        breakThreshold: Float,
+        matchMaxWidth: Int,
+        maxOverlapRatio: CGFloat,
+        chromeRowDiff: Float = 0.02
+    ) {
+        self.topCropRatio = topCropRatio
+        self.bottomCropRatio = bottomCropRatio
+        self.breakThreshold = breakThreshold
+        self.matchMaxWidth = matchMaxWidth
+        self.maxOverlapRatio = maxOverlapRatio
+        self.chromeRowDiff = chromeRowDiff
+    }
+}
+
+public struct StitchMeta: Sendable {
+    public let inputCount: Int
+    public let segmentCount: Int
+    public let outputWidth: Int
+    public let outputHeight: Int
+    public let fromVideo: Bool
+
+    public init(
+        inputCount: Int,
+        segmentCount: Int,
+        outputWidth: Int,
+        outputHeight: Int,
+        fromVideo: Bool = false
+    ) {
+        self.inputCount = inputCount
+        self.segmentCount = segmentCount
+        self.outputWidth = outputWidth
+        self.outputHeight = outputHeight
+        self.fromVideo = fromVideo
+    }
+}
+
+public struct StitchResult: @unchecked Sendable {
+    public let image: CGImage
+    public let segments: [CGImage]
+    public let meta: StitchMeta
+
+    public init(image: CGImage, segments: [CGImage], meta: StitchMeta) {
+        self.image = image
+        self.segments = segments
+        self.meta = meta
+    }
+}
+
+public enum StitchError: Error, LocalizedError, Sendable {
+    case tooFewImages
+    case invalidImage
+    case concatFailed
+
+    public var errorDescription: String? {
+        switch self {
+        case .tooFewImages: "Need at least 2 frames"
+        case .invalidImage: "Invalid image"
+        case .concatFailed: "Failed to compose long image"
+        }
+    }
+}
