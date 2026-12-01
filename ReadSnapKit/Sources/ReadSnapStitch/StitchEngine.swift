@@ -204,10 +204,23 @@ public enum StitchEngine {
             let maxRatio = min(options.maxOverlapRatio, gap == 1 ? 0.38 : 0.78)
             let maxTake = max(2, Int(CGFloat(nextScrollH) * maxRatio))
 
-            // 优先：上一帧滚动区底带 → next 搜 take。
-            // 密排正文上中部锚点投票容易把 dy 估大，造成整段重复。
+            // 画布若收在笔画中间，先裁到上一处空白行，避免半截字 + 整行再贴一次
+            if let trimmed = trimTrailingPartialLine(scrollCanvas, maxLook: 56) {
+                scrollCanvas = trimmed
+            }
+
+            // 优先：用「已拼画布底带」估 take（精修后画布底 ≠ 上一帧底，对帧匹配会半截字/叠行）
+            // 其次才回退到上一帧底带 / 投票。
             var roughTake: Int?
-            if let band = estimateTakeByBottomBand(
+            if let band = estimateTakeFromCanvas(
+                canvas: scrollCanvas,
+                next: next,
+                chrome: chrome,
+                maxTake: maxTake,
+                matchMaxWidth: options.matchMaxWidth
+            ) {
+                roughTake = band.take
+            } else if let band = estimateTakeByBottomBand(
                 previous: frames[lastIdx],
                 next: next,
                 chrome: chrome,
@@ -231,7 +244,6 @@ public enum StitchEngine {
                     nextScrollH,
                     maxTake
                 )
-                // 投票结果必须能通过底带校验，否则宁可跳帧（后续跨帧再补）
                 if let verified = estimateTakeByBottomBand(
                     previous: frames[lastIdx],
                     next: next,
@@ -248,40 +260,52 @@ public enum StitchEngine {
             }
 
             if let roughTake, roughTake > 1 {
-                // 全分辨率精修 take，消除降采样取整造成的接缝白线
                 var take = refineTake(
                     previous: frames[lastIdx],
                     next: next,
                     chrome: chrome,
                     roughTake: roughTake
                 )
-                // 精修只允许小幅上修，避免又把重复段加回来
                 take = min(take, roughTake + 8)
+                // 把切割线吸到空白行，避免切在笔画中间
+                take = snapTakeToWhitespace(
+                    next: next,
+                    chrome: chrome,
+                    take: take,
+                    maxDelta: 36
+                )
                 if take > 1 {
                     let blend = min(6, max(2, take / 80))
                     let sliceH = min(take + blend, nextScrollH)
                     let sliceY = next.height - chrome.bottom - sliceH
-                    if let slice = crop(next, x: 0, y: sliceY, width: w, height: sliceH) {
-                        let useBlend = min(blend, sliceH - 1)
-                        // 重叠带对不上时保墨融合会把错位字叠成「重影」；改为硬切
+                    if let rawSlice = crop(next, x: 0, y: sliceY, width: w, height: sliceH) {
+                        let useBlend = min(blend, rawSlice.height - 1)
                         if seamOverlapMatches(
                             top: scrollCanvas,
-                            bottom: slice,
+                            bottom: rawSlice,
                             blend: useBlend
                         ) {
                             scrollCanvas = try stackWithSeamBlend(
                                 top: scrollCanvas,
-                                bottom: slice,
+                                bottom: rawSlice,
                                 blend: useBlend
                             )
-                        } else if let hard = crop(
+                        } else if var hard = crop(
                             next,
                             x: 0,
                             y: next.height - chrome.bottom - take,
                             width: w,
                             height: take
                         ) {
-                            scrollCanvas = try stackNoOverlap(top: scrollCanvas, bottom: hard)
+                            // 画布底与新片头顶若已重叠一行，裁掉片头，去掉「思想。」类重复
+                            hard = trimOverlappingHead(
+                                canvas: scrollCanvas,
+                                slice: hard,
+                                maxTrim: 72
+                            ) ?? hard
+                            if hard.height > 1 {
+                                scrollCanvas = try stackNoOverlap(top: scrollCanvas, bottom: hard)
+                            }
                         }
                     }
                 }
@@ -305,6 +329,9 @@ public enum StitchEngine {
             // else: 跳过本帧，等后面更清晰的帧对齐 lastIdx
         }
 
+        // 清掉「半截行紧贴完整同行」的残影
+        scrollCanvas = removePartialLineGhosts(scrollCanvas)
+
         // 拼回固定栏
         guard let topBar = crop(frames[0], x: 0, y: 0, width: w, height: chrome.top),
               let bottomBar = crop(
@@ -318,6 +345,206 @@ public enum StitchEngine {
 
         var out = try stackNoOverlap(top: topBar, bottom: scrollCanvas)
         out = try stackNoOverlap(top: out, bottom: bottomBar)
+        return out
+    }
+
+    /// 去掉接缝处「半截字 + 下方完整同行」的残影
+    private static func removePartialLineGhosts(_ canvas: CGImage) -> CGImage {
+        // 用更高分辨率做半截行检测，过小会把字脚差异放大
+        let matchW = min(canvas.width, 540)
+        guard let g = downscaleGray(canvas, maxWidth: matchW), g.height > 80 else { return canvas }
+        let scale = CGFloat(g.height) / CGFloat(canvas.height)
+        let usableW = max(8, g.width * 11 / 12)
+
+        var cutRanges: [(lo: Int, hi: Int)] = [] // full-res y ranges to delete
+        let partialMin = max(6, Int((12 * scale).rounded()))
+        let partialMax = max(partialMin + 1, Int((30 * scale).rounded()))
+        var y = 8
+        while y + partialMax * 2 + 4 < g.height {
+            let ink = 1 - rowMean(g, y: y, width: usableW)
+            if ink < 0.045 {
+                y += 2
+                continue
+            }
+            // 量这段墨迹厚度
+            var run = 0
+            while y + run < g.height, 1 - rowMean(g, y: y + run, width: usableW) >= 0.035 {
+                run += 1
+                if run > partialMax + 6 { break }
+            }
+            if run >= partialMin, run <= partialMax {
+                // 下方小间隙后，与完整行的上半或下半比对（半截可能是字头或字脚）
+                let gapMax = max(6, Int((22 * scale).rounded()))
+                let lineMax = max(run + 2, Int((56 * scale).rounded()))
+                var matched = false
+                for gap in 0...gapMax {
+                    let y2 = y + run + gap
+                    guard y2 + run < g.height else { break }
+                    // 完整行墨迹厚度
+                    var fullRun = 0
+                    while y2 + fullRun < g.height,
+                          1 - rowMean(g, y: y2 + fullRun, width: usableW) >= 0.03,
+                          fullRun < lineMax {
+                        fullRun += 1
+                    }
+                    // 完整行应明显更厚，避免误删正常行距
+                    guard fullRun >= run + max(2, run / 4) else { continue }
+                    var bestNCC: Float = -1
+                    for offset in 0...(fullRun - run) {
+                        let score = rowBandNCC(
+                            a: g, ay: y,
+                            b: g, by: y2 + offset,
+                            rows: run,
+                            width: usableW
+                        )
+                        if score > bestNCC { bestNCC = score }
+                        if bestNCC > 0.93 { break }
+                    }
+                    // 结构高度相似即视为半截残影（亮度差时 SAD 会偏高）
+                    if bestNCC >= 0.85 {
+                        let lo = Int((CGFloat(y) / scale).rounded())
+                        let hi = Int((CGFloat(y + run + gap) / scale).rounded())
+                        if hi > lo + 2 {
+                            cutRanges.append((lo, min(hi, canvas.height)))
+                        }
+                        y = y2
+                        matched = true
+                        break
+                    }
+                }
+                if matched { continue }
+            }
+            y += max(2, run)
+        }
+
+        // 若灰度缓冲是底朝上，半截残影会表现为「长行在前、短行在后」
+        y = 8
+        while y + partialMax * 2 + 4 < g.height {
+            if 1 - rowMean(g, y: y, width: usableW) < 0.045 {
+                y += 2
+                continue
+            }
+            var run = 0
+            while y + run < g.height, 1 - rowMean(g, y: y + run, width: usableW) >= 0.035 {
+                run += 1
+                if run > Int((56 * scale).rounded()) + 4 { break }
+            }
+            let lineMin = partialMax + max(2, partialMax / 4)
+            if run >= lineMin {
+                let gapMax = max(6, Int((22 * scale).rounded()))
+                for gap in 0...gapMax {
+                    let y2 = y + run + gap
+                    guard y2 + partialMin < g.height else { break }
+                    var shortRun = 0
+                    while y2 + shortRun < g.height,
+                          1 - rowMean(g, y: y2 + shortRun, width: usableW) >= 0.035 {
+                        shortRun += 1
+                        if shortRun > partialMax + 6 { break }
+                    }
+                    guard shortRun >= partialMin, shortRun <= partialMax,
+                          run >= shortRun + max(2, shortRun / 4)
+                    else { continue }
+                    var bestNCC: Float = -1
+                    for offset in 0...(run - shortRun) {
+                        let score = rowBandNCC(
+                            a: g, ay: y2,
+                            b: g, by: y + offset,
+                            rows: shortRun,
+                            width: usableW
+                        )
+                        if score > bestNCC { bestNCC = score }
+                        if bestNCC > 0.93 { break }
+                    }
+                    if bestNCC >= 0.90 {
+                        let lo = Int((CGFloat(y2) / scale).rounded())
+                        let hi = Int((CGFloat(y2 + shortRun) / scale).rounded())
+                        if hi > lo + 2 {
+                            cutRanges.append((lo, min(hi, canvas.height)))
+                        }
+                        y = y2 + shortRun
+                        break
+                    }
+                }
+            }
+            y += max(2, run)
+        }
+
+        // 短行整行重复（如「思想。」贴了两次）
+        y = 8
+        while y + 40 < g.height {
+            if 1 - rowMean(g, y: y, width: usableW) < 0.045 {
+                y += 2
+                continue
+            }
+            var run = 0
+            while y + run < g.height, 1 - rowMean(g, y: y + run, width: usableW) >= 0.035 {
+                run += 1
+                if run > partialMax + 8 { break }
+            }
+            let shortMax = max(partialMax, Int((36 * scale).rounded()))
+            if run >= partialMin, run <= shortMax {
+                let gapMax = max(4, Int((18 * scale).rounded()))
+                for gap in 0...gapMax {
+                    let y2 = y + run + gap
+                    guard y2 + run <= g.height else { break }
+                    var run2 = 0
+                    while y2 + run2 < g.height, 1 - rowMean(g, y: y2 + run2, width: usableW) >= 0.035 {
+                        run2 += 1
+                        if run2 > shortMax + 4 { break }
+                    }
+                    guard abs(run2 - run) <= max(2, run / 5) else { continue }
+                    let rows = min(run, run2)
+                    let score = rowBandNCC(
+                        a: g, ay: y,
+                        b: g, by: y2,
+                        rows: rows,
+                        width: usableW
+                    )
+                    if score >= 0.92 {
+                        let lo = Int((CGFloat(y2) / scale).rounded())
+                        let hi = Int((CGFloat(y2 + run2) / scale).rounded())
+                        if hi > lo + 2 {
+                            cutRanges.append((lo, min(hi, canvas.height)))
+                        }
+                        y = y2 + run2
+                        break
+                    }
+                }
+            }
+            y += max(2, run)
+        }
+
+        guard !cutRanges.isEmpty else { return canvas }
+        // 合并区间后重建
+        var merged: [(lo: Int, hi: Int)] = []
+        for r in cutRanges.sorted(by: { $0.lo < $1.lo }) {
+            if let last = merged.last, r.lo <= last.hi + 2 {
+                merged[merged.count - 1] = (last.lo, max(last.hi, r.hi))
+            } else {
+                merged.append(r)
+            }
+        }
+        var keep: [(lo: Int, hi: Int)] = []
+        var cursor = 0
+        for r in merged {
+            if r.lo > cursor { keep.append((cursor, r.lo)) }
+            cursor = max(cursor, r.hi)
+        }
+        if cursor < canvas.height { keep.append((cursor, canvas.height)) }
+        guard !keep.isEmpty else { return canvas }
+
+        let pieces = keep.compactMap { range -> CGImage? in
+            let h = range.hi - range.lo
+            guard h > 0 else { return nil }
+            return crop(canvas, x: 0, y: range.lo, width: canvas.width, height: h)
+        }
+        guard let first = pieces.first else { return canvas }
+        var out = first
+        for p in pieces.dropFirst() {
+            if let stacked = try? stackNoOverlap(top: out, bottom: p) {
+                out = stacked
+            }
+        }
         return out
     }
 
@@ -433,6 +660,233 @@ public enum StitchEngine {
     private static func scaleDy(_ dy: Int, fromHeight: Int, toHeight: Int) -> Int {
         guard fromHeight > 0 else { return dy }
         return Int((CGFloat(dy) * CGFloat(toHeight) / CGFloat(fromHeight)).rounded())
+    }
+
+    /// 用已拼画布底带在 next 滚动区搜 take，保证接缝对齐的是真实画布底而非上一帧底。
+    private static func estimateTakeFromCanvas(
+        canvas: CGImage,
+        next: CGImage,
+        chrome: Chrome,
+        maxTake: Int,
+        matchMaxWidth: Int
+    ) -> (take: Int, err: Float)? {
+        let nextScrollH = next.height - chrome.top - chrome.bottom
+        guard canvas.height > 40, nextScrollH > 40, maxTake > 1 else { return nil }
+
+        let matchW = min(canvas.width, next.width, max(160, matchMaxWidth * 2))
+        guard let cG = downscaleGray(canvas, maxWidth: matchW),
+              let nG = downscaleGray(next, maxWidth: matchW)
+        else { return nil }
+
+        let nScale = CGFloat(nG.height) / CGFloat(next.height)
+        let nTop = Int((CGFloat(chrome.top) * nScale).rounded())
+        let nBot = Int((CGFloat(chrome.bottom) * nScale).rounded())
+        let nScroll = nG.height - nTop - nBot
+        guard cG.height > 24, nScroll > 24 else { return nil }
+
+        let band = min(28, max(14, cG.height / 50))
+        let maxTakeS = min(
+            nScroll - band - 1,
+            max(2, Int((CGFloat(maxTake) * nScale).rounded()))
+        )
+        guard maxTakeS > 1 else { return nil }
+
+        let usableW = max(8, min(cG.width, nG.width) * 11 / 12)
+        guard let cY0 = inkRichBandY(
+            in: cG,
+            scrollTop: max(0, cG.height / 2),
+            scrollBottom: cG.height,
+            band: band,
+            width: usableW
+        ) else { return nil }
+        // 模板若高于画布最底，next 中匹配位置要上移同样的 offset
+        let offset = cG.height - (cY0 + band)
+
+        var samples: [(take: Int, err: Float)] = []
+        var takeS = 0
+        while takeS <= maxTakeS {
+            let nY0 = nTop + nScroll - takeS - offset - band
+            guard nY0 >= nTop else { break }
+            let err = rowBandSAD(
+                a: cG, ay: cY0,
+                b: nG, by: nY0,
+                rows: band,
+                width: usableW
+            )
+            samples.append((takeS, err))
+            takeS += 2
+        }
+        guard !samples.isEmpty else { return nil }
+
+        let minErr = samples.map(\.err).min() ?? Float.greatestFiniteMagnitude
+        guard minErr < 0.085 else { return nil }
+        let goodLimit = min(Float(0.085), max(minErr * 1.55, minErr + 0.008))
+        var candidates: [(take: Int, err: Float)] = []
+        for i in 0..<samples.count {
+            let err = samples[i].err
+            guard err <= goodLimit else { continue }
+            let left = i > 0 ? samples[i - 1].err : Float.greatestFiniteMagnitude
+            let right = i + 1 < samples.count ? samples[i + 1].err : Float.greatestFiniteMagnitude
+            if err <= left && err <= right { candidates.append(samples[i]) }
+        }
+        if candidates.isEmpty { candidates = samples.filter { $0.err <= goodLimit } }
+        guard var best = candidates.min(by: {
+            if $0.take != $1.take { return $0.take < $1.take }
+            return $0.err < $1.err
+        }) else { return nil }
+
+        let refineLo = max(0, best.take - 3)
+        let refineHi = min(maxTakeS, best.take + 3)
+        for t in refineLo...refineHi {
+            let nY0 = nTop + nScroll - t - offset - band
+            guard nY0 >= nTop else { continue }
+            let err = rowBandSAD(
+                a: cG, ay: cY0,
+                b: nG, by: nY0,
+                rows: band,
+                width: usableW
+            )
+            if err < best.err - 1e-6 || (abs(err - best.err) <= 1e-6 && t < best.take) {
+                best = (t, err)
+            }
+        }
+
+        guard best.err < 0.085 else { return nil }
+        let take = Int((CGFloat(best.take) / nScale).rounded())
+        return (min(max(0, take), min(maxTake, nextScrollH)), best.err)
+    }
+
+    /// 切割线落在笔画上时，吸附到附近更白的行
+    private static func snapTakeToWhitespace(
+        next: CGImage,
+        chrome: Chrome,
+        take: Int,
+        maxDelta: Int
+    ) -> Int {
+        let scrollH = next.height - chrome.top - chrome.bottom
+        guard take > 4, take < scrollH, maxDelta > 0 else { return take }
+        let matchW = min(next.width, 420)
+        guard let g = downscaleGray(next, maxWidth: matchW) else { return take }
+        let scale = CGFloat(g.height) / CGFloat(next.height)
+        let topS = Int((CGFloat(chrome.top) * scale).rounded())
+        let botS = Int((CGFloat(chrome.bottom) * scale).rounded())
+        let scrollS = g.height - topS - botS
+        let takeS = Int((CGFloat(take) * scale).rounded())
+        let cutY = topS + scrollS - takeS
+        guard cutY > topS + 1, cutY < g.height - botS - 1 else { return take }
+
+        let usableW = max(8, g.width * 11 / 12)
+        let white0 = rowMean(g, y: cutY, width: usableW)
+        // 朋友圈水印会把「白底」拉到 ~0.88，阈值不能按纯白来
+        if white0 > 0.88 { return take }
+
+        let deltaS = max(2, Int((CGFloat(maxDelta) * scale).rounded()))
+        var bestY = cutY
+        var bestWhite = white0
+        for y in max(topS + 1, cutY - deltaS)...min(g.height - botS - 1, cutY + deltaS) {
+            let white = rowMean(g, y: y, width: usableW)
+            let neigh = (rowMean(g, y: max(topS, y - 1), width: usableW)
+                + rowMean(g, y: min(g.height - 1, y + 1), width: usableW)) / 2
+            // 真正的行缝：本行和邻行都相对更白
+            let gapWhite = min(white, neigh)
+            if gapWhite > bestWhite + 0.025 {
+                bestWhite = gapWhite
+                bestY = y
+            }
+        }
+        guard bestWhite > 0.84, bestWhite > white0 + 0.035 else { return take }
+        let newTakeS = topS + scrollS - bestY
+        let newTake = Int((CGFloat(newTakeS) / scale).rounded())
+        return min(max(2, newTake), scrollH)
+    }
+
+    /// 仅当画布底是「半截字」（底部墨迹带明显短于一行）时，回退到上一空白缝。
+    /// 完整一行收尾不裁，避免把正常段尾吃掉。
+    private static func trimTrailingPartialLine(_ canvas: CGImage, maxLook: Int) -> CGImage? {
+        guard canvas.height > maxLook + 8, maxLook > 8 else { return nil }
+        let matchW = min(canvas.width, 420)
+        guard let g = downscaleGray(canvas, maxWidth: matchW) else { return nil }
+        let scale = CGFloat(g.height) / CGFloat(canvas.height)
+        let lookS = max(8, Int((CGFloat(maxLook) * scale).rounded()))
+        let usableW = max(8, g.width * 11 / 12)
+        let bottom = g.height - 1
+        if rowMean(g, y: bottom, width: usableW) > 0.88 { return nil }
+
+        // 从底往上量连续墨迹厚度
+        var inkRun = 0
+        while inkRun < lookS {
+            let y = bottom - inkRun
+            if y < 0 { break }
+            if 1 - rowMean(g, y: y, width: usableW) < 0.04 { break }
+            inkRun += 1
+        }
+        // 半截字大约 4～26px（1080 宽正文）；完整一行通常更厚
+        let inkRunFull = Int((CGFloat(inkRun) / scale).rounded())
+        guard inkRunFull >= 4, inkRunFull <= 26 else { return nil }
+
+        var gapY: Int?
+        let lo = max(0, g.height - lookS)
+        for y in stride(from: bottom - inkRun, through: lo, by: -1) {
+            let white = rowMean(g, y: y, width: usableW)
+            let neigh = y > 0 ? rowMean(g, y: y - 1, width: usableW) : white
+            if white > 0.86, neigh > 0.84 {
+                gapY = y
+                break
+            }
+        }
+        guard let gapY, gapY < g.height - 3 else { return nil }
+        let keep = Int((CGFloat(gapY + 1) / scale).rounded())
+        guard keep > 16, keep < canvas.height - 2 else { return nil }
+        return crop(canvas, x: 0, y: 0, width: canvas.width, height: keep)
+    }
+
+    /// 若新片头顶与画布底已重叠，裁掉片头重复行
+    private static func trimOverlappingHead(
+        canvas: CGImage,
+        slice: CGImage,
+        maxTrim: Int
+    ) -> CGImage? {
+        guard canvas.height > 16, slice.height > 16, maxTrim > 4 else { return slice }
+        let matchW = min(canvas.width, slice.width, 360)
+        guard let cG = downscaleGray(canvas, maxWidth: matchW),
+              let sG = downscaleGray(slice, maxWidth: matchW)
+        else { return slice }
+
+        let scale = CGFloat(sG.height) / CGFloat(slice.height)
+        let maxTrimS = min(
+            sG.height / 2,
+            cG.height / 2,
+            max(4, Int((CGFloat(maxTrim) * scale).rounded()))
+        )
+        let usableW = max(8, min(cG.width, sG.width) * 11 / 12)
+
+        // 片头要有一定墨迹结构，避免纯色/渐变误裁
+        let headInk = bandInk(sG, y0: 0, rows: min(12, sG.height), width: usableW)
+        guard headInk > 0.025 else { return slice }
+
+        var bestTrimS = 0
+        var bestErr: Float = 1
+        // 从大到小找最长的高置信重叠
+        var trimS = maxTrimS
+        while trimS >= max(10, maxTrimS / 3) {
+            let cY0 = cG.height - trimS
+            let err = rowBandSAD(
+                a: cG, ay: cY0,
+                b: sG, by: 0,
+                rows: trimS,
+                width: usableW
+            )
+            if err < 0.028, err < bestErr {
+                bestErr = err
+                bestTrimS = trimS
+                break
+            }
+            trimS -= 2
+        }
+        guard bestTrimS > 0 else { return slice }
+        let trim = Int((CGFloat(bestTrimS) / scale).rounded())
+        guard trim > 2, trim < slice.height - 2 else { return slice }
+        return crop(slice, x: 0, y: trim, width: slice.width, height: slice.height - trim)
     }
 
     /// 用上一帧滚动区底带在 next 里搜 take：比中部多锚点投票更抗「相似行」假高峰。
@@ -884,6 +1338,50 @@ public enum StitchEngine {
 
         let refined = Int((CGFloat(snapped) / nScale).rounded())
         return min(max(2, refined), nextScrollH)
+    }
+
+    private static func rowBandNCC(
+        a: GrayImage, ay: Int,
+        b: GrayImage, by: Int,
+        rows: Int,
+        width: Int
+    ) -> Float {
+        let w = min(width, a.width, b.width)
+        guard rows > 0, w > 0, ay >= 0, by >= 0,
+              ay + rows <= a.height, by + rows <= b.height else { return -1 }
+        let step = w > 400 ? 2 : 1
+        var count = 0
+        var sumA: Float = 0
+        var sumB: Float = 0
+        var x = 0
+        while x < w {
+            for r in 0..<rows {
+                sumA += a.pixels[(ay + r) * a.width + x]
+                sumB += b.pixels[(by + r) * b.width + x]
+                count += 1
+            }
+            x += step
+        }
+        guard count > 0 else { return -1 }
+        let meanA = sumA / Float(count)
+        let meanB = sumB / Float(count)
+        var num: Float = 0
+        var denA: Float = 0
+        var denB: Float = 0
+        x = 0
+        while x < w {
+            for r in 0..<rows {
+                let da = a.pixels[(ay + r) * a.width + x] - meanA
+                let db = b.pixels[(by + r) * b.width + x] - meanB
+                num += da * db
+                denA += da * da
+                denB += db * db
+            }
+            x += step
+        }
+        let den = sqrt(denA * denB)
+        guard den > 1e-6 else { return 0 }
+        return max(-1, min(1, num / den))
     }
 
     private static func rowBandSAD(
