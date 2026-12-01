@@ -14,8 +14,9 @@ public final class LiveStitchSession: @unchecked Sendable {
         public var minInterval: CFTimeInterval
         public var maxScrollHeight: Int
 
+        /// 输出宽过窄时汉字笔画糊掉，OCR 会大量错字；匹配仍用缩略灰度，不必跟着降输出宽。
         public static let `default` = Options(
-            maxWidth: 540,
+            maxWidth: 720,
             topCropRatio: 0.08,
             bottomCropRatio: 0.06,
             dedupThreshold: 0.016,
@@ -217,38 +218,97 @@ public final class LiveStitchSession: @unchecked Sendable {
         let scroll = h - top - bot
         guard scroll > 40 else { return nil }
 
-        let bins = 10
-        let prevSig = profiles(pg, y0: top, y1: h - bot, bins: bins)
-        let nextSig = profiles(ng, y0: top, y1: h - bot, bins: bins)
-        let n = min(prevSig.rows, nextSig.rows)
-        guard n > 24 else { return nil }
-
-        let win = max(14, n / 8)
-        let templStart = min(n - win - 1, n * 2 / 3)
-        let maxDy = Int(CGFloat(n) * 0.55)
-
-        var bestScore: Float = -1
-        var second: Float = -1
-        var bestStart = templStart
-        var s = templStart
-        while s >= max(0, templStart - maxDy) {
-            let score = ncc(prevSig, at: templStart, next: nextSig, at2: s, rows: win, bins: bins)
-            if score > bestScore {
-                second = bestScore
-                bestScore = score
-                bestStart = s
-            } else if score > second {
-                second = score
-            }
-            s -= 2
+        // 底带 SAD + 最小可靠位移，避免密文中部锚点把 dy 估大造成重复
+        let band = min(28, max(14, scroll / 40))
+        let usableW = max(8, pg.width * 11 / 12)
+        guard let pY0 = inkRichBandY(pg, top: top, bottom: h - bot, band: band, width: usableW) else {
+            return nil
         }
-        guard bestScore >= 0.68 else { return nil }
-        if second > 0, bestScore - second < 0.02, bestScore < 0.92 { return nil }
+        let maxDy = Int(CGFloat(scroll) * 0.38)
+        var samples: [(take: Int, err: Float)] = []
+        var take = 0
+        while take <= maxDy {
+            let nY0 = top + scroll - take - band
+            guard nY0 >= top else { break }
+            samples.append((take, bandSAD(pg, ay: pY0, ng, by: nY0, rows: band, width: usableW)))
+            take += 2
+        }
+        guard !samples.isEmpty else { return nil }
+        let minErr = samples.map(\.err).min() ?? 1
+        guard minErr < 0.085 else { return nil }
+        let goodLimit = min(0.085, max(minErr * 1.55, minErr + 0.008))
+        var candidates: [(take: Int, err: Float)] = []
+        for i in 0..<samples.count {
+            let err = samples[i].err
+            guard err <= goodLimit else { continue }
+            let left = i > 0 ? samples[i - 1].err : Float.greatestFiniteMagnitude
+            let right = i + 1 < samples.count ? samples[i + 1].err : Float.greatestFiniteMagnitude
+            if err <= left && err <= right { candidates.append(samples[i]) }
+        }
+        if candidates.isEmpty { candidates = samples.filter { $0.err <= goodLimit } }
+        guard let best = candidates.min(by: {
+            if $0.take != $1.take { return $0.take < $1.take }
+            return $0.err < $1.err
+        }), best.take > 2 else { return nil }
 
-        let dySmall = templStart - bestStart
-        guard dySmall > 0, dySmall <= maxDy else { return nil }
-        let scale = CGFloat(next.height - chromeTop - chromeBottom) / CGFloat(n)
-        return max(1, Int((CGFloat(dySmall) * scale).rounded()))
+        let scale = CGFloat(next.height - chromeTop - chromeBottom) / CGFloat(scroll)
+        return max(1, Int((CGFloat(best.take) * scale).rounded()))
+    }
+
+    private func inkRichBandY(_ g: GrayImage, top: Int, bottom: Int, band: Int, width: Int) -> Int? {
+        guard bottom - top > band + 4 else { return nil }
+        let minY = top + (bottom - top) / 3
+        var y = bottom - band
+        var bestY = y
+        var bestInk: Float = -1
+        while y >= minY {
+            let ink = bandInk(g, y0: y, rows: band, width: width)
+            if ink > bestInk {
+                bestInk = ink
+                bestY = y
+            }
+            if ink >= 0.045 { return y }
+            y -= max(2, band / 3)
+        }
+        return bestInk >= 0.02 ? bestY : nil
+    }
+
+    private func bandInk(_ g: GrayImage, y0: Int, rows: Int, width: Int) -> Float {
+        var sum: Float = 0
+        var count = 0
+        let w = min(width, g.width)
+        for r in 0..<rows {
+            let base = (y0 + r) * g.width
+            var x = 0
+            while x < w {
+                sum += 1 - g.pixels[base + x]
+                x += 2
+                count += 1
+            }
+        }
+        return sum / Float(max(count, 1))
+    }
+
+    private func bandSAD(
+        _ a: GrayImage, ay: Int,
+        _ b: GrayImage, by: Int,
+        rows: Int,
+        width: Int
+    ) -> Float {
+        var sum: Float = 0
+        var count = 0
+        let w = min(width, a.width, b.width)
+        for r in 0..<rows {
+            let ab = (ay + r) * a.width
+            let bb = (by + r) * b.width
+            var x = 0
+            while x < w {
+                sum += abs(a.pixels[ab + x] - b.pixels[bb + x])
+                x += 2
+                count += 1
+            }
+        }
+        return sum / Float(max(count, 1))
     }
 
     // MARK: - Image helpers

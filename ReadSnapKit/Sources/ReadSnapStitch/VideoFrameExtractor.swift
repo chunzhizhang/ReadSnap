@@ -11,10 +11,11 @@ public enum VideoFrameExtractor {
         public var minFrames: Int
         public var maxFrames: Int
 
+        /// 最终长图要直接喂 OCR：宽边过低时中文错识率会陡升（匹配分辨率另算）。
         public static let `default` = Options(
             sampleInterval: 0.35,
             dedupThreshold: 0.022,
-            maxWidth: 720,
+            maxWidth: 1080,
             minFrames: 2,
             maxFrames: 36
         )
