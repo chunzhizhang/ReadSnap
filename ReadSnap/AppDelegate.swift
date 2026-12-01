@@ -9,6 +9,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         // 清掉旧版 handoff token
         AppGroup.sharedDefaults.removeObject(forKey: "voiceHandoffOneShotID")
         AppGroup.sharedDefaults.synchronize()
+        BroadcastDarwinBridge.installIfNeeded()
         return true
     }
 }

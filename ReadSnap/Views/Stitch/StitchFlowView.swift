@@ -290,6 +290,31 @@ struct StitchFlowView: View {
 
     private func runJob() async {
         do {
+            // Broadcast 实时产物：直接进结果页
+            if let url = job.readyPNGURL,
+               let provider = CGDataProvider(url: url as CFURL),
+               let cg = CGImage(pngDataProviderSource: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent) {
+                let ready = StitchResult(
+                    image: cg,
+                    segments: [cg],
+                    meta: StitchMeta(
+                        inputCount: 1,
+                        segmentCount: 1,
+                        outputWidth: cg.width,
+                        outputHeight: cg.height,
+                        fromVideo: true
+                    )
+                )
+                _ = try? ImageStore.savePNG(cg)
+                await MainActor.run {
+                    result = ready
+                    previewIndex = 0
+                    phase = .result
+                    flashToast(String(localized: "stitch.toast.done"))
+                }
+                return
+            }
+
             var frames: [CGImage] = []
             let fromVideo = job.usesScreenRecording
 

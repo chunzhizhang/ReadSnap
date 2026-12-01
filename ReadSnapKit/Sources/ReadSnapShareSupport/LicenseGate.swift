@@ -138,6 +138,11 @@ public enum LicenseGate {
         isFullyUnlocked
     }
 
+    /// 录屏转长图（实时 Broadcast + 相册导入视频）
+    public static var canUseScreenRec: Bool {
+        isFullyUnlocked
+    }
+
     public static func remainingFreeSlots(currentCount: Int) -> Int {
         max(0, freeNoteLimit - currentCount)
     }

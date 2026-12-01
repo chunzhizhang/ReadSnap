@@ -731,6 +731,29 @@
     "🖼" : {
 
     },
+    "broadcast.error.premiumRequired" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Screen-to-long-image is a Premium feature. Upgrade or use it during the trial."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "録画の長画像変換はプレミアム機能です。アップグレードするか試用中にご利用ください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "录屏转长图是高级版功能，请先升级或在试用期内使用。"
+          }
+        }
+      }
+    },
     "capture.nameShot" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -2059,19 +2082,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pick a screen recording from Photos\nPremium · free during trial"
+            "value" : "Start system recording to stitch live\nPremium · free during trial"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "アルバムの画面収録を選ぶ\nプレミアム · 試用中は利用可"
+            "value" : "システム画面収録を開始してライブ結合\nプレミアム · 試用中は利用可"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "从相册导入已录视频转长图\n高级版功能 · 试用期内可体验"
+            "value" : "点此开始系统录屏，边录边拼\n高级版功能 · 试用期内可体验"
           }
         }
       }
@@ -2081,19 +2104,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Import recording → long image"
+            "value" : "Live screen → long image"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "録画を読み込んで長画像に"
+            "value" : "リアルタイム録画で長画像に"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "导入录屏转长图"
+            "value" : "实时录屏转长图"
           }
         }
       }

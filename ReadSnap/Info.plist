@@ -15,5 +15,7 @@
 			</array>
 		</dict>
 	</array>
+	<key>NSScreenRecordingUsageDescription</key>
+	<string>录屏仅用于在本机生成长图，不会上传到服务器。</string>
 </dict>
 </plist>

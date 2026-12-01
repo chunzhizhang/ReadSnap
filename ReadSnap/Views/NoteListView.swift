@@ -209,6 +209,10 @@ struct NoteListView: View {
             .onAppear {
                 syncNoteCount()
                 presentPendingPaywallIfNeeded()
+                presentBroadcastResultIfNeeded()
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .readSnapBroadcastFinished)) { _ in
+                presentBroadcastResultIfNeeded()
             }
             .onChange(of: notes.count) { _, _ in
                 syncNoteCount()
@@ -219,6 +223,7 @@ struct NoteListView: View {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
                     presentPendingPaywallIfNeeded()
                     syncNoteCount()
+                    presentBroadcastResultIfNeeded()
                 }
             }
         }
@@ -533,6 +538,13 @@ struct NoteListView: View {
     private func openPaywall(_ reason: PaywallReason?) {
         paywallReason = reason
         showPaywall = true
+    }
+
+    private func presentBroadcastResultIfNeeded() {
+        guard stitchJob == nil, let pending = BroadcastInbox.peekPending() else { return }
+        BroadcastInbox.clearPendingMarker()
+        showCompose = false
+        stitchJob = StitchJob(readyPNGURL: pending.absoluteURL)
     }
 
     private func presentPendingPaywallIfNeeded() {

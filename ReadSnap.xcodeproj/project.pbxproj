@@ -9,8 +9,11 @@
 /* Begin PBXBuildFile section */
 		A10000000000000000000001 /* ReadSnapKit in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000011 /* ReadSnapKit */; };
 		A10000000000000000000002 /* ReadSnapShareSupport in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000012 /* ReadSnapShareSupport */; };
-		A10000000000000000000004 /* ReadSnapStitch in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000013 /* ReadSnapStitch */; };
 		A10000000000000000000003 /* ShareExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A10000000000000000000022 /* ShareExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		A10000000000000000000004 /* ReadSnapStitch in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000013 /* ReadSnapStitch */; };
+		A10000000000000000000005 /* BroadcastUpload.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A10000000000000000000023 /* BroadcastUpload.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		A10000000000000000000006 /* ReadSnapStitch in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000014 /* ReadSnapStitch */; };
+		A10000000000000000000007 /* ReadSnapShareSupport in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000015 /* ReadSnapShareSupport */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -20,6 +23,13 @@
 			proxyType = 1;
 			remoteGlobalIDString = A10000000000000000000040;
 			remoteInfo = ShareExtension;
+		};
+		A10000000000000000000032 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 512D110A30A061C900FE0A5B /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A10000000000000000000041;
+			remoteInfo = BroadcastUpload;
 		};
 /* End PBXContainerItemProxy section */
 
@@ -31,6 +41,7 @@
 			dstSubfolderSpec = 13;
 			files = (
 				A10000000000000000000003 /* ShareExtension.appex in Embed Foundation Extensions */,
+				A10000000000000000000005 /* BroadcastUpload.appex in Embed Foundation Extensions */,
 			);
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -40,6 +51,7 @@
 /* Begin PBXFileReference section */
 		512D111230A061C900FE0A5B /* ReadSnap.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ReadSnap.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A10000000000000000000022 /* ShareExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = ShareExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		A10000000000000000000023 /* BroadcastUpload.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = BroadcastUpload.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -56,6 +68,13 @@
 				Info.plist,
 			);
 			target = 512D111130A061C900FE0A5B /* ReadSnap */;
+		};
+		A10000000000000000000062 /* Exceptions for "BroadcastUpload" folder in "BroadcastUpload" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = A10000000000000000000041 /* BroadcastUpload */;
 		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
@@ -74,6 +93,14 @@
 				A10000000000000000000060 /* Exceptions for "ShareExtension" folder in "ShareExtension" target */,
 			);
 			path = ShareExtension;
+			sourceTree = "<group>";
+		};
+		A10000000000000000000071 /* BroadcastUpload */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				A10000000000000000000062 /* Exceptions for "BroadcastUpload" folder in "BroadcastUpload" target */,
+			);
+			path = BroadcastUpload;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -96,6 +123,15 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A10000000000000000000081 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A10000000000000000000007 /* ReadSnapShareSupport in Frameworks */,
+				A10000000000000000000006 /* ReadSnapStitch in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -104,6 +140,7 @@
 			children = (
 				512D111430A061C900FE0A5B /* ReadSnap */,
 				A10000000000000000000070 /* ShareExtension */,
+				A10000000000000000000071 /* BroadcastUpload */,
 				512D111330A061C900FE0A5B /* Products */,
 			);
 			sourceTree = "<group>";
@@ -113,6 +150,7 @@
 			children = (
 				512D111230A061C900FE0A5B /* ReadSnap.app */,
 				A10000000000000000000022 /* ShareExtension.appex */,
+				A10000000000000000000023 /* BroadcastUpload.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -133,6 +171,7 @@
 			);
 			dependencies = (
 				A10000000000000000000090 /* PBXTargetDependency */,
+				A10000000000000000000091 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				512D111430A061C900FE0A5B /* ReadSnap */,
@@ -169,6 +208,30 @@
 			productReference = A10000000000000000000022 /* ShareExtension.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
+		A10000000000000000000041 /* BroadcastUpload */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A100000000000000000000A1 /* Build configuration list for PBXNativeTarget "BroadcastUpload" */;
+			buildPhases = (
+				A100000000000000000000B1 /* Sources */,
+				A10000000000000000000081 /* Frameworks */,
+				A100000000000000000000C1 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				A10000000000000000000071 /* BroadcastUpload */,
+			);
+			name = BroadcastUpload;
+			packageProductDependencies = (
+				A10000000000000000000015 /* ReadSnapShareSupport */,
+				A10000000000000000000014 /* ReadSnapStitch */,
+			);
+			productName = BroadcastUpload;
+			productReference = A10000000000000000000023 /* BroadcastUpload.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -183,6 +246,9 @@
 						CreatedOnToolsVersion = 26.5;
 					};
 					A10000000000000000000040 = {
+						CreatedOnToolsVersion = 26.5;
+					};
+					A10000000000000000000041 = {
 						CreatedOnToolsVersion = 26.5;
 					};
 				};
@@ -216,6 +282,7 @@
 			targets = (
 				512D111130A061C900FE0A5B /* ReadSnap */,
 				A10000000000000000000040 /* ShareExtension */,
+				A10000000000000000000041 /* BroadcastUpload */,
 			);
 		};
 /* End PBXProject section */
@@ -229,6 +296,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		A100000000000000000000C0 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A100000000000000000000C1 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -252,6 +326,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A100000000000000000000B1 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -259,6 +340,11 @@
 			isa = PBXTargetDependency;
 			target = A10000000000000000000040 /* ShareExtension */;
 			targetProxy = A10000000000000000000031 /* PBXContainerItemProxy */;
+		};
+		A10000000000000000000091 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A10000000000000000000041 /* BroadcastUpload */;
+			targetProxy = A10000000000000000000032 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -401,8 +487,8 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = ReadSnap/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "秒记书摘";
-				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "用于将拼接完成的长图保存到相册";
 				INFOPLIST_KEY_NSCameraUsageDescription = "用于拍摄图片并保存为书摘笔记";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "用于将拼接完成的长图保存到相册";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -438,8 +524,8 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = ReadSnap/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "秒记书摘";
-				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "用于将拼接完成的长图保存到相册";
 				INFOPLIST_KEY_NSCameraUsageDescription = "用于拍摄图片并保存为书摘笔记";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "用于将拼接完成的长图保存到相册";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -522,6 +608,66 @@
 			};
 			name = Release;
 		};
+		A100000000000000000000E3 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = BroadcastUpload/BroadcastUpload.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 6;
+				DEVELOPMENT_TEAM = XFK5M5K3GT;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = BroadcastUpload/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "秒记书摘";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.2;
+				PRODUCT_BUNDLE_IDENTIFIER = "chunzhi-zhang.ReadSnap.BroadcastUpload";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = nonisolated;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		A100000000000000000000E4 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = BroadcastUpload/BroadcastUpload.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 6;
+				DEVELOPMENT_TEAM = XFK5M5K3GT;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = BroadcastUpload/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "秒记书摘";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.2;
+				PRODUCT_BUNDLE_IDENTIFIER = "chunzhi-zhang.ReadSnap.BroadcastUpload";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = nonisolated;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -552,6 +698,15 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+		A100000000000000000000A1 /* Build configuration list for PBXNativeTarget "BroadcastUpload" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A100000000000000000000E3 /* Debug */,
+				A100000000000000000000E4 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
@@ -576,6 +731,16 @@
 			isa = XCSwiftPackageProductDependency;
 			package = A100000000000000000000D0 /* XCLocalSwiftPackageReference "ReadSnapKit" */;
 			productName = ReadSnapStitch;
+		};
+		A10000000000000000000014 /* ReadSnapStitch */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A100000000000000000000D0 /* XCLocalSwiftPackageReference "ReadSnapKit" */;
+			productName = ReadSnapStitch;
+		};
+		A10000000000000000000015 /* ReadSnapShareSupport */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A100000000000000000000D0 /* XCLocalSwiftPackageReference "ReadSnapKit" */;
+			productName = ReadSnapShareSupport;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

@@ -241,45 +241,14 @@ struct ComposeSheet: View {
         }
     }
 
-    @ViewBuilder
     private var goldLiveCard: some View {
-        let card = VStack(alignment: .leading, spacing: 6) {
-            Text("compose.stitch.liveTitle")
-                .font(AppTheme.sans(15, weight: .semibold))
-                .foregroundStyle(AppTheme.premiumInk)
-            Text("compose.stitch.liveSub")
-                .font(AppTheme.sans(12))
-                .foregroundStyle(AppTheme.inkMuted)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(16)
-        .background(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(AppTheme.premiumGoldFill)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .stroke(AppTheme.premiumGoldStroke, lineWidth: 1)
-        )
-
-        if canUseScreenRec {
-            PhotosPicker(
-                selection: $stitchVideoItems,
-                maxSelectionCount: 3,
-                matching: .videos
-            ) {
-                card
-            }
-        } else {
-            Button {
+        LiveBroadcastCard(
+            onPaywall: {
                 onDismiss()
                 onScreenRecPaywall?()
-            } label: {
-                card
-            }
-            .buttonStyle(.plain)
-        }
+            },
+            unlocked: canUseScreenRec
+        )
     }
 
     private func dashedEntry(title: String, subtitle: String) -> some View {
