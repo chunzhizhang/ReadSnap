@@ -451,11 +451,14 @@ struct ComposeSheet: View {
 
         modelContext.insert(note)
         try? modelContext.save()
-        Note.dismissTutorials(in: modelContext)
         license.updateCachedNoteCount(
             ShareInboxProcessor.countableNoteCount(in: modelContext)
         )
         onDismiss()
+        // sheet 关闭后再删教程，避免列表持有已删除实例时读 tags 崩溃
+        DispatchQueue.main.async {
+            Note.dismissTutorials(in: modelContext)
+        }
     }
 
     private func startStitch() {

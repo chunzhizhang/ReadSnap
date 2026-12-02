@@ -376,6 +376,7 @@ struct StitchFlowView: View {
         }
     }
 
+    @MainActor
     private func extractToNote(_ image: CGImage) async {
         let countable = ShareInboxProcessor.countableNoteCount(in: modelContext)
         guard license.canCreateNote(currentCount: countable) else {
@@ -389,6 +390,7 @@ struct StitchFlowView: View {
 
         do {
             let ui = UIImage(cgImage: image)
+            // OCR 在后台跑；长图分块可能较久，按钮上已有 ProgressView
             let text = try await OCRService.recognize(image: ui)
             let path = try ImageStore.savePNG(ui)
             let note = Note(
@@ -400,13 +402,16 @@ struct StitchFlowView: View {
             )
             modelContext.insert(note)
             try? modelContext.save()
-            Note.dismissTutorials(in: modelContext)
             license.updateCachedNoteCount(
                 ShareInboxProcessor.countableNoteCount(in: modelContext)
             )
             flashToast(String(localized: "stitch.toast.extracted"))
-            try? await Task.sleep(nanoseconds: 600_000_000)
+            try? await Task.sleep(nanoseconds: 450_000_000)
+            // 先关掉全屏页，再删教程，避免底层列表仍持有已删除 Note 时读 tags 崩溃
             onClose()
+            await Task.yield()
+            try? await Task.sleep(nanoseconds: 150_000_000)
+            Note.dismissTutorials(in: modelContext)
         } catch {
             flashToast(String(localized: "stitch.toast.ocrFail"))
         }

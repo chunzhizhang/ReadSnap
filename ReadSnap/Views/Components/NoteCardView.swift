@@ -14,6 +14,12 @@ struct NoteCardView: View {
     var isFresh: Bool = false
 
     var body: some View {
+        if note.isBoundToContext {
+            cardBody
+        }
+    }
+
+    private var cardBody: some View {
         VStack(alignment: .leading, spacing: 0) {
             // v7.3：单行「首个标签 + 来源」；无标签不占位，来源照常
             if note.userTags.first != nil || note.displaySourceName != nil || note.isScreenshot {
@@ -115,6 +121,7 @@ struct NoteCardView: View {
     }
 
     private var thoughtLabel: String {
+        guard note.isBoundToContext else { return String(localized: "待补充想法") }
         let count = note.thoughts.count
         return count > 0
             ? String(localized: "\(count) 条想法")

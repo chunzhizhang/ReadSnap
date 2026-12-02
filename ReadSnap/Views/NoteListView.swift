@@ -60,10 +60,12 @@ struct NoteListView: View {
 
                         ForEach(monthGroups, id: \.key) { group in
                             monthHeader(group.key, count: group.notes.count)
-                            ForEach(group.notes, id: \.id) { note in
-                                cardRow(note)
-                                    .padding(.horizontal, 18)
-                                    .padding(.vertical, 5)
+                            ForEach(group.notes, id: \.persistentModelID) { note in
+                                if note.isBoundToContext {
+                                    cardRow(note)
+                                        .padding(.horizontal, 18)
+                                        .padding(.vertical, 5)
+                                }
                             }
                         }
 
@@ -479,7 +481,8 @@ struct NoteListView: View {
     }
 
     private var monthGroups: [MonthGroup] {
-        let grouped = Dictionary(grouping: notes) {
+        let live = notes.filter(\.isBoundToContext)
+        let grouped = Dictionary(grouping: live) {
             DateFormatters.monthHeader.string(from: $0.createdAt)
         }
         return grouped.keys.sorted { a, b in

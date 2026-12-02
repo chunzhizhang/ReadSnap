@@ -89,17 +89,23 @@ public final class Note {
         "未命名", "未命名截图", "未命名摘录", "截图", "选中文本"
     ]
 
+    /// 删除/保存后列表可能短暂持有已脱离 context 的实例；此时读属性会 Fatal error。
+    public var isBoundToContext: Bool { modelContext != nil }
+
     public var bookTitle: String? {
-        tags.first { !Self.genericTagNames.contains($0) }
+        guard isBoundToContext else { return nil }
+        return tags.first { !Self.genericTagNames.contains($0) }
     }
 
     public var isScreenshot: Bool {
-        !images.isEmpty || imagePath != nil
+        guard isBoundToContext else { return false }
+        return !images.isEmpty || imagePath != nil
     }
 
     /// 主展示图路径（多图时取第一张）
     public var primaryImagePath: String? {
-        images.first ?? imagePath
+        guard isBoundToContext else { return nil }
+        return images.first ?? imagePath
     }
 
     /// 无有效标题/OCR 的纯截图
@@ -111,15 +117,18 @@ public final class Note {
     }
 
     public var excerpt: String {
-        sourceText ?? ""
+        guard isBoundToContext else { return "" }
+        return sourceText ?? ""
     }
 
     public var sortedThoughts: [Thought] {
-        thoughts.sorted { $0.createdAt < $1.createdAt }
+        guard isBoundToContext else { return [] }
+        return thoughts.sorted { $0.createdAt < $1.createdAt }
     }
 
     /// 用户可编辑的归类标签（§5.10）；不含来源 App
     public var userTags: [String] {
+        guard isBoundToContext else { return [] }
         var result: [String] = []
         for raw in tags {
             let t = raw.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -132,6 +141,7 @@ public final class Note {
     /// 只读来源展示名；空或「未命名*」不展示。
     /// 「截图」「选中文本」是合法来源哨兵，必须保留（扩展面板也会露出 #截图）。
     public var displaySourceName: String? {
+        guard isBoundToContext else { return nil }
         let src = source.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !src.isEmpty else { return nil }
         let hidden: Set<String> = ["未命名", "未命名截图", "未命名摘录"]
@@ -159,6 +169,7 @@ public final class Note {
         let owned = Set(currentTags)
         var seen: [String] = []
         for n in notes where n.id != noteID {
+            guard n.isBoundToContext else { continue }
             for raw in n.tags {
                 let t = raw.trimmingCharacters(in: .whitespacesAndNewlines)
                 guard !t.isEmpty, !Self.genericTagNames.contains(t) else { continue }
@@ -172,13 +183,14 @@ public final class Note {
 
     /// 用户明确写过的标题（详情页有则显示，无则跳过标题区）
     public var hasExplicitTitle: Bool {
-        guard let title else { return false }
+        guard isBoundToContext, let title else { return false }
         let t = title.trimmingCharacters(in: .whitespacesAndNewlines)
         return !t.isEmpty && !Self.genericTagNames.contains(t)
     }
 
     /// 列表卡片标题：有显式标题用原文；无则取原文第一小句（≤16 字，仅展示，不进数据）
     public var displayTitle: String {
+        guard isBoundToContext else { return "" }
         if hasExplicitTitle, let title {
             return title.trimmingCharacters(in: .whitespacesAndNewlines)
         }
@@ -207,6 +219,7 @@ public final class Note {
     }
 
     public var cardSummary: String {
+        guard isBoundToContext else { return "" }
         if let latest = sortedThoughts.last?.text.trimmingCharacters(in: .whitespacesAndNewlines),
            !latest.isEmpty {
             return latest
