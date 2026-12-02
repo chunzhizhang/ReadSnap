@@ -62,6 +62,26 @@ final class StitchEngineTests: XCTestCase {
         XCTAssertGreaterThan(result.image.height, h + step)
     }
 
+    /// 乱序截图应自动排成滚动顺序，高度接近正序结果
+    func testScreenshotAutoOrdersShuffledFrames() async throws {
+        let w = 240
+        let h = 480
+        let top = 40
+        let bottom = 30
+        let scroll = h - top - bottom
+        let step = Int(CGFloat(scroll) * 0.42)
+        let ordered = (0..<5).map { i in
+            Self.makeChromeScreen(width: w, viewH: h, top: top, bottom: bottom, offsetY: i * step)
+        }
+        let shuffled = [ordered[3], ordered[0], ordered[4], ordered[1], ordered[2]]
+
+        let expected = try await StitchEngine.stitch(images: ordered, fromVideo: false)
+        let result = try await StitchEngine.stitch(images: shuffled, fromVideo: false)
+        XCTAssertEqual(result.meta.segmentCount, 1)
+        XCTAssertLessThanOrEqual(abs(result.image.height - expected.image.height), 24)
+        XCTAssertGreaterThan(result.image.height, h + 2 * step)
+    }
+
     /// 顶/底固定色带 + 中间滚动纹理
     private static func makeChromeScreen(
         width: Int,

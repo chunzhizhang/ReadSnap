@@ -615,6 +615,23 @@ public enum StitchEngine {
         minScore: Float = 0.72,
         includeBottomAnchors: Bool = false
     ) -> Int? {
+        matchScrollLink(
+            prev: prev,
+            next: next,
+            maxRatio: maxRatio,
+            minScore: minScore,
+            includeBottomAnchors: includeBottomAnchors
+        )?.dy
+    }
+
+    /// 同 `matchScrollDy`，额外返回投票权重（用于自动排序边权）
+    private static func matchScrollLink(
+        prev: RowProfile,
+        next: RowProfile,
+        maxRatio: CGFloat,
+        minScore: Float = 0.72,
+        includeBottomAnchors: Bool = false
+    ) -> (dy: Int, score: Float)? {
         let n = min(prev.rowCount, next.rowCount)
         guard n > 24, prev.bins == next.bins else { return nil }
 
@@ -680,7 +697,7 @@ public enum StitchEngine {
             return $0.key > $1.key // 同分偏小位移，减少重复
         }) else { return nil }
 
-        return best.key
+        return (best.key, best.value)
     }
 
     private static func profileNCC(
@@ -1201,9 +1218,12 @@ public enum StitchEngine {
         options: StitchOptions,
         progress: (@Sendable (Double) -> Void)?
     ) throws -> StitchResult {
-        // 截图按选择顺序整段拼接：外层再按 match 断链会把同页长文拆成多段（水印/大位移时尤甚）
+        // 先按滚动重叠自动重排，再整段拼接（避免相册多选乱序）
+        progress?(0.14)
+        let ordered = orderScreenshotFrames(frames, chrome: chrome, options: options)
+        progress?(0.18)
         let combined = try stitchScrollContent(
-            frames,
+            ordered,
             chrome: chrome,
             options: options,
             forceJoin: true,
@@ -1221,6 +1241,168 @@ public enum StitchEngine {
                 fromVideo: false
             )
         )
+    }
+
+    /// 按「上帧底 ↔ 下帧顶」重叠把截图排成自上而下的阅读顺序；置信不足则保持原序。
+    private static func orderScreenshotFrames(
+        _ frames: [CGImage],
+        chrome: Chrome,
+        options: StitchOptions
+    ) -> [CGImage] {
+        let n = frames.count
+        guard n >= 2 else { return frames }
+
+        let matchW = min(frames[0].width, options.matchMaxWidth)
+        var sigs: [RowProfile] = []
+        sigs.reserveCapacity(n)
+        for frame in frames {
+            guard let g = downscaleGray(frame, maxWidth: matchW) else { return frames }
+            let scale = CGFloat(g.height) / CGFloat(frame.height)
+            let topS = Int((CGFloat(chrome.top) * scale).rounded())
+            let botS = Int((CGFloat(chrome.bottom) * scale).rounded())
+            sigs.append(rowProfiles(g, y0: topS, y1: g.height - botS, ignoreRightBins: 1))
+        }
+
+        // weight[i][j]：i 在上、j 在下的边权；无可靠重叠为 0
+        var weight = [[Float]](repeating: [Float](repeating: 0, count: n), count: n)
+        var edgeCount = 0
+        for i in 0..<n {
+            for j in 0..<n where i != j {
+                if let link = matchScrollLink(
+                    prev: sigs[i],
+                    next: sigs[j],
+                    maxRatio: options.maxOverlapRatio,
+                    minScore: 0.55,
+                    includeBottomAnchors: true
+                ), link.dy > 2 {
+                    weight[i][j] = link.score
+                    edgeCount += 1
+                }
+            }
+        }
+        guard edgeCount >= n - 1 else { return frames }
+
+        let originalPath = Array(0..<n)
+        let originalScore = pathScore(originalPath, weight: weight)
+
+        let bestPath: [Int]
+        if n <= 8 {
+            bestPath = bestHamiltonPathDP(n: n, weight: weight) ?? originalPath
+        } else {
+            bestPath = bestHamiltonPathGreedy(n: n, weight: weight) ?? originalPath
+        }
+
+        let bestScore = pathScore(bestPath, weight: weight)
+        let bestEdges = validEdgeCount(bestPath, weight: weight)
+        // 不优于原序，或路径上有效边不够，避免乱排
+        guard bestEdges >= n - 1, bestScore > originalScore + 0.05 else { return frames }
+
+        return bestPath.map { frames[$0] }
+    }
+
+    private static func pathScore(_ path: [Int], weight: [[Float]]) -> Float {
+        guard path.count >= 2 else { return 0 }
+        var sum: Float = 0
+        for k in 0..<(path.count - 1) {
+            sum += weight[path[k]][path[k + 1]]
+        }
+        return sum
+    }
+
+    private static func validEdgeCount(_ path: [Int], weight: [[Float]]) -> Int {
+        guard path.count >= 2 else { return 0 }
+        var c = 0
+        for k in 0..<(path.count - 1) {
+            if weight[path[k]][path[k + 1]] > 0 { c += 1 }
+        }
+        return c
+    }
+
+    /// 最大权 Hamilton 路径（恰好访问每个节点一次），N≤8
+    private static func bestHamiltonPathDP(n: Int, weight: [[Float]]) -> [Int]? {
+        let full = 1 << n
+        // dp[mask][end] = 最佳分数；prevNode[mask][end] = 前驱
+        var dp = [[Float]](repeating: [Float](repeating: -Float.greatestFiniteMagnitude, count: n), count: full)
+        var prevNode = [[Int]](repeating: [Int](repeating: -1, count: n), count: full)
+        for i in 0..<n {
+            dp[1 << i][i] = 0
+        }
+        for mask in 0..<full {
+            for end in 0..<n where (mask & (1 << end)) != 0 {
+                let cur = dp[mask][end]
+                guard cur > -Float.greatestFiniteMagnitude / 2 else { continue }
+                for nxt in 0..<n where (mask & (1 << nxt)) == 0 {
+                    let w = weight[end][nxt]
+                    let cand = cur + w
+                    let nmask = mask | (1 << nxt)
+                    if cand > dp[nmask][nxt] {
+                        dp[nmask][nxt] = cand
+                        prevNode[nmask][nxt] = end
+                    }
+                }
+            }
+        }
+        let all = full - 1
+        var bestEnd = 0
+        var bestVal = dp[all][0]
+        for end in 1..<n where dp[all][end] > bestVal {
+            bestVal = dp[all][end]
+            bestEnd = end
+        }
+        guard bestVal > -Float.greatestFiniteMagnitude / 2 else { return nil }
+
+        var pathRev: [Int] = []
+        var mask = all
+        var cur = bestEnd
+        while cur >= 0 {
+            pathRev.append(cur)
+            let p = prevNode[mask][cur]
+            if p < 0 { break }
+            mask ^= (1 << cur)
+            cur = p
+        }
+        return pathRev.reversed()
+    }
+
+    /// N>8：从入边最弱的若干起点贪心延长
+    private static func bestHamiltonPathGreedy(n: Int, weight: [[Float]]) -> [Int]? {
+        var inSum = [Float](repeating: 0, count: n)
+        for i in 0..<n {
+            for j in 0..<n where i != j {
+                inSum[j] += weight[i][j]
+            }
+        }
+        let starts = (0..<n).sorted { inSum[$0] < inSum[$1] }.prefix(min(6, n))
+        var bestPath: [Int]?
+        var bestScore: Float = -Float.greatestFiniteMagnitude
+        for start in starts {
+            var used = [Bool](repeating: false, count: n)
+            var path = [start]
+            used[start] = true
+            while path.count < n {
+                let last = path[path.count - 1]
+                var pick = -1
+                var pickW: Float = -1
+                for j in 0..<n where !used[j] {
+                    let w = weight[last][j]
+                    if w > pickW {
+                        pickW = w
+                        pick = j
+                    }
+                }
+                if pick < 0 { break }
+                // 无正权边时仍接上，保证路径完整；分数会偏低并触发回退
+                used[pick] = true
+                path.append(pick)
+            }
+            guard path.count == n else { continue }
+            let score = pathScore(path, weight: weight)
+            if score > bestScore {
+                bestScore = score
+                bestPath = path
+            }
+        }
+        return bestPath
     }
 
     // MARK: - Gray / row signatures
