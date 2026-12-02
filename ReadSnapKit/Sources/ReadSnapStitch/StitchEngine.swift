@@ -219,12 +219,14 @@ public enum StitchEngine {
                     prev: rowSigs[lastIdx],
                     next: rowSigs[i],
                     maxRatio: maxRatio,
-                    minScore: 0.60
+                    minScore: 0.60,
+                    includeBottomAnchors: true
                 ) ?? matchScrollDy(
                     prev: rowSigs[lastIdx],
                     next: rowSigs[i],
                     maxRatio: maxRatio,
-                    minScore: 0.48
+                    minScore: 0.48,
+                    includeBottomAnchors: true
                 ) {
                     let voteTake = min(
                         scaleDy(dy, fromHeight: rowSigs[i].rowCount, toHeight: nextScrollH),
@@ -610,16 +612,21 @@ public enum StitchEngine {
         prev: RowProfile,
         next: RowProfile,
         maxRatio: CGFloat,
-        minScore: Float = 0.72
+        minScore: Float = 0.72,
+        includeBottomAnchors: Bool = false
     ) -> Int? {
         let n = min(prev.rowCount, next.rowCount)
         guard n > 24, prev.bins == next.bins else { return nil }
 
         let win = max(16, n / 8)
         let maxDy = Int(CGFloat(n) * maxRatio)
-        let anchors = [n / 2, n * 5 / 8, n * 2 / 3, n * 3 / 4]
-            .map { min(n - win - 1, max(0, $0)) }
-        let uniqueAnchors = Array(Set(anchors)).sorted()
+        // 中部锚点覆盖小位移；截图常滚半屏以上，重叠只在「上帧底 ↔ 下帧顶」，
+        // 必须加底部锚点，否则会投出偏小假 dy，整段正文被吃掉（如第 3 点）。
+        var anchors = [n / 2, n * 5 / 8, n * 2 / 3, n * 3 / 4]
+        if includeBottomAnchors {
+            anchors += [n * 5 / 6, n * 7 / 8, n - win - 2]
+        }
+        let uniqueAnchors = Array(Set(anchors.map { min(n - win - 1, max(0, $0)) })).sorted()
 
         var votes: [Int: Float] = [:] // dy → score sum
 
@@ -657,8 +664,11 @@ public enum StitchEngine {
                 }
             }
 
-            guard bestScore >= minScore else { continue }
-            if second > 0, bestScore - second < 0.02, bestScore < 0.94 { continue }
+            let isBottomAnchor = includeBottomAnchors && templStart >= (n * 4 / 5)
+            let scoreFloor: Float = isBottomAnchor ? max(minScore, 0.82) : minScore
+            let uniqGap: Float = isBottomAnchor ? 0.05 : 0.02
+            guard bestScore >= scoreFloor else { continue }
+            if second > 0, bestScore - second < uniqGap, bestScore < 0.94 { continue }
 
             let dy = templStart - bestStart
             guard dy >= 0, dy <= maxDy else { continue }
