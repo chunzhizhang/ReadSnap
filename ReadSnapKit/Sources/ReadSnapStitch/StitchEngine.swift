@@ -199,9 +199,11 @@ public enum StitchEngine {
             guard nextScrollH > 32 else { continue }
 
             let gap = i - lastIdx
-            // 相邻帧位移通常不大；跨帧补齐时放宽上限
-            // 相邻抽帧位移通常有限；放太宽会让留白底带在远处假匹配
-            let maxRatio = min(options.maxOverlapRatio, gap == 1 ? 0.38 : 0.78)
+            // 录屏抽帧：相邻位移通常不大，收紧上限避免假匹配。
+            // 截图（forceJoin）：用户常滚半屏以上再截，必须放宽，否则 match 失败 → 外层断成多段 / 残影。
+            let adjacentCap: CGFloat = forceJoin ? 0.88 : 0.38
+            let skipCap: CGFloat = forceJoin ? 0.92 : 0.78
+            let maxRatio = min(options.maxOverlapRatio, gap == 1 ? adjacentCap : skipCap)
             let maxTake = max(2, Int(CGFloat(nextScrollH) * maxRatio))
 
             // 画布若收在笔画中间，先裁到上一处空白行，避免半截字 + 整行再贴一次
@@ -209,10 +211,66 @@ public enum StitchEngine {
                 scrollCanvas = trimmed
             }
 
-            // 优先：用「已拼画布底带」估 take（精修后画布底 ≠ 上一帧底，对帧匹配会半截字/叠行）
-            // 其次才回退到上一帧底带 / 投票。
+            // 录屏：画布底带优先（帧密、位移小）。
+            // 截图：先多锚点投票再邻域精修——周期纹理/水印下全范围 SAD 易选错过大或过小 take。
             var roughTake: Int?
-            if let band = estimateTakeFromCanvas(
+            if forceJoin {
+                if let dy = matchScrollDy(
+                    prev: rowSigs[lastIdx],
+                    next: rowSigs[i],
+                    maxRatio: maxRatio,
+                    minScore: 0.60
+                ) ?? matchScrollDy(
+                    prev: rowSigs[lastIdx],
+                    next: rowSigs[i],
+                    maxRatio: maxRatio,
+                    minScore: 0.48
+                ) {
+                    let voteTake = min(
+                        scaleDy(dy, fromHeight: rowSigs[i].rowCount, toHeight: nextScrollH),
+                        nextScrollH,
+                        maxTake
+                    )
+                    if let verified = estimateTakeByBottomBand(
+                        previous: frames[lastIdx],
+                        next: next,
+                        chrome: chrome,
+                        maxTake: maxTake,
+                        matchMaxWidth: options.matchMaxWidth,
+                        preferAround: voteTake,
+                        maxError: 0.14,
+                        preferLargerTake: true
+                    ) {
+                        roughTake = verified.take
+                    } else if let verified = estimateTakeFromCanvas(
+                        canvas: scrollCanvas,
+                        next: next,
+                        chrome: chrome,
+                        maxTake: maxTake,
+                        matchMaxWidth: options.matchMaxWidth
+                    ), abs(verified.take - voteTake) <= max(24, voteTake / 3) {
+                        roughTake = verified.take
+                    } else {
+                        roughTake = voteTake
+                    }
+                } else if let band = estimateTakeFromCanvas(
+                    canvas: scrollCanvas,
+                    next: next,
+                    chrome: chrome,
+                    maxTake: maxTake,
+                    matchMaxWidth: options.matchMaxWidth
+                ) {
+                    roughTake = band.take
+                } else if let band = estimateTakeByBottomBand(
+                    previous: frames[lastIdx],
+                    next: next,
+                    chrome: chrome,
+                    maxTake: maxTake,
+                    matchMaxWidth: options.matchMaxWidth
+                ) {
+                    roughTake = band.take
+                }
+            } else if let band = estimateTakeFromCanvas(
                 canvas: scrollCanvas,
                 next: next,
                 chrome: chrome,
@@ -254,8 +312,6 @@ public enum StitchEngine {
                     maxError: 0.12
                 ) {
                     roughTake = verified.take
-                } else if forceJoin {
-                    roughTake = voteTake
                 }
             }
 
@@ -314,13 +370,14 @@ public enum StitchEngine {
                 // 位移 ≤1：画面几乎没动
                 lastIdx = i
             } else if forceJoin {
-                // 仅截图断链场景慎用；录屏失败直接跳过，避免整页重复粘贴
+                // 截图兜底：允许追加更大新内容；录屏路径不会进 forceJoin
                 if let joined = softJoinScroll(
                     canvas: scrollCanvas,
                     next: next,
                     chrome: chrome,
                     options: options,
-                    maxNewRatio: 0.22
+                    maxNewRatio: 0.55,
+                    minScore: 0.62
                 ) {
                     scrollCanvas = joined
                     lastIdx = i
@@ -662,13 +719,30 @@ public enum StitchEngine {
         return Int((CGFloat(dy) * CGFloat(toHeight) / CGFloat(fromHeight)).rounded())
     }
 
+    /// 误差接近时的 take 选择：截图偏大位移，录屏偏小位移防重复。
+    private static func pickTakeCandidate(
+        _ candidates: [(take: Int, err: Float)],
+        preferLargerTake: Bool
+    ) -> (take: Int, err: Float)? {
+        guard let minErr = candidates.map(\.err).min() else { return nil }
+        // 只在接近全局最优的候选里做大小偏好，避免周期纹理选到远端假峰
+        let near = candidates.filter { $0.err <= minErr + 0.004 }
+        let pool = near.isEmpty ? candidates : near
+        return pool.min(by: {
+            if abs($0.err - $1.err) > 0.002 { return $0.err < $1.err }
+            if preferLargerTake { return $0.take > $1.take }
+            return $0.take < $1.take
+        })
+    }
+
     /// 用已拼画布底带在 next 滚动区搜 take，保证接缝对齐的是真实画布底而非上一帧底。
     private static func estimateTakeFromCanvas(
         canvas: CGImage,
         next: CGImage,
         chrome: Chrome,
         maxTake: Int,
-        matchMaxWidth: Int
+        matchMaxWidth: Int,
+        preferLargerTake: Bool = false
     ) -> (take: Int, err: Float)? {
         let nextScrollH = next.height - chrome.top - chrome.bottom
         guard canvas.height > 40, nextScrollH > 40, maxTake > 1 else { return nil }
@@ -730,10 +804,8 @@ public enum StitchEngine {
             if err <= left && err <= right { candidates.append(samples[i]) }
         }
         if candidates.isEmpty { candidates = samples.filter { $0.err <= goodLimit } }
-        guard var best = candidates.min(by: {
-            if $0.take != $1.take { return $0.take < $1.take }
-            return $0.err < $1.err
-        }) else { return nil }
+        guard var best = pickTakeCandidate(candidates, preferLargerTake: preferLargerTake)
+        else { return nil }
 
         let refineLo = max(0, best.take - 3)
         let refineHi = min(maxTakeS, best.take + 3)
@@ -746,9 +818,9 @@ public enum StitchEngine {
                 rows: band,
                 width: usableW
             )
-            if err < best.err - 1e-6 || (abs(err - best.err) <= 1e-6 && t < best.take) {
-                best = (t, err)
-            }
+            let better = err < best.err - 1e-6
+                || (abs(err - best.err) <= 1e-6 && (preferLargerTake ? t > best.take : t < best.take))
+            if better { best = (t, err) }
         }
 
         guard best.err < 0.085 else { return nil }
@@ -897,7 +969,8 @@ public enum StitchEngine {
         maxTake: Int,
         matchMaxWidth: Int,
         preferAround: Int? = nil,
-        maxError: Float = 0.085
+        maxError: Float = 0.085,
+        preferLargerTake: Bool = false
     ) -> (take: Int, err: Float)? {
         let scrollH = previous.height - chrome.top - chrome.bottom
         let nextScrollH = next.height - chrome.top - chrome.bottom
@@ -940,7 +1013,10 @@ public enum StitchEngine {
         let searchLo: Int
         let searchHi: Int
         if let c = centerS {
-            let radius = max(24, maxTakeS / 8)
+            // 截图投票位移可能偏差较大，邻域放宽以免精修跑飞
+            let radius = preferLargerTake
+                ? max(36, maxTakeS / 4)
+                : max(24, maxTakeS / 8)
             searchLo = max(0, c - radius)
             searchHi = min(maxTakeS, c + radius)
         } else {
@@ -984,10 +1060,8 @@ public enum StitchEngine {
         if candidates.isEmpty {
             candidates = samples.filter { $0.err <= goodLimit }
         }
-        guard var best = candidates.min(by: {
-            if $0.take != $1.take { return $0.take < $1.take }
-            return $0.err < $1.err
-        }) else { return nil }
+        guard var best = pickTakeCandidate(candidates, preferLargerTake: preferLargerTake)
+        else { return nil }
 
         // 邻域精修
         let refineLo = max(searchLo, best.take - 3)
@@ -1002,9 +1076,9 @@ public enum StitchEngine {
                     rows: band,
                     width: usableW
                 )
-                if err < best.err - 1e-6 || (abs(err - best.err) <= 1e-6 && t < best.take) {
-                    best = (t, err)
-                }
+                let better = err < best.err - 1e-6
+                    || (abs(err - best.err) <= 1e-6 && (preferLargerTake ? t > best.take : t < best.take))
+                if better { best = (t, err) }
             }
         }
 
@@ -1063,7 +1137,8 @@ public enum StitchEngine {
         next: CGImage,
         chrome: Chrome,
         options: StitchOptions,
-        maxNewRatio: CGFloat = 0.22
+        maxNewRatio: CGFloat = 0.22,
+        minScore: Float = 0.70
     ) -> CGImage? {
         let scrollH = next.height - chrome.top - chrome.bottom
         guard scrollH > 32,
@@ -1080,18 +1155,22 @@ public enum StitchEngine {
         guard cSig.rowCount > win, bSig.rowCount > win * 2 else { return nil }
 
         let templStart = cSig.rowCount - win
-        let maxSearch = min(bSig.rowCount / 2, bSig.rowCount - win)
+        // 截图大位移时重叠可能只在上部，搜索放到滚动区大部分
+        let maxSearch = min(
+            max(bSig.rowCount - win, 0),
+            Int(CGFloat(bSig.rowCount) * (1 - maxNewRatio * 0.35))
+        )
         var bestScore: Float = -1
         var bestY = 0
-        for y in 0...maxSearch {
+        for y in 0...max(0, maxSearch) {
             let score = profileNCC(prev: cSig, prevStart: templStart, next: bSig, nextStart: y, rows: win)
             if score > bestScore {
                 bestScore = score
                 bestY = y
             }
         }
-        // 必须高置信且新增不超过滚动区一小截，禁止「失败就整页硬贴」
-        guard bestScore >= 0.70 else { return nil }
+        // 必须够置信且新增不超过上限，禁止「失败就整页硬贴」
+        guard bestScore >= minScore else { return nil }
 
         let overlapSmall = bestY + win
         let scale = CGFloat(body.height) / CGFloat(bG.height)
@@ -1112,55 +1191,21 @@ public enum StitchEngine {
         options: StitchOptions,
         progress: (@Sendable (Double) -> Void)?
     ) throws -> StitchResult {
-        // 截图：先按滚动匹配分组，组内增量拼，组间断链
-        let matchW = min(frames[0].width, options.matchMaxWidth)
-        var sigs: [RowProfile] = []
-        for frame in frames {
-            guard let g = downscaleGray(frame, maxWidth: matchW) else { throw StitchError.invalidImage }
-            let scale = CGFloat(g.height) / CGFloat(frame.height)
-            let topS = Int((CGFloat(chrome.top) * scale).rounded())
-            let botS = Int((CGFloat(chrome.bottom) * scale).rounded())
-            sigs.append(rowProfiles(g, y0: topS, y1: g.height - botS))
-        }
-
-        var segments: [[CGImage]] = [[frames[0]]]
-        for i in 1..<frames.count {
-            progress?(0.15 + 0.7 * Double(i) / Double(frames.count))
-            if let dy = matchScrollDy(prev: sigs[i - 1], next: sigs[i], maxRatio: options.maxOverlapRatio),
-               dy > 2 {
-                // 分数已在 match 内阈值；截图再用 breakThreshold 近似：能匹配即连
-                segments[segments.count - 1].append(frames[i])
-            } else {
-                segments.append([frames[i]])
-            }
-        }
-
-        progress?(0.9)
-        var segmentImages: [CGImage] = []
-        for seg in segments {
-            if seg.count == 1 {
-                segmentImages.append(seg[0])
-            } else {
-                segmentImages.append(
-                    try stitchScrollContent(seg, chrome: chrome, options: options, forceJoin: true, progress: nil)
-                )
-            }
-        }
-
-        let combined: CGImage
-        if segmentImages.count == 1 {
-            combined = segmentImages[0]
-        } else {
-            combined = try stackVertically(segmentImages, gap: 24)
-        }
+        // 截图按选择顺序整段拼接：外层再按 match 断链会把同页长文拆成多段（水印/大位移时尤甚）
+        let combined = try stitchScrollContent(
+            frames,
+            chrome: chrome,
+            options: options,
+            forceJoin: true,
+            progress: progress
+        )
         progress?(1.0)
-
         return StitchResult(
             image: combined,
-            segments: segmentImages,
+            segments: [combined],
             meta: StitchMeta(
                 inputCount: frames.count,
-                segmentCount: segmentImages.count,
+                segmentCount: 1,
                 outputWidth: combined.width,
                 outputHeight: combined.height,
                 fromVideo: false

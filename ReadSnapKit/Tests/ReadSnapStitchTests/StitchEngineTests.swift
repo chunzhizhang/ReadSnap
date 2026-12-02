@@ -27,6 +27,42 @@ final class StitchEngineTests: XCTestCase {
         XCTAssertLessThanOrEqual(abs(result.image.height - (h + 90)), 4)
     }
 
+    /// 截图路径：临界大位移应整段拼接，且高度接近真实滚动量
+    func testScreenshotPathStaysSingleSegmentWithLargeScroll() async throws {
+        let w = 240
+        let h = 480
+        let top = 40
+        let bottom = 30
+        let scroll = h - top - bottom
+        // 旧逻辑相邻 maxRatio=0.38 临界；外层 match 断链会拆成多段
+        let step = Int(CGFloat(scroll) * 0.38)
+        let frames = (0..<3).map { i in
+            Self.makeChromeScreen(width: w, viewH: h, top: top, bottom: bottom, offsetY: i * step)
+        }
+
+        let result = try await StitchEngine.stitch(images: frames, fromVideo: false)
+        XCTAssertEqual(result.meta.segmentCount, 1)
+        XCTAssertEqual(result.segments.count, 1)
+        let expected = h + 2 * step
+        XCTAssertLessThanOrEqual(abs(result.image.height - expected), 12)
+    }
+
+    /// 更大位移时仍不得拆段（高度允许一定误差）
+    func testScreenshotPathNeverSplitsOnHarderScroll() async throws {
+        let w = 240
+        let h = 480
+        let top = 40
+        let bottom = 30
+        let scroll = h - top - bottom
+        let step = Int(CGFloat(scroll) * 0.55)
+        let frames = (0..<6).map { i in
+            Self.makeChromeScreen(width: w, viewH: h, top: top, bottom: bottom, offsetY: i * step)
+        }
+        let result = try await StitchEngine.stitch(images: frames, fromVideo: false)
+        XCTAssertEqual(result.meta.segmentCount, 1)
+        XCTAssertGreaterThan(result.image.height, h + step)
+    }
+
     /// 顶/底固定色带 + 中间滚动纹理
     private static func makeChromeScreen(
         width: Int,
