@@ -907,7 +907,7 @@ public enum StitchEngine {
         return take
     }
 
-    /// 检查 next 滚动区顶部被跳过的一段是否已出现在画布底部；否则增大 take。
+    /// 多探针校验：被跳过的 next 顶段是否真在画布里。高分辨率下单探针易假阳，导致「第二日…」整段丢失。
     private static func growTakeIfSkippedContentMissing(
         canvas: CGImage,
         next: CGImage,
@@ -919,85 +919,106 @@ public enum StitchEngine {
         let scrollH = next.height - chrome.top - chrome.bottom
         guard take > 1, take < scrollH - 8 else { return take }
         let skippedH = scrollH - take
-        guard skippedH > 24 else { return take }
+        // 跳过不足约 8% 屏高：重叠合理
+        guard skippedH > max(24, scrollH / 12) else { return take }
 
         guard let body = crop(next, x: 0, y: chrome.top, width: next.width, height: scrollH)
         else { return take }
-        // 取被跳过区域的中下部一条带（避开状态栏残影）
-        let band = min(28, max(14, skippedH / 4))
-        let bandY = max(0, skippedH - band - max(8, skippedH / 10))
-        guard let probe = crop(body, x: 0, y: bandY, width: body.width, height: band)
-        else { return take }
 
-        let matchW = min(canvas.width, matchMaxWidth)
-        guard let cG = downscaleGray(canvas, maxWidth: matchW),
-              let pG = downscaleGray(probe, maxWidth: matchW),
-              cG.height > pG.height + 4
-        else { return take }
-
-        let pSig = rowProfiles(pG, y0: 0, y1: pG.height, ignoreRightBins: 1)
+        let matchW = min(canvas.width, max(160, matchMaxWidth * 2))
+        guard let cG = downscaleGray(canvas, maxWidth: matchW) else { return take }
         let cSig = rowProfiles(cG, y0: 0, y1: cG.height, ignoreRightBins: 1)
-        let rows = min(pSig.rowCount, 24)
-        guard rows >= 8, cSig.rowCount > rows else { return take }
 
-        var best: Float = -1
-        // 只在画布底半部找，重叠应落在近期内容
-        let searchLo = max(0, cSig.rowCount / 2)
-        let searchHi = cSig.rowCount - rows
-        guard searchLo <= searchHi else { return take }
-        for y in stride(from: searchLo, through: searchHi, by: 2) {
-            let score = profileNCC(
-                prev: cSig, prevStart: y,
-                next: pSig, nextStart: 0,
-                rows: rows
-            )
-            if score > best { best = score }
-            if best >= 0.90 { break }
+        // 带宽随分辨率缩放（在全分辨率像素上取，再随灰度图缩小）
+        let band = min(48, max(20, skippedH / 8))
+        // 在跳过区内取 3 个探针：避开最顶残影，覆盖中上/中/中下
+        let margins = max(band, skippedH / 10)
+        var probeYs: [Int] = []
+        if skippedH > band + margins * 2 {
+            probeYs = [
+                margins,
+                max(margins, (skippedH - band) / 2),
+                max(margins, skippedH - band - margins / 2)
+            ]
+        } else {
+            probeYs = [max(0, skippedH - band - 4)]
         }
-        // 跳过段已在画布中：take 合用
-        if best >= 0.82 { return take }
+        probeYs = Array(Set(probeYs)).sorted()
 
-        // 缺失：从「保守重叠」起算更大 take。正文假匹配多，宁可多贴再靠 trimOverlappingHead 去重。
-        // 目标重叠约 12%～18% 屏高（常见阅读滚动），对应 take ≈ scrollH * 0.82+
-        let target = min(maxTake, max(take + max(160, skippedH * 2 / 3), Int(CGFloat(scrollH) * 0.84)))
+        func probeScore(at bandY: Int) -> Float {
+            guard bandY >= 0, bandY + band <= body.height,
+                  let probe = crop(body, x: 0, y: bandY, width: body.width, height: band),
+                  let pG = downscaleGray(probe, maxWidth: matchW)
+            else { return -1 }
+            let pSig = rowProfiles(pG, y0: 0, y1: pG.height, ignoreRightBins: 1)
+            let rows = min(pSig.rowCount, max(10, pSig.rowCount))
+            guard rows >= 8, cSig.rowCount > rows else { return -1 }
+            // 重叠应在画布偏下部；搜底 60% 降低与文首假配
+            let searchLo = max(0, cSig.rowCount * 2 / 5)
+            let searchHi = cSig.rowCount - rows
+            guard searchLo <= searchHi else { return -1 }
+            var best: Float = -1
+            for y in stride(from: searchLo, through: searchHi, by: 2) {
+                let score = profileNCC(
+                    prev: cSig, prevStart: y,
+                    next: pSig, nextStart: 0,
+                    rows: rows
+                )
+                if score > best { best = score }
+                if best >= 0.94 { break }
+            }
+            return best
+        }
+
+        let scores = probeYs.map { probeScore(at: $0) }.filter { $0 >= 0 }
+        guard !scores.isEmpty else { return take }
+
+        // 多数探针高置信才认「已在画布」；正文页 NCC 假阳很常见
+        let hit = scores.filter { $0 >= 0.90 }.count
+        let strong = scores.filter { $0 >= 0.93 }.count
+        let avg = scores.reduce(0, +) / Float(scores.count)
+        let covered = strong >= 1 && hit >= (scores.count + 1) / 2 && avg >= 0.88
+        if covered { return take }
+
+        // 缺失：提到「重叠约 12%～18%」对应的 take；按屏高比例，避免绝对像素阈值在高分屏失效
+        let target = min(
+            maxTake,
+            max(
+                take + max(scrollH / 8, skippedH * 2 / 3),
+                Int(CGFloat(scrollH) * 0.86)
+            )
+        )
+
+        // 逐步加大，直到多探针重新判定「已覆盖」或到 target
         var grown = take
-        let step = max(16, scrollH / 30)
-        var firstOK: Int?
+        let step = max(scrollH / 40, 24)
         while grown + step <= maxTake {
             grown += step
             let newSkipped = scrollH - grown
-            if newSkipped <= band + 4 {
-                firstOK = grown
-                break
+            if newSkipped <= band + scrollH / 20 {
+                return min(maxTake, max(grown, target))
             }
-            let y2 = max(0, newSkipped - band - max(8, newSkipped / 10))
-            guard let probe2 = crop(body, x: 0, y: y2, width: body.width, height: band),
-                  let p2 = downscaleGray(probe2, maxWidth: matchW)
-            else { break }
-            let p2Sig = rowProfiles(p2, y0: 0, y1: p2.height, ignoreRightBins: 1)
-            let rows2 = min(p2Sig.rowCount, rows)
-            var best2: Float = -1
-            let hi2 = cSig.rowCount - rows2
-            guard searchLo <= hi2 else { break }
-            for y in stride(from: searchLo, through: hi2, by: 2) {
-                let score = profileNCC(
-                    prev: cSig, prevStart: y,
-                    next: p2Sig, nextStart: 0,
-                    rows: rows2
-                )
-                if score > best2 { best2 = score }
-                if best2 >= 0.92 { break }
+            let ys: [Int] = {
+                let m = max(band, newSkipped / 10)
+                if newSkipped > band + m * 2 {
+                    return Array(Set([
+                        m,
+                        max(m, (newSkipped - band) / 2),
+                        max(m, newSkipped - band - m / 2)
+                    ])).sorted()
+                }
+                return [max(0, newSkipped - band - 4)]
+            }()
+            let sc = ys.map { probeScore(at: $0) }.filter { $0 >= 0 }
+            let h = sc.filter { $0 >= 0.90 }.count
+            let s = sc.filter { $0 >= 0.93 }.count
+            let a = sc.isEmpty ? Float(0) : sc.reduce(0, +) / Float(sc.count)
+            if s >= 1, h >= (sc.count + 1) / 2, a >= 0.88 {
+                return min(maxTake, max(grown, target))
             }
-            // 更严：避免半段正文「碰巧」像画布某行就提前停
-            if best2 >= 0.86 {
-                firstOK = grown
-                break
-            }
+            if grown >= target { break }
         }
-        if let firstOK {
-            return min(maxTake, max(firstOK, target))
-        }
-        return target
+        return min(maxTake, max(grown, target))
     }
 
     /// 把 softJoin 的重叠位置换算成 take，作为截图候选
