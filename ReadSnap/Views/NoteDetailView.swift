@@ -139,9 +139,13 @@ struct NoteDetailView: View {
         // 隐藏系统导航栏后补回左缘右滑返回
         .background(InteractivePopGestureEnabler())
         .fullScreenCover(isPresented: $showShotFullscreen) {
-            ScreenshotFullscreenView(note: note) {
-                showShotFullscreen = false
-            }
+            NoteImageViewer(
+                images: noteViewerImages,
+                onExtractedText: { text in
+                    applyExtractedOCR(text)
+                },
+                onClose: { showShotFullscreen = false }
+            )
         }
         .sheet(isPresented: $showTagEditor) {
             TagEditorSheet(note: note) {
@@ -411,7 +415,15 @@ struct NoteDetailView: View {
             if note.isScreenshot {
                 ScreenshotPreview(note: note)
                     .contentShape(Rectangle())
-                    .onTapGesture { showShotFullscreen = true }
+                    .onTapGesture {
+                        guard !noteViewerImages.isEmpty else { return }
+                        showShotFullscreen = true
+                    }
+
+                Text("detail.image.tapHint")
+                    .font(AppTheme.sans(11))
+                    .foregroundStyle(AppTheme.inkMuted)
+                    .padding(.top, 6)
 
                 if let text = note.sourceText, !text.isEmpty {
                     Text("OCR · 识别文字，点击可编辑")
@@ -422,7 +434,7 @@ struct NoteDetailView: View {
                     ocrBody(text: text)
                         .padding(.top, 8)
                 } else {
-                    Text("未识别到可用文字 · 可点截图查看原图")
+                    Text("detail.image.noOCR")
                         .font(AppTheme.sans(12))
                         .foregroundStyle(AppTheme.inkFaint)
                         .padding(.top, 14)
@@ -523,6 +535,29 @@ struct NoteDetailView: View {
         guard cleaned != raw else { return }
         note.sourceText = cleaned.isEmpty ? nil : cleaned
         note.tags.removeAll { ["未命名", "未命名截图", "未命名摘录"].contains($0) }
+        try? modelContext.save()
+    }
+
+    /// 详情查看器使用的全部图片附件（按 images 顺序）
+    private var noteViewerImages: [UIImage] {
+        let paths: [String] = {
+            if !note.images.isEmpty { return note.images }
+            if let one = note.primaryImagePath { return [one] }
+            return []
+        }()
+        return paths.compactMap { ImageStore.load(relativePath: $0) }
+    }
+
+    /// 查看器「提取文字」：写入本条笔记原文，不新建笔记、不占条数
+    private func applyExtractedOCR(_ text: String) {
+        let cleaned = text.cleanOCRText()
+        guard !cleaned.isEmpty else { return }
+        let existing = note.sourceText?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if existing.isEmpty {
+            note.sourceText = cleaned
+        } else if !existing.contains(cleaned) {
+            note.sourceText = existing + "\n\n" + cleaned
+        }
         try? modelContext.save()
     }
 
@@ -994,30 +1029,6 @@ struct ScreenshotPreview: View {
                 : L10n.displayTag(note.source)
         }
         return "\(L10n.displayTag(note.source)) · \(book)"
-    }
-}
-
-private struct ScreenshotFullscreenView: View {
-    let note: Note
-    var onClose: () -> Void
-
-    var body: some View {
-        ZStack {
-            Color.black.opacity(0.94).ignoresSafeArea()
-            if let path = note.primaryImagePath, let image = ImageStore.load(relativePath: path) {
-                Image(uiImage: image)
-                    .resizable()
-                    .scaledToFit()
-                    .padding(20)
-            } else {
-                Text(note.sourceText ?? "")
-                    .font(AppTheme.serif(16))
-                    .foregroundStyle(AppTheme.cream)
-                    .padding(30)
-            }
-        }
-        .onTapGesture(perform: onClose)
-        .preferredColorScheme(.dark)
     }
 }
 
