@@ -129,19 +129,24 @@ struct StitchFlowView: View {
 
     private func runJob() async {
         do {
-            if let url = job.readyPNGURL,
-               let provider = CGDataProvider(url: url as CFURL),
-               let cg = CGImage(
-                pngDataProviderSource: provider,
-                decode: nil,
-                shouldInterpolate: true,
-                intent: .defaultIntent
-               ) {
-                let attachment = try materialize(
-                    cg,
-                    meta: String(localized: "stitch.attach.metaVideo")
-                )
-                await finish(with: attachment)
+            // 实时录屏主路径已在 ComposeSheet 直出附件；此处仅兜底，且禁止静默落到空帧死等
+            if let url = job.readyPNGURL {
+                stageTitle = String(localized: "stitch.stage.render")
+                stageDesc = String(localized: "compose.broadcast.importing")
+                progress = 0.2
+                let attachment = try await Task.detached(priority: .userInitiated) {
+                    let path = try ImageStore.promoteFile(from: url)
+                    guard let image = ImageStore.load(relativePath: path) else {
+                        throw StitchError.invalidImage
+                    }
+                    return StitchAttachment(
+                        image: image,
+                        path: path,
+                        meta: String(localized: "stitch.attach.metaVideo")
+                    )
+                }.value
+                progress = 1
+                deliverAttachment(attachment)
                 return
             }
 
@@ -151,6 +156,9 @@ struct StitchFlowView: View {
             if fromVideo {
                 stageTitle = String(localized: "stitch.stage.video")
                 stageDesc = String(localized: "stitch.stage.videoDesc")
+                guard !job.videoURLs.isEmpty else {
+                    throw StitchError.tooFewImages
+                }
                 for (idx, url) in job.videoURLs.enumerated() {
                     let extracted = try await VideoFrameExtractor.frames(from: url) { p in
                         Task { @MainActor in
@@ -179,7 +187,7 @@ struct StitchFlowView: View {
                     only,
                     meta: String(localized: "stitch.attach.metaVideo")
                 )
-                await finish(with: attachment)
+                deliverAttachment(attachment)
                 return
             }
 
@@ -207,17 +215,18 @@ struct StitchFlowView: View {
             }
 
             let attachment = try materialize(stitched.image, meta: meta)
-            await finish(with: attachment)
+            deliverAttachment(attachment)
         } catch {
-            await MainActor.run {
+            if let stitchError = error as? StitchError, stitchError == .unreliableMatch {
+                errorMessage = String(localized: "stitch.failedUnreliable")
+            } else {
                 errorMessage = error.localizedDescription
-                phase = .failed
             }
+            phase = .failed
         }
     }
 
-    @MainActor
-    private func finish(with attachment: StitchAttachment) {
+    private func deliverAttachment(_ attachment: StitchAttachment) {
         guard !didFinish else { return }
         didFinish = true
         onFinished(attachment)

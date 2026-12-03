@@ -211,10 +211,14 @@ struct NoteListView: View {
             .onChange(of: scenePhase) { _, phase in
                 guard phase == .active else { return }
                 // App 侧 drainInbox 可能刚因条数门控写入 pending
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
-                    presentPendingPaywallIfNeeded()
-                    syncNoteCount()
-                    presentBroadcastResultIfNeeded()
+                // 录屏刚停时扩展可能仍在 finish/写 PNG，多探几次避免错过结果
+                presentPendingPaywallIfNeeded()
+                syncNoteCount()
+                presentBroadcastResultIfNeeded()
+                for delay in [0.45, 1.2, 2.5] as [Double] {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+                        presentBroadcastResultIfNeeded()
+                    }
                 }
             }
         }
@@ -533,11 +537,26 @@ struct NoteListView: View {
     }
 
     private func presentBroadcastResultIfNeeded() {
-        guard let pending = BroadcastInbox.peekPending() else { return }
-        BroadcastInbox.clearPendingMarker()
-        incomingBroadcastURL = pending.absoluteURL
-        if !showCompose {
-            showCompose = true
+        if let pending = BroadcastInbox.peekPending() {
+            // 成功消费前不清标记，便于附件化失败后重试；ComposeSheet 成功后再 clear
+            incomingBroadcastURL = pending.absoluteURL
+            if !showCompose {
+                showCompose = true
+            }
+            return
+        }
+        // 扩展 finish 失败时只有 lastError：打开收集页并提示，避免用户以为还在转
+        if let err = BroadcastInbox.lastErrorMessage(), !err.isEmpty {
+            BroadcastInbox.clearLastError()
+            if !showCompose {
+                showCompose = true
+            }
+            // 延后一点，等 ComposeSheet 上屏再靠 toast；此处用 license toast 通道不合适，写入 incoming 空 URL 无意义
+            // 用 deepLinkToast 短暂提示
+            deepLinkToast = err
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.4) {
+                if deepLinkToast == err { deepLinkToast = nil }
+            }
         }
     }
 

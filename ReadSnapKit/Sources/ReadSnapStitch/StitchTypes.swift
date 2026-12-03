@@ -75,16 +75,25 @@ public struct StitchResult: @unchecked Sendable {
     }
 }
 
-public enum StitchError: Error, LocalizedError, Sendable {
+/// 拼长图功能开关。引擎代码保留；熔断期只关入口，恢复时改这里并接回 UI。
+public enum StitchFeatureFlags: Sendable {
+    /// v7.11：多张截图自动拼长图不首发（§10.3）。录屏导入 / 实时录屏不受影响。
+    public static let screenshotStitchEnabled = false
+}
+
+public enum StitchError: Error, LocalizedError, Sendable, Equatable {
     case tooFewImages
     case invalidImage
     case concatFailed
+    /// 重叠不足或匹配置信度低：宁可不产出，不输出可能拼漏的长图（§10.3 失败防线）
+    case unreliableMatch
 
     public var errorDescription: String? {
         switch self {
         case .tooFewImages: "Need at least 2 frames"
         case .invalidImage: "Invalid image"
         case .concatFailed: "Failed to compose long image"
+        case .unreliableMatch: "Unable to stitch reliably"
         }
     }
 }

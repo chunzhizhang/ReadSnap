@@ -3,7 +3,8 @@ import ReplayKit
 import ReadSnapKit
 import ReadSnapShareSupport
 
-/// 系统「开始直播」按钮：preferredExtension 指向本 App 的 Broadcast Upload
+/// 系统「开始直播」按钮：preferredExtension 指向本 App 的 Broadcast Upload。
+/// 视觉完全透明，铺满父视图作为热区（动作面板自定义文案在下层）。
 struct BroadcastPickerView: UIViewRepresentable {
     var preferredExtension: String = BroadcastInbox.extensionBundleID
     var showsMicrophoneButton: Bool = false
@@ -13,31 +14,51 @@ struct BroadcastPickerView: UIViewRepresentable {
         picker.preferredExtension = preferredExtension
         picker.showsMicrophoneButton = showsMicrophoneButton
         picker.backgroundColor = .clear
-        context.coordinator.expandHitArea(on: picker)
+        // 压低固有尺寸，避免撑破外层 ZStack / 动作面板行高
+        picker.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        picker.setContentHuggingPriority(.defaultLow, for: .vertical)
+        picker.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        picker.setContentCompressionResistancePriority(.defaultLow, for: .vertical)
+        context.coordinator.cloak(picker)
         return picker
     }
 
     func updateUIView(_ uiView: RPSystemBroadcastPickerView, context: Context) {
         uiView.preferredExtension = preferredExtension
         uiView.showsMicrophoneButton = showsMicrophoneButton
-        context.coordinator.expandHitArea(on: uiView)
+        context.coordinator.cloak(uiView)
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: RPSystemBroadcastPickerView, context: Context) -> CGSize? {
+        CGSize(width: proposal.width ?? 0, height: proposal.height ?? 0)
     }
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
     final class Coordinator {
-        func expandHitArea(on picker: RPSystemBroadcastPickerView) {
-            DispatchQueue.main.async {
+        func cloak(_ picker: RPSystemBroadcastPickerView) {
+            let apply = { [weak picker] in
+                guard let picker else { return }
                 for view in picker.subviews {
-                    guard let button = view as? UIButton else { continue }
-                    button.setImage(nil, for: .normal)
+                    guard let button = view as? UIButton else {
+                        view.isHidden = true
+                        continue
+                    }
+                    let blank = UIImage()
+                    button.setImage(blank, for: .normal)
+                    button.setImage(blank, for: .highlighted)
+                    button.setImage(blank, for: .selected)
+                    button.setBackgroundImage(blank, for: .normal)
                     button.setTitle(nil, for: .normal)
                     button.tintColor = .clear
                     button.backgroundColor = .clear
+                    button.imageView?.isHidden = true
                     button.frame = picker.bounds
                     button.autoresizingMask = [.flexibleWidth, .flexibleHeight]
                 }
             }
+            apply()
+            DispatchQueue.main.async(execute: apply)
         }
     }
 }
@@ -52,10 +73,10 @@ struct LiveBroadcastCard: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text("compose.stitch.liveTitle")
                     .font(AppTheme.sans(15, weight: .semibold))
-                    .foregroundStyle(AppTheme.premiumInk)
+                    .foregroundStyle(AppTheme.chipInk)
                 Text("compose.stitch.liveSub")
                     .font(AppTheme.sans(12))
-                    .foregroundStyle(AppTheme.inkMuted)
+                    .foregroundStyle(Color(hex: 0x9C9585))
                     .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -71,6 +92,7 @@ struct LiveBroadcastCard: View {
 
             if unlocked {
                 BroadcastPickerView()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .allowsHitTesting(true)
             } else {
                 Color.clear
@@ -79,6 +101,6 @@ struct LiveBroadcastCard: View {
             }
         }
         .frame(maxWidth: .infinity)
-        .frame(minHeight: 72)
+        .fixedSize(horizontal: false, vertical: true)
     }
 }

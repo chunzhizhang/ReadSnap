@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>ReadSnap 秒记书摘 · 交互原型 v7.3</title>
+<title>ReadSnap 秒记书摘 · 交互原型 v7.10</title>
 <style>
   * { margin:0; padding:0; box-sizing:border-box; -webkit-font-smoothing:antialiased; }
   body {
@@ -788,8 +788,19 @@
     border-radius:10px; padding:8px 12px; font-size:12.5px; color:#2C2C2A; }
   .chip .meta { color:#A9A69C; font-size:11px; margin-left:auto; }
   .chip .rm { color:#B5B2A9; cursor:pointer; font-size:13px; padding:0 2px; }
+  /* 编辑页内联附件卡（与详情页截图卡同规格：74% 宽、172pt 高、圆角 14、点击全屏） */
+  .cmp-att { position:relative; width:74%; max-width:270px; margin:8px auto 0; cursor:pointer; }
+  .cmp-att .att-x { position:absolute; top:6px; right:6px; width:22px; height:22px; border-radius:50%;
+    background:rgba(30,28,22,.55); color:#FAEEDA; display:flex; align-items:center; justify-content:center;
+    font-size:11px; cursor:pointer; }
+  .cmp-att .att-cap { font-size:10.5px; color:#9C9585; text-align:center; margin-top:4px; }
+  .cmp-photo { width:100%; height:172px; background:linear-gradient(160deg,#9DBBAE,#4E7A6C);
+    color:rgba(255,255,255,.9); font-size:11px; display:flex; align-items:flex-end; padding:8px 10px; }
+  .cmp-vid { width:100%; height:172px; background:#2E2B26; color:#FAEEDA; display:flex;
+    align-items:center; justify-content:center; font-size:12px; }
   /* 相册选择器（模拟 PHPicker，实机由系统呈现） */
   .pk-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-bottom:12px; }
+  .pk-grid.stitch-mode .pk-cell.shot { opacity:.32; pointer-events:auto; }   /* 截图拼接熔断期：拼长图只可选录屏视频 */
   .pk-cell { aspect-ratio:9/14; border-radius:8px; position:relative; cursor:pointer;
     border:2px solid transparent; background:#F0EEE7; }
   .pk-cell.sel { border-color:#854F0B; }
@@ -854,7 +865,7 @@
 <body>
 
 <div class="proto-head">
-  <h1>ReadSnap 秒记书摘 · 交互原型 v7.8</h1>
+  <h1>ReadSnap 秒记书摘 · 交互原型 v7.10</h1>
   <p>V1.0 范围：列表（含多选批量删除）· 详情（含想法编辑态）· 分享面板 · 导出（含加载态）· 授权状态（7 天试用 / 免费版 / ¥12 买断）· <b>拼长图集成（v7.8：新建笔记 = 备忘录式整页输入「页面即纸」，底部浮动工具条「图片·相机·拼长图·标签」，聚焦正文时工具条悬浮键盘上缘；多选合并为一条笔记，实时录屏转长图，长图全屏查看器含保存/分享/提取文字）</b>｜ 录入端只有一个选填单行框，想法留给详情页 ｜ 语音输入 = iOS 系统键盘听写 ｜ 桌面小组件为后续版本设计稿</p>
 </div>
 
@@ -1038,8 +1049,8 @@
         <div class="act-mask" id="stitch-menu" onclick="if(event.target===this)closeStitchMenu()">
           <div class="act-sheet">
             <div class="act-title">拼长图</div>
-            <button class="act-item" onclick="stitchFromAlbum()"><b>从相册选择</b><span>截图、照片或<b>已录制的屏幕视频</b>皆可 · 拼图免费，录屏每日免费 3 次（高级版不限）</span></button>
-            <button class="act-item gold" onclick="stitchLive()"><b>⏺ 实时录屏转长图</b><span id="live-sub">边录边拼，停止录制即得 · 免费版每日 3 次，高级版不限</span></button>
+            <button class="act-item" onclick="stitchFromAlbum()"><b>导入已录视频</b><span>选择<b>已录制的屏幕视频</b>，自动转长图 · 免费版每日 3 次（高级版不限）</span></button>
+            <button class="act-item gold" onclick="stitchLive()"><b>⏺ 实时录屏转长图</b><span id="live-sub">边录边拼，停止录制即得 · 免费版每日 3 次（高级版不限）</span></button>
             <button class="act-cancel" onclick="closeStitchMenu()">取消</button>
           </div>
         </div>
@@ -1051,7 +1062,7 @@
           <div class="from">相册</div>
           <button class="cap-close" onclick="closePicker()"><svg viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
         </div>
-        <div class="pk-note">系统相册选择器（PHPicker · 原型模拟）· 实机由系统呈现，App 内不重复展示相册</div>
+        <div class="pk-note" id="pk-note">系统相册选择器（PHPicker · 原型模拟）· 实机由系统呈现，App 内不重复展示相册</div>
         <div class="pk-grid" id="pk-grid">
           <div class="pk-cell shot" data-type="shot" data-label="截图 · 11月30日" onclick="pkTg(this)"><div class="sb"></div><div class="ck">✓</div><div class="ln" style="top:22%"></div><div class="ln" style="top:36%;width:70%"></div><div class="ln" style="top:50%;width:85%"></div><div class="ln" style="top:64%;width:60%"></div></div>
           <div class="pk-cell shot" data-type="shot" data-label="截图 · 11月30日" onclick="pkTg(this)"><div class="sb"></div><div class="ck">✓</div><div class="ln" style="top:22%"></div><div class="ln" style="top:36%;width:75%"></div><div class="ln" style="top:50%;width:55%"></div><div class="ln" style="top:64%;width:82%"></div></div>
@@ -1607,7 +1618,7 @@
   const WHY = {
     'free-limit': '免费版最多保存 ' + FREE_LIMIT + ' 条笔记。升级高级版后不限条数，已有笔记不受影响。',
     'export': '批量导出是高级版功能。单张卡片的分享保持免费、无水印。',
-    'screen-rec': '今日 3 次免费录屏额度已用完。升级高级版不限次边录边拼、导入视频；截图拼接始终免费。'
+    'screen-rec': '今日 3 次免费录屏额度已用完。升级高级版不限次边录边拼、导入视频。'
   };
   let lic = 'trial';
   const REC_DAILY_FREE = 3;                // 免费版录屏转长图每日免费额度（试用/高级版不限）
@@ -1718,15 +1729,14 @@
   function renderDetail(n) {
     document.getElementById('d-bar').style.display = '';
     let src = '';
-    if (n.images && n.images.length) {          // 长图/图片附件：点开全屏铺满查看
-      src = (n.text ? '<div class="src-block"><div class="src-label">原 文</div><div class="src-text" id="src-body" onclick="editSrc()">' + esc(n.text) + '</div></div>' : '')
-        + '<div class="src-block"><div class="src-label">图 片</div>'
+    if (n.images && n.images.length) {          // 图片笔记（分享/相册/长图同版式）：缩略卡 + 文字同在「原文」一块内，图片在上
+      src = '<div class="src-block"><div class="src-label">原 文</div>'
         + n.images.map((img, i) =>
           '<div class="attach-card" style="margin-bottom:10px" onclick="openImageView(' + i + ')">'
           + '<div class="shot-card">' + CHAT_HTML + '</div>'
           + '<div class="attach-zoom"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16.2 16.2L20.5 20.5"/><path d="M11 8.5v5M8.5 11h5"/></svg></div>'
           + '</div>').join('')
-        + '<div style="font-size:11px;color:#9C9585;margin-top:4px">点击图片 · 全屏铺满查看（与原始页面同观感）</div>'
+        + (n.text ? '<div class="src-text" id="src-body" onclick="editSrc()" style="margin-top:12px">' + esc(n.text) + '</div>' : '')
         + (n.ocr ? '<div class="ocr-head"><span class="tag">OCR</span><span class="hint">识别文字 · 点击可编辑</span></div>'
           + '<div class="ocr-main" id="ocr-body" onclick="editOcr()">' + esc(n.ocr) + '</div>' : '')
         + '</div>';
@@ -2064,7 +2074,7 @@
   /* ===== 收集（v7.5）：备忘录式编辑器 + 两段切换「笔记｜拼长图」 =====
      笔记模式：直接打字，或下方「选择图片 / 拍照」添加图片素材；
        保存时图片逐张 OCR 引文，与文字合并为一条笔记（条数成本只算 1 条）
-     拼长图模式：从相册选 2+ 截图拼接（免费不限次）/ 录屏转长图（免费版每日 3 次，试用/高级版不限次） */
+     拼长图（v7.11）：导入已录视频 / 实时录屏转长图（免费版每日 3 次）；截图拼接熔断 */
   let tagRowOpen = false;
   let noteSel = [];
   function curSel() { return noteSel; }
@@ -2082,12 +2092,15 @@
     if (tagRowOpen) document.getElementById('compose-tag').focus();
     else document.getElementById('compose-tag').blur();
   }
-  function renderChips() {
+  function renderChips() {   // 编辑页附件 = 内联缩略卡（与详情页截图卡同规格），所见即所得
     document.getElementById('note-chips').innerHTML = noteSel.map((s, i) =>
-      '<div class="chip"><span>' + (s.type === 'long' ? '🧩' : (s.type === 'video' ? '🎬' : '🖼️')) + '</span>'
-      + '<span ' + (s.type === 'long' ? 'style="cursor:pointer;text-decoration:underline dotted #C9BFA6" onclick="openImageView(0)" title="点击预览长图"' : '') + '>' + esc(s.label) + '</span>'
-      + '<span class="meta">' + (s.type === 'long' ? '长图' : (s.type === 'video' ? '录屏' : (s.label.startsWith('照片') ? '照片' : '截图'))) + '</span>'
-      + '<span class="rm" onclick="rmSel(' + i + ')">✕</span></div>').join('');
+      '<div class="cmp-att"' + (s.type === 'long' ? ' onclick="openImageView(0)" title="点击全屏预览长图"' : '') + '>'
+      + '<div class="shot-card">' + (s.label.startsWith('照片')
+        ? '<div class="cmp-photo">' + esc(s.label) + '</div>'
+        : CHAT_HTML) + '</div>'
+      + '<div class="att-x" onclick="event.stopPropagation();rmSel(' + i + ')" title="移除">✕</div>'
+      + '<div class="att-cap">' + (s.type === 'long' ? '长图 · 点击全屏预览' : esc(s.label)) + '</div>'
+      + '</div>').join('');
     updateCmpFoot();
   }
   function rmSel(i) { noteSel.splice(i, 1); renderChips(); }
@@ -2124,9 +2137,8 @@
   /* 拼长图无独立页面：工具条按钮 → 动作菜单（从相册选择 / 实时录屏），
      两条路径的产物都以「长图附件」回到编辑页——确认步骤天然融合在编辑页里 */
   function openStitchMenu() {
-    const sub = document.getElementById('live-sub');
-    if (licOpen()) { sub.textContent = '边录边拼，停止录制即得 · 不限次'; }
-    else { sub.textContent = '边录边拼，停止录制即得 · 今日免费额度剩 ' + recQuotaLeft() + ' 次（高级版不限）'; }
+    document.getElementById('live-sub').textContent =
+      '边录边拼，停止录制即得 · 免费版每日 3 次（高级版不限）';
     document.getElementById('stitch-menu').classList.add('open');
   }
   function closeStitchMenu() {
@@ -2153,21 +2165,22 @@
     const s = smartSplit(v);
     const tagRaw = document.getElementById('compose-tag').value.trim() || '随手记';
     const tag = tagRaw.startsWith('#') ? tagRaw.slice(1) : tagRaw;
-    if (shots.length) {   // 有截图素材：逐张识别引文，与文字合并为一条笔记（长图附件一并带上）
+    if (shots.length) {   // 有截图素材：逐张识别引文，与文字合并为一条笔记；全部图片素材进 images（OCR 只提取文字，图本体保留）
+      const imgs = noteSel.map((img, idx) => (img.type === 'long' ? 'longimage-' : 'img-') + Date.now() + '-' + idx + '.png');   // 先捕获：go('proc') 的路由守卫会清 noteSel
       runPipeline(NOTE_STAGES, '正在识别（' + shots.length + ' 张）', () => {
         const demo = DEMO_QUOTES[(notes.length) % DEMO_QUOTES.length];
         notes.unshift({
           id: Date.now(), title: s.title || '', tags: [tag],
           src: v ? '随手记' : '截图摘录', time: '刚刚',
           text: v ? v + '\n\n' + demo : demo,
-          images: longs.map(() => 'longimage-' + Date.now() + '.png'),
+          images: imgs,
           thoughts: []
         });
         noteSel = []; renderChips();
         document.getElementById('compose-input').value = '';
         renderList();
         go('list');
-        showToast('已生成 1 条笔记' + (longs.length ? ' · 含长图' : '') + ' ✓');
+        showToast('已生成 1 条笔记 ✓（图片与文字均已保存）');
       });
       return;
     }
@@ -2207,6 +2220,11 @@
   function openPicker(ctx) {
     pkCtx = ctx;
     document.querySelectorAll('#pk-grid .pk-cell').forEach(c => c.classList.remove('sel'));
+    const g = document.getElementById('pk-grid');
+    g.classList.toggle('stitch-mode', ctx === 'stitch');   // 截图拼接熔断期：拼长图只选录屏视频，截图置灰
+    document.getElementById('pk-note').textContent = ctx === 'stitch'
+      ? '选择已录制的屏幕视频转长图 · 截图拼接打磨中，即将上线'
+      : '系统相册选择器（PHPicker · 原型模拟）· 实机由系统呈现，App 内不重复展示相册';
     updatePkBtn();
     document.getElementById('picker-sheet').style.display = 'block';
   }
@@ -2216,6 +2234,7 @@
       if (pkCtx === 'note') { showToast('笔记只支持图片素材 · 录屏请在「拼长图」中使用'); return; }
       if (!licOpen() && recQuotaLeft() <= 0) { closePicker(); openPaywall('screen-rec'); return; }   // 免费版：每日额度用尽 → 付费墙
     }
+    if (pkCtx === 'stitch' && el.dataset.type !== 'video') { showToast('截图拼接打磨中 · 现在可用录屏转长图，或把截图存进笔记'); return; }
     el.classList.toggle('sel');
     updatePkBtn();
   }

@@ -10,6 +10,7 @@ import PhotosUI
 import UniformTypeIdentifiers
 import ReadSnapKit
 import ReadSnapShareSupport
+import ReadSnapStitch
 
 struct ComposeSheet: View {
     @Environment(\.modelContext) private var modelContext
@@ -34,6 +35,8 @@ struct ComposeSheet: View {
     @State private var stitchPhotoItems: [PhotosPickerItem] = []
     @State private var stitchJob: StitchJob?
     @State private var previewItem: ComposeMediaItem?
+    /// 实时录屏产物：直接附件化，不进处理页（避免大图解码卡死）
+    @State private var isImportingBroadcast = false
     @FocusState private var editorFocused: Bool
 
     private var composeSplit: DerivedTitle.ComposeSplit {
@@ -86,6 +89,21 @@ struct ComposeSheet: View {
             if showStitchMenu {
                 stitchActionOverlay
             }
+
+            if isImportingBroadcast {
+                Color.black.opacity(0.28)
+                    .ignoresSafeArea()
+                VStack(spacing: 12) {
+                    ProgressView()
+                        .tint(AppTheme.premiumGold)
+                    Text("compose.broadcast.importing")
+                        .font(AppTheme.sans(14, weight: .medium))
+                        .foregroundStyle(AppTheme.ink)
+                }
+                .padding(22)
+                .background(Color.white)
+                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if !showStitchMenu {
@@ -114,7 +132,10 @@ struct ComposeSheet: View {
             isPresented: $showStitchPicker,
             selection: $stitchPhotoItems,
             maxSelectionCount: 30,
-            matching: .any(of: [.images, .screenshots, .videos])
+            // v7.11：截图拼接熔断，拼长图入口只选录屏视频（§10.1 / §10.3）
+            matching: StitchFeatureFlags.screenshotStitchEnabled
+                ? .any(of: [.images, .screenshots, .videos])
+                : .videos
         )
         .fullScreenCover(isPresented: $showCamera) {
             CameraPicker(
@@ -248,53 +269,26 @@ struct ComposeSheet: View {
         return String(localized: "compose.previewBodyOnly")
     }
 
-    // MARK: - Media list
+    // MARK: - Media list（§10.1：内联缩略卡，与详情页同规格）
 
     private var mediaList: some View {
         Group {
             if !media.isEmpty {
-                VStack(spacing: 7) {
+                VStack(spacing: 12) {
                     ForEach(media) { item in
-                        mediaRow(item)
+                        AttachmentCard(
+                            image: item.uiImage,
+                            caption: item.isLongImage
+                                ? String(localized: "compose.att.captionLong")
+                                : item.label,
+                            onTap: { previewItem = item },
+                            onRemove: { media.removeAll { $0.id == item.id } }
+                        )
                     }
                 }
+                .padding(.top, 4)
             }
         }
-    }
-
-    private func mediaRow(_ item: ComposeMediaItem) -> some View {
-        HStack(spacing: 9) {
-            Text(item.isLongImage ? "🧩" : "🖼")
-            Text(item.label)
-                .font(AppTheme.sans(12.5))
-                .foregroundStyle(AppTheme.ink)
-                .lineLimit(1)
-            Spacer(minLength: 4)
-            Text(item.isLongImage
-                 ? String(localized: "compose.chip.long")
-                 : String(localized: "compose.chip.shot"))
-                .font(AppTheme.sans(11))
-                .foregroundStyle(AppTheme.inkMuted)
-            Button {
-                media.removeAll { $0.id == item.id }
-            } label: {
-                Image(systemName: "xmark")
-                    .font(.system(size: 10, weight: .bold))
-                    .foregroundStyle(AppTheme.inkMuted)
-                    .padding(4)
-            }
-            .buttonStyle(.plain)
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .background(Color.white)
-        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .stroke(AppTheme.buttonBorder, lineWidth: 0.5)
-        )
-        .contentShape(Rectangle())
-        .onTapGesture { previewItem = item }
     }
 
     // MARK: - Bottom chrome
@@ -379,7 +373,7 @@ struct ComposeSheet: View {
         .buttonStyle(.plain)
     }
 
-    // MARK: - Stitch action sheet
+    // MARK: - Stitch action sheet（对齐原型 .act-sheet / .act-item）
 
     private var stitchActionOverlay: some View {
         ZStack(alignment: .bottom) {
@@ -390,7 +384,8 @@ struct ComposeSheet: View {
             VStack(spacing: 6) {
                 Text("compose.stitch.menuTitle")
                     .font(AppTheme.sans(12))
-                    .foregroundStyle(AppTheme.inkMuted)
+                    .foregroundStyle(Color(hex: 0x9C9585))
+                    .frame(maxWidth: .infinity)
                     .padding(.top, 8)
                     .padding(.bottom, 4)
 
@@ -398,20 +393,11 @@ struct ComposeSheet: View {
                     showStitchMenu = false
                     showStitchPicker = true
                 } label: {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("compose.stitch.pickTitle")
-                            .font(AppTheme.sans(15, weight: .semibold))
-                            .foregroundStyle(AppTheme.ink)
-                        Text("compose.stitch.pickSub")
-                            .font(AppTheme.sans(11.5))
-                            .foregroundStyle(AppTheme.inkMuted)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 11)
-                    .background(Color.white)
-                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    actItemLabel(
+                        title: String(localized: "compose.stitch.pickTitle"),
+                        titleColor: AppTheme.ink,
+                        subtitle: pickSubtitle
+                    )
                 }
                 .buttonStyle(.plain)
 
@@ -431,33 +417,49 @@ struct ComposeSheet: View {
                 .buttonStyle(.plain)
             }
             .padding(8)
+            .frame(maxWidth: .infinity)
             .background(Color(hex: 0xF6F4EE))
             .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
             .padding(10)
-            .padding(.bottom, 4)
+            .fixedSize(horizontal: false, vertical: true)
         }
+    }
+
+    /// 原型：选择**已录制的屏幕视频**，自动转长图 · …
+    private var pickSubtitle: Text {
+        Text("compose.stitch.pickSubPrefix")
+            + Text("compose.stitch.pickSubEmphasis").fontWeight(.semibold)
+            + Text("compose.stitch.pickSubSuffix")
+    }
+
+    private func actItemLabel(title: String, titleColor: Color, subtitle: Text) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title)
+                .font(AppTheme.sans(15, weight: .semibold))
+                .foregroundStyle(titleColor)
+            subtitle
+                .font(AppTheme.sans(11.5))
+                .foregroundStyle(Color(hex: 0x9C9585))
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 11)
+        .background(Color.white)
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 
     private var liveStitchRow: some View {
         ZStack {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("compose.stitch.liveTitle")
-                    .font(AppTheme.sans(15, weight: .semibold))
-                    .foregroundStyle(AppTheme.premiumInk)
-                Text(liveSubtitle)
-                    .font(AppTheme.sans(11.5))
-                    .foregroundStyle(AppTheme.inkMuted)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 11)
-            .background(Color.white)
-            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            actItemLabel(
+                title: String(localized: "compose.stitch.liveTitle"),
+                titleColor: AppTheme.chipInk, // 原型 .act-item.gold → #854F0B
+                subtitle: Text(liveSubtitle)
+            )
 
             if canUseScreenRec {
                 BroadcastPickerView()
-                    .opacity(0.02)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 Color.clear
                     .contentShape(Rectangle())
@@ -467,15 +469,13 @@ struct ComposeSheet: View {
                     }
             }
         }
-        .frame(minHeight: 64)
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .fixedSize(horizontal: false, vertical: true)
     }
 
+    /// 与「导入已录视频」同口径：免费每日 3 次 · 高级版不限（不因试用态改成「不限次」）
     private var liveSubtitle: String {
-        if license.status == .trial || license.status == .premium {
-            return String(localized: "compose.stitch.liveSubUnlimited")
-        }
-        let left = license.remainingScreenRecQuota
-        return String(localized: "compose.stitch.liveSubQuota \(left)")
+        String(localized: "compose.stitch.liveSubQuotaHint")
     }
 
     // MARK: - Save
@@ -634,7 +634,19 @@ struct ComposeSheet: View {
                 return
             }
             await MainActor.run {
-                stitchJob = StitchJob(images: images, videoURLs: videos)
+                // 熔断期丢弃误选图片，只走录屏管线
+                stitchJob = StitchJob(
+                    images: StitchFeatureFlags.screenshotStitchEnabled ? images : [],
+                    videoURLs: videos
+                )
+            }
+            return
+        }
+
+        // v7.11：截图拼接入口熔断；引擎代码保留，恢复时打开 StitchFeatureFlags 即可
+        guard StitchFeatureFlags.screenshotStitchEnabled else {
+            await MainActor.run {
+                flash(String(localized: "compose.stitch.shotsDisabledToast"))
             }
             return
         }
@@ -651,9 +663,63 @@ struct ComposeSheet: View {
         }
     }
 
+    /// 录屏扩展已拼好 PNG：直接进附件，不走 StitchFlowView（否则大图同步解码会卡在「分析素材」）
     private func consumeBroadcast(_ url: URL) {
         incomingBroadcastURL = nil
-        stitchJob = StitchJob(readyPNGURL: url)
+        guard !isImportingBroadcast else { return }
+        isImportingBroadcast = true
+
+        let meta = String(localized: "stitch.attach.metaVideo")
+        Task {
+            do {
+                let attachment = try await Task.detached(priority: .userInitiated) {
+                    try Self.materializeBroadcastPNG(at: url, meta: meta)
+                }.value
+                await MainActor.run {
+                    isImportingBroadcast = false
+                    BroadcastInbox.clearPendingMarker()
+                    BroadcastInbox.clearLastError()
+                    if appendLong(attachment) {
+                        flash(String(localized: "stitch.toast.attached"))
+                    }
+                }
+            } catch {
+                await MainActor.run {
+                    isImportingBroadcast = false
+                    let detail = BroadcastInbox.lastErrorMessage()
+                        ?? error.localizedDescription
+                    flash(detail)
+                    // 失败也清标记，避免反复打开同一坏结果；扩展侧 lastError 仍可展示一次
+                    BroadcastInbox.clearPendingMarker()
+                }
+            }
+        }
+    }
+
+    nonisolated private static func materializeBroadcastPNG(at url: URL, meta: String) throws -> StitchAttachment {
+        // 优先按相对路径 move，避免 UIImage.pngData 重编码超长图
+        let relative: String? = {
+            if let pending = BroadcastInbox.peekPending(),
+               pending.absoluteURL.path == url.path {
+                return pending.relativePath
+            }
+            guard let base = AppGroup.containerURL?.standardizedFileURL.path else { return nil }
+            let path = url.standardizedFileURL.path
+            let prefix = base.hasSuffix("/") ? base : base + "/"
+            guard path.hasPrefix(prefix) else { return nil }
+            return String(path.dropFirst(prefix.count))
+        }()
+
+        let storedPath: String
+        if let relative, !relative.isEmpty {
+            storedPath = try ImageStore.promoteFromInbox(relativePath: relative)
+        } else {
+            storedPath = try ImageStore.promoteFile(from: url)
+        }
+        guard let image = ImageStore.load(relativePath: storedPath) else {
+            throw ImageStore.StoreError.missingFile
+        }
+        return StitchAttachment(image: image, path: storedPath, meta: meta)
     }
 
     private func appendShot(_ image: UIImage, label: String) {

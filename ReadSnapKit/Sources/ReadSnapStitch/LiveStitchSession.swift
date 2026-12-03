@@ -18,8 +18,8 @@ public final class LiveStitchSession: @unchecked Sendable {
             maxWidth: 540,
             topCropRatio: 0.08,
             bottomCropRatio: 0.06,
-            dedupThreshold: 0.016,
-            minInterval: 0.22,
+            dedupThreshold: 0.024,
+            minInterval: 0.30,
             maxScrollHeight: 16_000
         )
 

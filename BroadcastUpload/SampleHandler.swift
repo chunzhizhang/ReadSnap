@@ -55,10 +55,18 @@ final class SampleHandler: RPBroadcastSampleHandler {
             let image = try session.finish()
             _ = try BroadcastInbox.publishPNG(image)
         } catch {
-            // 结束时失败不抛给系统（用户已停录）；主 App 无结果可提示
+            // 结束时失败不抛给系统（用户已停录）；主 App 读 lastError 提示
             let defaults = AppGroup.sharedDefaults
-            defaults.set(error.localizedDescription, forKey: "broadcast.lastError")
+            defaults.set(error.localizedDescription, forKey: BroadcastInbox.lastErrorKey)
             defaults.synchronize()
+            // 仍通知主 App，便于弹出失败提示而不是干等
+            CFNotificationCenterPostNotification(
+                CFNotificationCenterGetDarwinNotifyCenter(),
+                CFNotificationName(rawValue: BroadcastInbox.darwinNotificationName),
+                nil,
+                nil,
+                true
+            )
         }
     }
 

@@ -11,6 +11,7 @@ public enum BroadcastInbox {
     private static let pendingAtKey = "broadcast.pendingAt"
     private static let pendingWidthKey = "broadcast.pendingWidth"
     private static let pendingHeightKey = "broadcast.pendingHeight"
+    public static let lastErrorKey = "broadcast.lastError"
 
     public static var directory: URL? {
         guard let base = AppGroup.containerURL else { return nil }
@@ -37,11 +38,22 @@ public enum BroadcastInbox {
         defaults.set(Date().timeIntervalSince1970, forKey: pendingAtKey)
         defaults.set(image.width, forKey: pendingWidthKey)
         defaults.set(image.height, forKey: pendingHeightKey)
+        defaults.removeObject(forKey: lastErrorKey)
         defaults.synchronize()
 
         // 轻量通知主 App（若在前台）
         notifyMainApp()
         return relative
+    }
+
+    public static func lastErrorMessage() -> String? {
+        AppGroup.sharedDefaults.string(forKey: lastErrorKey)
+    }
+
+    public static func clearLastError() {
+        let defaults = AppGroup.sharedDefaults
+        defaults.removeObject(forKey: lastErrorKey)
+        defaults.synchronize()
     }
 
     public struct Pending: Sendable {

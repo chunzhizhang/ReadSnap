@@ -12,12 +12,13 @@ public enum VideoFrameExtractor {
         public var maxFrames: Int
 
         /// 最终长图要直接喂 OCR：宽边过低时中文错识率会陡升（匹配分辨率另算）。
+        /// 稳定性基线：抽帧参数钉死，禁止随单点 bug 再拧。目标 <10s。
         public static let `default` = Options(
-            sampleInterval: 0.35,
-            dedupThreshold: 0.022,
+            sampleInterval: 0.24,
+            dedupThreshold: 0.024,
             maxWidth: 1080,
             minFrames: 2,
-            maxFrames: 36
+            maxFrames: 40
         )
 
         public init(
