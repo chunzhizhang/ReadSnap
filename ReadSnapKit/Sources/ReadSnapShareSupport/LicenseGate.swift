@@ -18,6 +18,8 @@ public enum PaywallReason: String, Sendable {
 public enum LicenseGate {
     public static let freeNoteLimit = 30
     public static let trialDays = 7
+    /// 免费版录屏转长图每日额度（实时 + 导入视频共用；试用/高级版不限）
+    public static let freeScreenRecDailyLimit = 3
     public static let productID = "chriszhang.ReadSnap.fullVersion"
 
     /// 首个「免费下载 + 试用 + IAP」版本的 `CFBundleVersion`（iOS 上 `AppTransaction.originalAppVersion` 对应 build）
@@ -30,6 +32,8 @@ public enum LicenseGate {
     private static let legacyPaidUnlockKey = "license.legacyPaidUnlock"
     private static let cachedNoteCountKey = "license.cachedNoteCount"
     private static let pendingPaywallKey = "license.pendingPaywallWhy"
+    private static let screenRecDayKey = "license.screenRec.day"
+    private static let screenRecCountKey = "license.screenRec.count"
 
     // MARK: - Snapshot
 
@@ -138,9 +142,51 @@ public enum LicenseGate {
         isFullyUnlocked
     }
 
-    /// 录屏转长图（实时 Broadcast + 相册导入视频）
+    /// 录屏转长图（实时 Broadcast + 相册导入视频）：试用/高级无限；免费版每日额度内可用
     public static var canUseScreenRec: Bool {
-        isFullyUnlocked
+        if isFullyUnlocked { return true }
+        return remainingScreenRecQuota > 0
+    }
+
+    /// 今日剩余免费录屏次数；试用/高级版返回较大值表示不限
+    public static var remainingScreenRecQuota: Int {
+        if isFullyUnlocked { return .max }
+        refreshScreenRecDayIfNeeded()
+        let used = AppGroup.sharedDefaults.integer(forKey: screenRecCountKey)
+        return max(0, freeScreenRecDailyLimit - used)
+    }
+
+    /// 消耗一次录屏额度（仅免费版计数）；额度不足返回 false
+    @discardableResult
+    public static func consumeScreenRecQuota() -> Bool {
+        if isFullyUnlocked { return true }
+        refreshScreenRecDayIfNeeded()
+        let defaults = AppGroup.sharedDefaults
+        let used = defaults.integer(forKey: screenRecCountKey)
+        guard used < freeScreenRecDailyLimit else { return false }
+        defaults.set(used + 1, forKey: screenRecCountKey)
+        defaults.synchronize()
+        return true
+    }
+
+    private static func refreshScreenRecDayIfNeeded() {
+        let defaults = AppGroup.sharedDefaults
+        let today = dayStamp(Date())
+        let stored = defaults.string(forKey: screenRecDayKey) ?? ""
+        if stored != today {
+            defaults.set(today, forKey: screenRecDayKey)
+            defaults.set(0, forKey: screenRecCountKey)
+            defaults.synchronize()
+        }
+    }
+
+    private static func dayStamp(_ date: Date) -> String {
+        let f = DateFormatter()
+        f.calendar = Calendar.current
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.timeZone = TimeZone.current
+        f.dateFormat = "yyyy-MM-dd"
+        return f.string(from: date)
     }
 
     public static func remainingFreeSlots(currentCount: Int) -> Int {

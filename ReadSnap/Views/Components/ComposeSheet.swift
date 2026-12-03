@@ -1,10 +1,11 @@
 //
 //  ComposeSheet.swift
-//  ReadSnap — §10 收集页：笔记｜拼长图两段切换
+//  ReadSnap — §10.1 v7.8/v7.9：备忘录式全屏编辑 + 底部浮动工具条；拼长图以附件回页
 //
 
 import SwiftUI
 import SwiftData
+import Photos
 import PhotosUI
 import UniformTypeIdentifiers
 import ReadSnapKit
@@ -16,52 +17,81 @@ struct ComposeSheet: View {
     var onDismiss: () -> Void
     var onFreeLimitReached: (() -> Void)? = nil
     var onScreenRecPaywall: (() -> Void)? = nil
-    var onStartStitch: ((StitchJob) -> Void)? = nil
+    /// 主 App 收到 Broadcast 产物时写入，本页消费为长图附件
+    @Binding var incomingBroadcastURL: URL?
 
-    @State private var mode: Mode = .note
     @State private var text = ""
     @State private var tag = ""
-    @State private var noteMedia: [ComposeMediaItem] = []
-    @State private var stitchMedia: [ComposeMediaItem] = []
+    @State private var showTagRow = false
+    @State private var media: [ComposeMediaItem] = []
     @State private var isSaving = false
     @State private var toast: String?
     @State private var showCamera = false
+    @State private var showStitchMenu = false
+    @State private var showNotePicker = false
+    @State private var showStitchPicker = false
     @State private var notePhotoItems: [PhotosPickerItem] = []
     @State private var stitchPhotoItems: [PhotosPickerItem] = []
-    @State private var stitchVideoItems: [PhotosPickerItem] = []
-
-    private enum Mode {
-        case note
-        case stitch
-    }
+    @State private var stitchJob: StitchJob?
+    @State private var previewItem: ComposeMediaItem?
+    @FocusState private var editorFocused: Bool
 
     private var composeSplit: DerivedTitle.ComposeSplit {
         DerivedTitle.splitCompose(text)
     }
 
-    private var canUseScreenRec: Bool {
-        license.status == .trial || license.status == .premium
+    private var canUseScreenRec: Bool { license.canUseScreenRec }
+
+    private var hasLongImage: Bool { media.contains(where: \.isLongImage) }
+
+    private var canSave: Bool {
+        let hasText = !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        return hasText || !media.isEmpty
+    }
+
+    private var saveTitle: String {
+        if hasLongImage {
+            return String(localized: "compose.saveWithLong")
+        }
+        let shots = media.filter { !$0.isLongImage }.count
+        if shots > 0 {
+            return String(localized: "compose.saveOCR \(shots)")
+        }
+        return String(localized: "compose.save")
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            header
-            modeSegment
-                .padding(.bottom, 14)
+        ZStack {
+            AppTheme.listBackground.ignoresSafeArea()
 
-            if mode == .note {
-                noteBody
-            } else {
-                stitchBody
+            VStack(spacing: 0) {
+                navBar
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 0) {
+                        editorBlock
+                        if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                            previewHint
+                                .padding(.horizontal, 24)
+                                .padding(.top, 4)
+                        }
+                        mediaList
+                            .padding(.horizontal, 24)
+                            .padding(.top, media.isEmpty ? 0 : 10)
+                    }
+                    .padding(.bottom, 120)
+                }
+                .scrollDismissesKeyboard(.interactively)
             }
 
-            primaryButton
-                .padding(.top, 14)
+            if showStitchMenu {
+                stitchActionOverlay
+            }
         }
-        .padding(.horizontal, 22)
-        .padding(.top, 22)
-        .padding(.bottom, 40)
-        .background(AppTheme.sheetBackground)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if !showStitchMenu {
+                bottomChrome
+            }
+        }
         .overlay(alignment: .bottom) {
             if let toast {
                 Text(toast)
@@ -71,18 +101,51 @@ struct ComposeSheet: View {
                     .padding(.vertical, 8)
                     .background(AppTheme.ink.opacity(0.88))
                     .clipShape(Capsule())
-                    .padding(.bottom, 12)
+                    .padding(.bottom, 100)
             }
         }
+        .photosPicker(
+            isPresented: $showNotePicker,
+            selection: $notePhotoItems,
+            maxSelectionCount: 12,
+            matching: .images
+        )
+        .photosPicker(
+            isPresented: $showStitchPicker,
+            selection: $stitchPhotoItems,
+            maxSelectionCount: 30,
+            matching: .any(of: [.images, .screenshots, .videos])
+        )
         .fullScreenCover(isPresented: $showCamera) {
             CameraPicker(
                 onImage: { image in
                     showCamera = false
-                    appendNoteImage(image, label: String(localized: "compose.chip.photo"))
+                    appendShot(image, label: String(localized: "compose.chip.photo"))
                 },
                 onCancel: { showCamera = false }
             )
             .ignoresSafeArea()
+        }
+        .fullScreenCover(item: $stitchJob) { job in
+            StitchFlowView(
+                job: job,
+                onFinished: { attachment in
+                    let added = appendLong(attachment)
+                    if added {
+                        flash(String(localized: "stitch.toast.attached"))
+                    }
+                },
+                onClose: { stitchJob = nil }
+            )
+        }
+        .fullScreenCover(item: $previewItem) { item in
+            if let img = item.uiImage {
+                ComposeImagePreview(
+                    image: img,
+                    onClose: { previewItem = nil },
+                    onToast: { flash($0) }
+                )
+            }
         }
         .onChange(of: notePhotoItems) { _, items in
             Task { await loadNotePhotos(items) }
@@ -90,290 +153,91 @@ struct ComposeSheet: View {
         .onChange(of: stitchPhotoItems) { _, items in
             Task { await loadStitchLibraryItems(items) }
         }
-        .onChange(of: stitchVideoItems) { _, items in
-            Task { await loadStitchVideos(items) }
+        .onChange(of: incomingBroadcastURL) { _, url in
+            guard let url else { return }
+            consumeBroadcast(url)
+        }
+        .onAppear {
+            if let url = incomingBroadcastURL {
+                consumeBroadcast(url)
+            }
         }
     }
 
-    private var header: some View {
+    // MARK: - Nav
+
+    private var navBar: some View {
         HStack {
-            Text("compose.title")
-                .font(AppTheme.sans(12))
-                .foregroundStyle(AppTheme.inkMuted)
-            Spacer()
             Button(action: onDismiss) {
-                Image(systemName: "xmark")
-                    .font(.system(size: 11, weight: .semibold))
+                Text("compose.cancel")
+                    .font(AppTheme.sans(15))
                     .foregroundStyle(AppTheme.inkMuted)
-                    .frame(width: 28, height: 28)
-                    .background(Color.white)
-                    .clipShape(Circle())
-                    .overlay(Circle().stroke(AppTheme.buttonBorder, lineWidth: 0.5))
             }
             .buttonStyle(.plain)
-        }
-        .padding(.bottom, 12)
-    }
+            .frame(minWidth: 52, alignment: .leading)
 
-    private var modeSegment: some View {
-        HStack(spacing: 0) {
-            segButton(.note, title: String(localized: "compose.mode.note"))
-            segButton(.stitch, title: String(localized: "compose.mode.stitch"))
-        }
-        .padding(3)
-        .background(Color(hex: 0xEEEBE3))
-        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-    }
+            Spacer()
 
-    private func segButton(_ m: Mode, title: String) -> some View {
-        Button {
-            mode = m
-        } label: {
-            Text(title)
-                .font(AppTheme.sans(13, weight: .semibold))
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 8)
-                .foregroundStyle(mode == m ? AppTheme.ink : AppTheme.inkMuted)
-                .background(
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .fill(mode == m ? Color.white : Color.clear)
-                )
-        }
-        .buttonStyle(.plain)
-    }
-
-    // MARK: - Note
-
-    private var noteBody: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ZStack(alignment: .topLeading) {
-                TextEditor(text: $text)
-                    .font(AppTheme.sans(15))
-                    .foregroundStyle(AppTheme.ink)
-                    .scrollContentBackground(.hidden)
-                    .frame(height: 140)
-                    .padding(10)
-
-                if text.isEmpty {
-                    Text("compose.placeholder")
-                        .font(AppTheme.sans(14))
-                        .foregroundStyle(Color(hex: 0x98937F))
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 18)
-                        .allowsHitTesting(false)
-                }
-            }
-            .background(Color.white)
-            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .stroke(AppTheme.buttonBorder, lineWidth: 0.5)
-            )
-
-            Text(previewHint)
-                .font(AppTheme.sans(11))
-                .foregroundStyle(AppTheme.inkMuted)
-                .padding(.top, 8)
-                .frame(minHeight: 17)
-
-            HStack(spacing: 10) {
-                PhotosPicker(
-                    selection: $notePhotoItems,
-                    maxSelectionCount: 12,
-                    matching: .images
-                ) {
-                    toolChip(icon: "photo.on.rectangle", title: String(localized: "compose.pickImages"))
-                }
-
-                Button {
-                    guard UIImagePickerController.isSourceTypeAvailable(.camera) else {
-                        flash(String(localized: "compose.noCamera"))
-                        return
-                    }
-                    showCamera = true
-                } label: {
-                    toolChip(icon: "camera", title: String(localized: "compose.takePhoto"))
-                }
-                .buttonStyle(.plain)
-            }
-            .padding(.top, 12)
-
-            mediaChips(noteMedia) { id in
-                noteMedia.removeAll { $0.id == id }
-            }
-
-            TextField("compose.tagPlaceholder", text: $tag)
-                .font(AppTheme.sans(13))
-                .padding(.horizontal, 14)
-                .padding(.vertical, 11)
-                .background(Color.white)
-                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .stroke(AppTheme.buttonBorder, lineWidth: 0.5)
-                )
-                .padding(.top, 12)
-        }
-    }
-
-    // MARK: - Stitch
-
-    private var stitchBody: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            PhotosPicker(
-                selection: $stitchPhotoItems,
-                maxSelectionCount: 30,
-                matching: .any(of: [.images, .screenshots, .videos])
-            ) {
-                dashedEntry(
-                    title: String(localized: "compose.stitch.pickTitle"),
-                    subtitle: String(localized: "compose.stitch.pickSub")
-                )
-            }
-
-            if stitchMedia.isEmpty {
-                goldLiveCard
-            }
-
-            mediaChips(stitchMedia) { id in
-                stitchMedia.removeAll { $0.id == id }
-            }
-        }
-    }
-
-    private var goldLiveCard: some View {
-        LiveBroadcastCard(
-            onPaywall: {
-                onDismiss()
-                onScreenRecPaywall?()
-            },
-            unlocked: canUseScreenRec
-        )
-    }
-
-    private func dashedEntry(title: String, subtitle: String) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(title)
+            Text("compose.title")
                 .font(AppTheme.sans(15, weight: .semibold))
                 .foregroundStyle(AppTheme.ink)
-            Text(subtitle)
-                .font(AppTheme.sans(12))
-                .foregroundStyle(AppTheme.inkMuted)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(16)
-        .background(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .stroke(style: StrokeStyle(lineWidth: 1.2, dash: [6, 4]))
-                .foregroundStyle(Color(hex: 0xD9D4C6))
-        )
-    }
 
-    private func toolChip(icon: String, title: String) -> some View {
-        HStack(spacing: 6) {
-            Image(systemName: icon)
-                .font(.system(size: 13))
-            Text(title)
-                .font(AppTheme.sans(13))
-        }
-        .foregroundStyle(AppTheme.inkSecondary)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 10)
-        .background(Color.white)
-        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .stroke(AppTheme.buttonBorder, lineWidth: 0.5)
-        )
-    }
+            Spacer()
 
-    private func mediaChips(_ items: [ComposeMediaItem], onRemove: @escaping (UUID) -> Void) -> some View {
-        Group {
-            if !items.isEmpty {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        ForEach(items) { item in
-                            HStack(spacing: 6) {
-                                Text(item.isVideo ? "🎬" : "🖼")
-                                Text(item.label)
-                                    .font(AppTheme.sans(12))
-                                    .foregroundStyle(AppTheme.ink)
-                                Text(item.isVideo
-                                     ? String(localized: "compose.chip.video")
-                                     : String(localized: "compose.chip.shot"))
-                                    .font(AppTheme.sans(10))
-                                    .foregroundStyle(AppTheme.inkMuted)
-                                Button {
-                                    onRemove(item.id)
-                                } label: {
-                                    Image(systemName: "xmark")
-                                        .font(.system(size: 9, weight: .bold))
-                                        .foregroundStyle(AppTheme.inkMuted)
-                                }
-                                .buttonStyle(.plain)
-                            }
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 7)
-                            .background(Color.white)
-                            .clipShape(Capsule())
-                            .overlay(Capsule().stroke(AppTheme.buttonBorder, lineWidth: 0.5))
-                        }
-                    }
+            Button {
+                Task { await saveNote() }
+            } label: {
+                if isSaving {
+                    ProgressView()
+                        .controlSize(.small)
+                } else {
+                    Text(saveTitle)
+                        .font(AppTheme.sans(15, weight: .medium))
+                        .foregroundStyle(canSave ? AppTheme.chipInk : Color(hex: 0xC9BFA6))
                 }
-                .padding(.top, 10)
+            }
+            .buttonStyle(.plain)
+            .disabled(!canSave || isSaving)
+            .frame(minWidth: 52, alignment: .trailing)
+        }
+        .padding(.horizontal, 20)
+        .padding(.top, 12)
+        .padding(.bottom, 4)
+    }
+
+    // MARK: - Editor
+
+    private var editorBlock: some View {
+        ZStack(alignment: .topLeading) {
+            TextEditor(text: $text)
+                .font(AppTheme.sans(17))
+                .foregroundStyle(AppTheme.ink)
+                .lineSpacing(6)
+                .scrollContentBackground(.hidden)
+                .focused($editorFocused)
+                .frame(minHeight: 280)
+                .padding(.horizontal, 20)
+                .padding(.top, 8)
+
+            if text.isEmpty {
+                Text("compose.placeholder")
+                    .font(AppTheme.sans(17))
+                    .foregroundStyle(Color(hex: 0xBDB9AC))
+                    .padding(.horizontal, 26)
+                    .padding(.top, 16)
+                    .allowsHitTesting(false)
             }
         }
     }
 
-    // MARK: - Primary
-
-    private var primaryButton: some View {
-        Button(action: primaryAction) {
-            HStack {
-                if isSaving { ProgressView().tint(AppTheme.cream) }
-                Text(primaryTitle)
-            }
-            .font(AppTheme.sans(15))
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 14)
-            .foregroundStyle(AppTheme.cream)
-            .background(AppTheme.ink)
-            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-        }
-        .buttonStyle(.plain)
-        .disabled(!canPrimary || isSaving)
-        .opacity(canPrimary ? 1 : 0.45)
+    private var previewHint: some View {
+        Text(previewLine)
+            .font(AppTheme.sans(11))
+            .foregroundStyle(AppTheme.inkMuted)
+            .frame(minHeight: 16)
     }
 
-    private var canPrimary: Bool {
-        if mode == .note {
-            let hasText = !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            return hasText || !noteMedia.isEmpty
-        }
-        let videos = stitchMedia.filter(\.isVideo).count
-        let shots = stitchMedia.count - videos
-        if videos > 0 { return true }
-        return shots >= 2
-    }
-
-    private var primaryTitle: String {
-        if mode == .note {
-            if noteMedia.isEmpty { return String(localized: "compose.save") }
-            return String(localized: "compose.saveOCR \(noteMedia.count)")
-        }
-        let videos = stitchMedia.filter(\.isVideo).count
-        let shots = stitchMedia.count - videos
-        if videos > 0 && shots > 0 { return String(localized: "compose.stitch.startMixed") }
-        if videos > 0 { return String(localized: "compose.stitch.startVideo") }
-        if shots <= 1 { return String(localized: "compose.stitch.needMore") }
-        return String(localized: "compose.stitch.startShots \(shots)")
-    }
-
-    private var previewHint: String {
-        if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            return String(localized: "compose.previewEmpty")
-        }
+    private var previewLine: String {
         let split = composeSplit
         if let title = split.title, split.sourceText != nil {
             return String(localized: "compose.previewTitle \(title)")
@@ -384,18 +248,242 @@ struct ComposeSheet: View {
         return String(localized: "compose.previewBodyOnly")
     }
 
-    private func primaryAction() {
-        if mode == .note {
-            Task { await saveNote() }
-        } else {
-            startStitch()
+    // MARK: - Media list
+
+    private var mediaList: some View {
+        Group {
+            if !media.isEmpty {
+                VStack(spacing: 7) {
+                    ForEach(media) { item in
+                        mediaRow(item)
+                    }
+                }
+            }
         }
     }
+
+    private func mediaRow(_ item: ComposeMediaItem) -> some View {
+        HStack(spacing: 9) {
+            Text(item.isLongImage ? "🧩" : "🖼")
+            Text(item.label)
+                .font(AppTheme.sans(12.5))
+                .foregroundStyle(AppTheme.ink)
+                .lineLimit(1)
+            Spacer(minLength: 4)
+            Text(item.isLongImage
+                 ? String(localized: "compose.chip.long")
+                 : String(localized: "compose.chip.shot"))
+                .font(AppTheme.sans(11))
+                .foregroundStyle(AppTheme.inkMuted)
+            Button {
+                media.removeAll { $0.id == item.id }
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundStyle(AppTheme.inkMuted)
+                    .padding(4)
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(Color.white)
+        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .stroke(AppTheme.buttonBorder, lineWidth: 0.5)
+        )
+        .contentShape(Rectangle())
+        .onTapGesture { previewItem = item }
+    }
+
+    // MARK: - Bottom chrome
+
+    private var bottomChrome: some View {
+        VStack(spacing: 8) {
+            if showTagRow {
+                TextField("compose.tagPlaceholder", text: $tag)
+                    .font(AppTheme.sans(13.5))
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 11)
+                    .background(Color.white)
+                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .stroke(AppTheme.buttonBorder, lineWidth: 0.5)
+                    )
+                    .padding(.horizontal, 24)
+            }
+
+            floatingToolbar
+                .padding(.horizontal, 14)
+                .padding(.bottom, 10)
+        }
+        .padding(.top, 6)
+        .background(Color.clear)
+    }
+
+    private var floatingToolbar: some View {
+        HStack(spacing: 0) {
+            toolbarButton(system: "photo.on.rectangle") {
+                editorFocused = false
+                showNotePicker = true
+            }
+            toolbarButton(system: "camera") {
+                editorFocused = false
+                guard UIImagePickerController.isSourceTypeAvailable(.camera) else {
+                    flash(String(localized: "compose.noCamera"))
+                    return
+                }
+                showCamera = true
+            }
+            toolbarButton(system: "puzzlepiece.extension.fill", gold: true) {
+                editorFocused = false
+                showStitchMenu = true
+            }
+            toolbarButton(system: "number", selected: showTagRow) {
+                withAnimation(.easeInOut(duration: 0.2)) {
+                    showTagRow.toggle()
+                }
+            }
+        }
+        .padding(.vertical, 9)
+        .padding(.horizontal, 6)
+        .background(.ultraThinMaterial)
+        .background(Color.white.opacity(0.94))
+        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .stroke(Color(hex: 0xDDD9CC), lineWidth: 0.5)
+        )
+        .shadow(color: Color(hex: 0x463714).opacity(0.13), radius: 14, y: 8)
+    }
+
+    private func toolbarButton(
+        system: String,
+        gold: Bool = false,
+        selected: Bool = false,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            Image(systemName: system)
+                .font(.system(size: 18, weight: .regular))
+                .foregroundStyle(gold ? AppTheme.premiumGold : AppTheme.inkSecondary)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 7)
+                .background(
+                    RoundedRectangle(cornerRadius: 13, style: .continuous)
+                        .fill(selected ? Color(hex: 0xF7F1DF) : Color.clear)
+                )
+        }
+        .buttonStyle(.plain)
+    }
+
+    // MARK: - Stitch action sheet
+
+    private var stitchActionOverlay: some View {
+        ZStack(alignment: .bottom) {
+            Color.black.opacity(0.38)
+                .ignoresSafeArea()
+                .onTapGesture { showStitchMenu = false }
+
+            VStack(spacing: 6) {
+                Text("compose.stitch.menuTitle")
+                    .font(AppTheme.sans(12))
+                    .foregroundStyle(AppTheme.inkMuted)
+                    .padding(.top, 8)
+                    .padding(.bottom, 4)
+
+                Button {
+                    showStitchMenu = false
+                    showStitchPicker = true
+                } label: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("compose.stitch.pickTitle")
+                            .font(AppTheme.sans(15, weight: .semibold))
+                            .foregroundStyle(AppTheme.ink)
+                        Text("compose.stitch.pickSub")
+                            .font(AppTheme.sans(11.5))
+                            .foregroundStyle(AppTheme.inkMuted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 11)
+                    .background(Color.white)
+                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                }
+                .buttonStyle(.plain)
+
+                liveStitchRow
+
+                Button {
+                    showStitchMenu = false
+                } label: {
+                    Text("compose.stitch.cancel")
+                        .font(AppTheme.sans(15, weight: .semibold))
+                        .foregroundStyle(AppTheme.ink)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 12)
+                        .background(Color.white)
+                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(8)
+            .background(Color(hex: 0xF6F4EE))
+            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .padding(10)
+            .padding(.bottom, 4)
+        }
+    }
+
+    private var liveStitchRow: some View {
+        ZStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("compose.stitch.liveTitle")
+                    .font(AppTheme.sans(15, weight: .semibold))
+                    .foregroundStyle(AppTheme.premiumInk)
+                Text(liveSubtitle)
+                    .font(AppTheme.sans(11.5))
+                    .foregroundStyle(AppTheme.inkMuted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 11)
+            .background(Color.white)
+            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+
+            if canUseScreenRec {
+                BroadcastPickerView()
+                    .opacity(0.02)
+            } else {
+                Color.clear
+                    .contentShape(Rectangle())
+                    .onTapGesture {
+                        showStitchMenu = false
+                        onScreenRecPaywall?()
+                    }
+            }
+        }
+        .frame(minHeight: 64)
+    }
+
+    private var liveSubtitle: String {
+        if license.status == .trial || license.status == .premium {
+            return String(localized: "compose.stitch.liveSubUnlimited")
+        }
+        let left = license.remainingScreenRecQuota
+        return String(localized: "compose.stitch.liveSubQuota \(left)")
+    }
+
+    // MARK: - Save
 
     private func saveNote() async {
         let split = DerivedTitle.splitCompose(text)
         let hasText = split.title != nil || split.sourceText != nil
-        guard hasText || !noteMedia.isEmpty else { return }
+        guard hasText || !media.isEmpty else { return }
 
         let countable = ShareInboxProcessor.countableNoteCount(in: modelContext)
         guard license.canCreateNote(currentCount: countable) else {
@@ -408,12 +496,23 @@ struct ComposeSheet: View {
         defer { isSaving = false }
 
         var label = tag.trimmingCharacters(in: .whitespacesAndNewlines)
-        if label.isEmpty { label = noteMedia.isEmpty ? "手动创建" : "截图" }
+        if label.isEmpty {
+            if hasLongImage && media.allSatisfy(\.isLongImage) {
+                label = String(localized: "compose.defaultTag.long")
+            } else if media.contains(where: { !$0.isLongImage }) {
+                label = String(localized: "compose.defaultTag.shot")
+            } else {
+                label = String(localized: "compose.defaultTag.manual")
+            }
+        }
         if label.hasPrefix("#") { label = String(label.dropFirst()) }
 
         var ocrChunks: [String] = []
         var paths: [String] = []
-        for item in noteMedia {
+        let shots = media.filter { !$0.isLongImage }
+        let longs = media.filter(\.isLongImage)
+
+        for item in shots {
             guard case .image(let image) = item.kind else { continue }
             if let path = try? ImageStore.save(image) {
                 paths.append(path)
@@ -423,31 +522,55 @@ struct ComposeSheet: View {
                 ocrChunks.append(ocr)
             }
         }
+        for item in longs {
+            if let path = item.storedPath {
+                paths.append(path)
+            } else if case .longImage(let image, _, _) = item.kind,
+                      let path = try? ImageStore.savePNG(image) {
+                paths.append(path)
+            }
+        }
 
         var bodyParts: [String] = []
         if let src = split.sourceText?.trimmingCharacters(in: .whitespacesAndNewlines), !src.isEmpty {
             bodyParts.append(src)
         }
-        bodyParts.append(contentsOf: ocrChunks)
+        // 截图才 OCR；纯长图笔记不识别文字（提取走详情查看器）
+        if !shots.isEmpty {
+            bodyParts.append(contentsOf: ocrChunks)
+        }
         let merged = bodyParts.joined(separator: "\n\n")
 
-        let note: Note
-        if noteMedia.isEmpty {
-            note = Note(
-                title: split.title,
-                sourceText: split.sourceText,
-                tags: [label],
-                source: "手动创建"
-            )
+        let source: String
+        if !longs.isEmpty && shots.isEmpty {
+            source = String(localized: "compose.source.stitch")
+        } else if !shots.isEmpty {
+            source = String(localized: "compose.source.shot")
         } else {
-            note = Note(
-                title: split.title,
-                sourceText: merged.isEmpty ? nil : merged,
-                images: paths,
-                tags: [label],
-                source: "截图"
-            )
+            source = String(localized: "compose.source.manual")
         }
+
+        let title: String? = {
+            if let t = split.title { return t }
+            if !longs.isEmpty && shots.isEmpty && !hasText {
+                return String(localized: "compose.defaultTitle.long")
+            }
+            return nil
+        }()
+
+        let body: String? = {
+            if paths.isEmpty { return split.sourceText }
+            if merged.isEmpty { return nil }
+            return merged
+        }()
+
+        let note = Note(
+            title: title,
+            sourceText: body,
+            images: paths,
+            tags: [label],
+            source: source
+        )
 
         modelContext.insert(note)
         try? modelContext.save()
@@ -455,50 +578,26 @@ struct ComposeSheet: View {
             ShareInboxProcessor.countableNoteCount(in: modelContext)
         )
         onDismiss()
-        // sheet 关闭后再删教程，避免列表持有已删除实例时读 tags 崩溃
         DispatchQueue.main.async {
             Note.dismissTutorials(in: modelContext)
         }
     }
 
-    private func startStitch() {
-        let videos = stitchMedia.compactMap { item -> URL? in
-            if case .video(let url) = item.kind { return url }
-            return nil
-        }
-        let images = stitchMedia.compactMap { item -> UIImage? in
-            if case .image(let img) = item.kind { return img }
-            return nil
-        }
-
-        if !videos.isEmpty, !canUseScreenRec {
-            onDismiss()
-            onScreenRecPaywall?()
-            return
-        }
-        if videos.isEmpty, images.count < 2 {
-            flash(String(localized: "compose.stitch.needMoreToast"))
-            return
-        }
-
-        let job = StitchJob(images: images, videoURLs: videos)
-        onDismiss()
-        onStartStitch?(job)
-    }
-
-    // MARK: - Pickers
+    // MARK: - Pickers / stitch
 
     private func loadNotePhotos(_ items: [PhotosPickerItem]) async {
         defer { notePhotoItems = [] }
         for item in items {
             if item.supportedContentTypes.contains(where: { $0.conforms(to: .movie) }) {
-                await MainActor.run { flash(String(localized: "compose.noteNoVideo")) }
+                await MainActor.run {
+                    flash(String(localized: "compose.noteNoVideo"))
+                }
                 continue
             }
             if let data = try? await item.loadTransferable(type: Data.self),
                let image = UIImage(data: data) {
                 await MainActor.run {
-                    appendNoteImage(image, label: String(localized: "compose.chip.image"))
+                    appendShot(image, label: String(localized: "compose.chip.image"))
                 }
             }
         }
@@ -506,72 +605,74 @@ struct ComposeSheet: View {
 
     private func loadStitchLibraryItems(_ items: [PhotosPickerItem]) async {
         defer { stitchPhotoItems = [] }
-        var shotIndex = stitchMedia.filter { !$0.isVideo }.count
+        var images: [UIImage] = []
+        var videos: [URL] = []
+
         for item in items {
             let isVideo = item.supportedContentTypes.contains(where: {
                 $0.conforms(to: .movie) || $0.conforms(to: .mpeg4Movie) || $0.conforms(to: .quickTimeMovie)
             })
             if isVideo {
-                if !canUseScreenRec {
-                    await MainActor.run {
-                        onDismiss()
-                        onScreenRecPaywall?()
-                    }
-                    return
-                }
                 if let movie = try? await item.loadTransferable(type: MovieFile.self) {
-                    await MainActor.run {
-                        stitchMedia.append(
-                            ComposeMediaItem(
-                                kind: .video(movie.url),
-                                label: String(localized: "compose.chip.recording")
-                            )
-                        )
-                    }
+                    videos.append(movie.url)
                 }
                 continue
             }
             if let data = try? await item.loadTransferable(type: Data.self),
                let image = UIImage(data: data) {
-                shotIndex += 1
-                let n = shotIndex
-                await MainActor.run {
-                    stitchMedia.append(
-                        ComposeMediaItem(
-                            kind: .image(image),
-                            label: String(localized: "compose.chip.shotN \(n)")
-                        )
-                    )
-                }
+                images.append(image)
             }
         }
-    }
 
-    private func loadStitchVideos(_ items: [PhotosPickerItem]) async {
-        defer { stitchVideoItems = [] }
-        guard canUseScreenRec else {
+        if !videos.isEmpty {
+            guard canUseScreenRec else {
+                await MainActor.run { onScreenRecPaywall?() }
+                return
+            }
+            guard license.consumeScreenRecQuota() else {
+                await MainActor.run { onScreenRecPaywall?() }
+                return
+            }
             await MainActor.run {
-                onDismiss()
-                onScreenRecPaywall?()
+                stitchJob = StitchJob(images: images, videoURLs: videos)
             }
             return
         }
-        for item in items {
-            if let movie = try? await item.loadTransferable(type: MovieFile.self) {
-                await MainActor.run {
-                    stitchMedia.append(
-                        ComposeMediaItem(
-                            kind: .video(movie.url),
-                            label: String(localized: "compose.chip.recording")
-                        )
-                    )
-                }
+
+        if images.count < 2 {
+            await MainActor.run {
+                flash(String(localized: "compose.stitch.needMoreToast"))
             }
+            return
+        }
+
+        await MainActor.run {
+            stitchJob = StitchJob(images: images, videoURLs: [])
         }
     }
 
-    private func appendNoteImage(_ image: UIImage, label: String) {
-        noteMedia.append(ComposeMediaItem(kind: .image(image), label: label))
+    private func consumeBroadcast(_ url: URL) {
+        incomingBroadcastURL = nil
+        stitchJob = StitchJob(readyPNGURL: url)
+    }
+
+    private func appendShot(_ image: UIImage, label: String) {
+        media.append(ComposeMediaItem(kind: .image(image), label: label))
+    }
+
+    @discardableResult
+    private func appendLong(_ attachment: StitchAttachment) -> Bool {
+        // 同一落盘路径不重复加入（防处理页回调重入）
+        if media.contains(where: { $0.storedPath == attachment.path }) {
+            return false
+        }
+        media.append(
+            ComposeMediaItem(
+                kind: .longImage(attachment.image, path: attachment.path, meta: attachment.meta),
+                label: attachment.meta
+            )
+        )
+        return true
     }
 
     private func flash(_ message: String) {
@@ -579,6 +680,83 @@ struct ComposeSheet: View {
         Task {
             try? await Task.sleep(nanoseconds: 2_000_000_000)
             await MainActor.run { withAnimation { toast = nil } }
+        }
+    }
+}
+
+// MARK: - Preview
+
+private struct ComposeImagePreview: View {
+    let image: UIImage
+    var onClose: () -> Void
+    var onToast: ((String) -> Void)? = nil
+
+    @State private var isSaving = false
+
+    var body: some View {
+        ZStack {
+            Color.black.ignoresSafeArea()
+            ScrollView {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(maxWidth: .infinity)
+            }
+            VStack {
+                HStack {
+                    Button(action: onClose) {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .frame(width: 36, height: 36)
+                            .background(Color.white.opacity(0.18))
+                            .clipShape(Circle())
+                    }
+                    .buttonStyle(.plain)
+                    Spacer()
+                    Button {
+                        Task { await saveToAlbum() }
+                    } label: {
+                        HStack(spacing: 6) {
+                            if isSaving {
+                                ProgressView()
+                                    .tint(.white)
+                                    .controlSize(.small)
+                            }
+                            Text("stitch.saveAlbum")
+                                .font(AppTheme.sans(14, weight: .medium))
+                        }
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
+                        .background(Color.white.opacity(0.18))
+                        .clipShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(isSaving)
+                }
+                .padding(.horizontal, 16)
+                .padding(.top, 12)
+                Spacer()
+            }
+        }
+    }
+
+    private func saveToAlbum() async {
+        isSaving = true
+        defer { isSaving = false }
+        let status = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
+        guard status == .authorized || status == .limited else {
+            onToast?(String(localized: "stitch.toast.photoDenied"))
+            return
+        }
+        do {
+            try await PHPhotoLibrary.shared().performChanges {
+                PHAssetChangeRequest.creationRequestForAsset(from: image)
+            }
+            onToast?(String(localized: "stitch.toast.saved"))
+        } catch {
+            onToast?(error.localizedDescription)
         }
     }
 }

@@ -13,18 +13,19 @@ final class SampleHandler: RPBroadcastSampleHandler {
     private var frameIndex = 0
 
     override func broadcastStarted(withSetupInfo setupInfo: [String: NSObject]?) {
-        // 配额：试用 / 高级版才允许；否则立刻结束并提示
-        guard LicenseGate.canUseScreenRec else {
+        // 配额：试用/高级无限；免费版每日 3 次，用尽则结束并提示升级
+        guard LicenseGate.canUseScreenRec, LicenseGate.consumeScreenRecQuota() else {
             let err = NSError(
                 domain: "chunzhi-zhang.ReadSnap.BroadcastUpload",
                 code: 402,
                 userInfo: [
                     NSLocalizedDescriptionKey: String(
-                        localized: "broadcast.error.premiumRequired",
-                        defaultValue: "录屏转长图是高级版功能，请先升级或在试用期内使用。"
+                        localized: "broadcast.error.quotaExhausted",
+                        defaultValue: "今日 3 次免费录屏额度已用完。升级高级版可不限次边录边拼。"
                     )
                 ]
             )
+            LicenseGate.markPendingPaywall(.screenRec)
             finishBroadcastWithError(err)
             return
         }

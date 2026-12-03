@@ -28,7 +28,8 @@ struct NoteListView: View {
     @State private var showLicenseStatus = false
     @State private var showMoreApps = false
     @State private var paywallReason: PaywallReason?
-    @State private var stitchJob: StitchJob?
+    /// Broadcast 产物交给仍打开的收集页，作为长图附件
+    @State private var incomingBroadcastURL: URL?
     /// 等导出 sheet 完全关掉后再弹系统分享，避免叠层被吃掉
     @State private var pendingShareURLs: [URL] = []
     @State private var exportErrorMessage: String?
@@ -86,27 +87,15 @@ struct NoteListView: View {
             .navigationDestination(for: UUID.self) { id in
                 NoteDetailPager(initialID: id, notes: notes)
             }
-            .sheet(isPresented: $showCompose) {
+            .fullScreenCover(isPresented: $showCompose) {
                 ComposeSheet(
-                    onDismiss: { showCompose = false },
+                    onDismiss: {
+                        showCompose = false
+                        incomingBroadcastURL = nil
+                    },
                     onFreeLimitReached: { openPaywall(.freeLimit) },
                     onScreenRecPaywall: { openPaywall(.screenRec) },
-                    onStartStitch: { job in
-                        // 等收集 sheet 关掉后再进全屏处理页
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
-                            stitchJob = job
-                        }
-                    }
-                )
-                .presentationDetents([.large, .medium])
-                .presentationDragIndicator(.visible)
-                .presentationBackground(AppTheme.sheetBackground)
-            }
-            .fullScreenCover(item: $stitchJob) { job in
-                StitchFlowView(
-                    job: job,
-                    onClose: { stitchJob = nil },
-                    onFreeLimitReached: { openPaywall(.freeLimit) }
+                    incomingBroadcastURL: $incomingBroadcastURL
                 )
                 .environment(license)
             }
@@ -544,10 +533,12 @@ struct NoteListView: View {
     }
 
     private func presentBroadcastResultIfNeeded() {
-        guard stitchJob == nil, let pending = BroadcastInbox.peekPending() else { return }
+        guard let pending = BroadcastInbox.peekPending() else { return }
         BroadcastInbox.clearPendingMarker()
-        showCompose = false
-        stitchJob = StitchJob(readyPNGURL: pending.absoluteURL)
+        incomingBroadcastURL = pending.absoluteURL
+        if !showCompose {
+            showCompose = true
+        }
     }
 
     private func presentPendingPaywallIfNeeded() {

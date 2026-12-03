@@ -48,6 +48,17 @@ final class LicenseStore {
 
     var canBatchExport: Bool { LicenseGate.canBatchExport }
 
+    /// 录屏转长图是否还可使用（试用/高级无限；免费版看每日额度）
+    var canUseScreenRec: Bool { LicenseGate.canUseScreenRec }
+
+    /// 今日剩余免费录屏次数；试用/高级为 Int.max
+    var remainingScreenRecQuota: Int { LicenseGate.remainingScreenRecQuota }
+
+    @discardableResult
+    func consumeScreenRecQuota() -> Bool {
+        LicenseGate.consumeScreenRecQuota()
+    }
+
     func remainingFreeSlots(currentCount: Int) -> Int {
         LicenseGate.remainingFreeSlots(currentCount: currentCount)
     }

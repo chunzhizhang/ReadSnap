@@ -9,7 +9,7 @@ struct StitchJob: Identifiable, Equatable {
     let images: [UIImage]
     /// 录屏视频（相册导入）
     let videoURLs: [URL]
-    /// Broadcast 已拼好的 PNG（跳过处理，直接进结果页）
+    /// Broadcast 已拼好的 PNG（跳过处理，直接附件化）
     let readyPNGURL: URL?
 
     init(
@@ -30,10 +30,29 @@ struct StitchJob: Identifiable, Equatable {
     static func == (lhs: StitchJob, rhs: StitchJob) -> Bool { lhs.id == rhs.id }
 }
 
+/// 拼接完成后回到编辑页的长图附件
+struct StitchAttachment: Identifiable, Equatable {
+    let id: UUID
+    let image: UIImage
+    /// ImageStore 相对路径（已落盘）
+    let path: String
+    let meta: String
+
+    init(id: UUID = UUID(), image: UIImage, path: String, meta: String) {
+        self.id = id
+        self.image = image
+        self.path = path
+        self.meta = meta
+    }
+
+    static func == (lhs: StitchAttachment, rhs: StitchAttachment) -> Bool { lhs.id == rhs.id }
+}
+
 struct ComposeMediaItem: Identifiable {
     enum Kind {
         case image(UIImage)
-        case video(URL)
+        /// 拼长图产物（已落盘，保存笔记时不 OCR）
+        case longImage(UIImage, path: String, meta: String)
     }
 
     let id: UUID
@@ -46,8 +65,20 @@ struct ComposeMediaItem: Identifiable {
         self.label = label
     }
 
-    var isVideo: Bool {
-        if case .video = kind { return true }
+    var isLongImage: Bool {
+        if case .longImage = kind { return true }
         return false
+    }
+
+    var uiImage: UIImage? {
+        switch kind {
+        case .image(let img): return img
+        case .longImage(let img, _, _): return img
+        }
+    }
+
+    var storedPath: String? {
+        if case .longImage(_, let path, _) = kind { return path }
+        return nil
     }
 }

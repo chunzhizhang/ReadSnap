@@ -1,37 +1,28 @@
 //
 //  StitchFlowView.swift
-//  ReadSnap — 拼长图处理页 + 结果页（全屏）
+//  ReadSnap — 拼长图处理页；完成后以附件回编辑页（§10.1 v7.9）
 //
 
 import SwiftUI
-import SwiftData
-import Photos
 import ReadSnapKit
 import ReadSnapStitch
 import ReadSnapShareSupport
 
 struct StitchFlowView: View {
     let job: StitchJob
+    var onFinished: (StitchAttachment) -> Void
     var onClose: () -> Void
-    var onFreeLimitReached: (() -> Void)? = nil
-
-    @Environment(\.modelContext) private var modelContext
-    @Environment(LicenseStore.self) private var license
 
     @State private var phase: Phase = .processing
     @State private var progress: Double = 0
     @State private var stageTitle = String(localized: "stitch.stage.analyze")
     @State private var stageDesc = String(localized: "stitch.stage.analyzeDesc")
-    @State private var result: StitchResult?
-    @State private var previewIndex = 0
     @State private var errorMessage: String?
-    @State private var toast: String?
-    @State private var isExtracting = false
-    @State private var shareURL: URL?
+    @State private var didStart = false
+    @State private var didFinish = false
 
     private enum Phase {
         case processing
-        case result
         case failed
     }
 
@@ -42,33 +33,15 @@ struct StitchFlowView: View {
             switch phase {
             case .processing:
                 processBody
-            case .result:
-                if let result {
-                    resultBody(result)
-                }
             case .failed:
                 failedBody
             }
         }
-        .task { await runJob() }
-        .overlay(alignment: .bottom) {
-            if let toast {
-                Text(toast)
-                    .font(AppTheme.sans(13))
-                    .foregroundStyle(AppTheme.cream)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 10)
-                    .background(AppTheme.ink.opacity(0.88))
-                    .clipShape(Capsule())
-                    .padding(.bottom, 28)
-                    .transition(.opacity)
-            }
-        }
-        .sheet(item: Binding(
-            get: { shareURL.map { ShareItem(url: $0) } },
-            set: { shareURL = $0?.url }
-        )) { item in
-            ActivityView(items: [item.url])
+        .task {
+            // fullScreenCover 可能重建视图；避免 .task 重入导致双份附件
+            guard !didStart else { return }
+            didStart = true
+            await runJob()
         }
     }
 
@@ -103,128 +76,6 @@ struct StitchFlowView: View {
             }
         }
         .frame(height: 80)
-    }
-
-    private func resultBody(_ result: StitchResult) -> some View {
-        // 录屏结果始终一张长图；相册多截图断链时才显示分段 chip
-        let showSegments = !result.meta.fromVideo && result.segments.count > 1
-        let shown: CGImage = {
-            if showSegments {
-                let idx = min(previewIndex, result.segments.count - 1)
-                return result.segments[idx]
-            }
-            return result.image
-        }()
-
-        return VStack(spacing: 0) {
-            topBar(title: String(localized: "stitch.done"), showClose: true)
-            Text(metaLine(result.meta))
-                .font(AppTheme.sans(11))
-                .foregroundStyle(AppTheme.inkMuted)
-                .padding(.top, 4)
-
-            if showSegments {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        ForEach(0..<result.segments.count, id: \.self) { i in
-                            Button {
-                                previewIndex = i
-                            } label: {
-                                Text(String(localized: "stitch.segment \(i + 1)"))
-                                    .font(AppTheme.sans(12, weight: .medium))
-                                    .padding(.horizontal, 12)
-                                    .padding(.vertical, 6)
-                                    .foregroundStyle(previewIndex == i ? AppTheme.premiumGold : AppTheme.inkMuted)
-                                    .background(
-                                        Capsule()
-                                            .fill(previewIndex == i ? AppTheme.premiumGoldFill : Color.white)
-                                    )
-                                    .overlay(
-                                        Capsule()
-                                            .stroke(
-                                                previewIndex == i ? AppTheme.premiumGoldStroke : AppTheme.buttonBorder,
-                                                lineWidth: 1
-                                            )
-                                    )
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                    .padding(.horizontal, 20)
-                }
-                .padding(.top, 10)
-            }
-
-            ScrollView {
-                Image(decorative: shown, scale: 1)
-                    .resizable()
-                    .scaledToFit()
-                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    .padding(18)
-            }
-
-            Text("stitch.previewHint")
-                .font(AppTheme.sans(11))
-                .foregroundStyle(AppTheme.inkMuted)
-                .padding(.bottom, 8)
-
-            VStack(spacing: 10) {
-                Button {
-                    Task { await extractToNote(result.image) }
-                } label: {
-                    HStack {
-                        if isExtracting { ProgressView().tint(AppTheme.cream) }
-                        Text("stitch.extract")
-                    }
-                    .font(AppTheme.sans(15, weight: .semibold))
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 14)
-                    .foregroundStyle(AppTheme.cream)
-                    .background(AppTheme.premiumGold)
-                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                }
-                .buttonStyle(.plain)
-                .disabled(isExtracting)
-
-                HStack(spacing: 10) {
-                    Button {
-                        Task { await saveToPhotos(result.image) }
-                    } label: {
-                        Text("stitch.saveAlbum")
-                            .font(AppTheme.sans(14))
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 13)
-                            .foregroundStyle(AppTheme.ink)
-                            .background(Color.white)
-                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                    .stroke(AppTheme.buttonBorder, lineWidth: 0.5)
-                            )
-                    }
-                    .buttonStyle(.plain)
-
-                    Button {
-                        Task { await prepareShare(result.image) }
-                    } label: {
-                        Text("stitch.share")
-                            .font(AppTheme.sans(14))
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 13)
-                            .foregroundStyle(AppTheme.ink)
-                            .background(Color.white)
-                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                    .stroke(AppTheme.buttonBorder, lineWidth: 0.5)
-                            )
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            .padding(.horizontal, 18)
-            .padding(.bottom, 28)
-        }
     }
 
     private var failedBody: some View {
@@ -274,44 +125,23 @@ struct StitchFlowView: View {
         .padding(.top, 8)
     }
 
-    private func metaLine(_ meta: StitchMeta) -> String {
-        let size = "\(meta.outputWidth) × \(meta.outputHeight)"
-        if meta.fromVideo {
-            return "\(size) · \(String(localized: "stitch.meta.fromVideo"))"
-        }
-        var line = "\(size) · \(String(localized: "stitch.meta.fromShots \(meta.inputCount)"))"
-        if meta.segmentCount > 1 {
-            line += " · \(String(localized: "stitch.meta.segments \(meta.segmentCount)"))"
-        }
-        return line
-    }
-
     // MARK: - Pipeline
 
     private func runJob() async {
         do {
-            // Broadcast 实时产物：直接进结果页
             if let url = job.readyPNGURL,
                let provider = CGDataProvider(url: url as CFURL),
-               let cg = CGImage(pngDataProviderSource: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent) {
-                let ready = StitchResult(
-                    image: cg,
-                    segments: [cg],
-                    meta: StitchMeta(
-                        inputCount: 1,
-                        segmentCount: 1,
-                        outputWidth: cg.width,
-                        outputHeight: cg.height,
-                        fromVideo: true
-                    )
+               let cg = CGImage(
+                pngDataProviderSource: provider,
+                decode: nil,
+                shouldInterpolate: true,
+                intent: .defaultIntent
+               ) {
+                let attachment = try materialize(
+                    cg,
+                    meta: String(localized: "stitch.attach.metaVideo")
                 )
-                _ = try? ImageStore.savePNG(cg)
-                await MainActor.run {
-                    result = ready
-                    previewIndex = 0
-                    phase = .result
-                    flashToast(String(localized: "stitch.toast.done"))
-                }
+                await finish(with: attachment)
                 return
             }
 
@@ -339,8 +169,18 @@ struct StitchFlowView: View {
                 }
             }
 
-            guard frames.count >= 2 else {
+            guard frames.count >= 2 || (fromVideo && frames.count >= 1) else {
                 throw StitchError.tooFewImages
+            }
+
+            // 单帧录屏：直接作为长图附件
+            if frames.count == 1, let only = frames.first {
+                let attachment = try materialize(
+                    only,
+                    meta: String(localized: "stitch.attach.metaVideo")
+                )
+                await finish(with: attachment)
+                return
             }
 
             stageTitle = String(localized: "stitch.stage.align")
@@ -359,15 +199,15 @@ struct StitchFlowView: View {
                 }
             }
 
-            // 落盘到 App Group，便于后续提取/分享
-            _ = try? ImageStore.savePNG(stitched.image)
-
-            await MainActor.run {
-                result = stitched
-                previewIndex = 0
-                phase = .result
-                flashToast(String(localized: "stitch.toast.done"))
+            let meta: String
+            if fromVideo {
+                meta = String(localized: "stitch.attach.metaVideo")
+            } else {
+                meta = String(localized: "stitch.attach.metaShots \(job.images.count)")
             }
+
+            let attachment = try materialize(stitched.image, meta: meta)
+            await finish(with: attachment)
         } catch {
             await MainActor.run {
                 errorMessage = error.localizedDescription
@@ -377,98 +217,19 @@ struct StitchFlowView: View {
     }
 
     @MainActor
-    private func extractToNote(_ image: CGImage) async {
-        let countable = ShareInboxProcessor.countableNoteCount(in: modelContext)
-        guard license.canCreateNote(currentCount: countable) else {
-            onClose()
-            onFreeLimitReached?()
-            return
-        }
-
-        isExtracting = true
-        defer { isExtracting = false }
-
-        do {
-            let ui = UIImage(cgImage: image)
-            // OCR 在后台跑；长图分块可能较久，按钮上已有 ProgressView
-            let text = try await OCRService.recognize(image: ui)
-            let path = try ImageStore.savePNG(ui)
-            let note = Note(
-                title: nil,
-                sourceText: text,
-                images: [path],
-                tags: ["截图"],
-                source: "截图"
-            )
-            modelContext.insert(note)
-            try? modelContext.save()
-            license.updateCachedNoteCount(
-                ShareInboxProcessor.countableNoteCount(in: modelContext)
-            )
-            flashToast(String(localized: "stitch.toast.extracted"))
-            try? await Task.sleep(nanoseconds: 450_000_000)
-            // 先关掉全屏页，再删教程，避免底层列表仍持有已删除 Note 时读 tags 崩溃
-            onClose()
-            await Task.yield()
-            try? await Task.sleep(nanoseconds: 150_000_000)
-            Note.dismissTutorials(in: modelContext)
-        } catch {
-            flashToast(String(localized: "stitch.toast.ocrFail"))
-        }
+    private func finish(with attachment: StitchAttachment) {
+        guard !didFinish else { return }
+        didFinish = true
+        onFinished(attachment)
+        onClose()
     }
 
-    private func saveToPhotos(_ image: CGImage) async {
-        let ui = UIImage(cgImage: image)
-        let status = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
-        guard status == .authorized || status == .limited else {
-            flashToast(String(localized: "stitch.toast.photoDenied"))
-            return
-        }
-        do {
-            try await PHPhotoLibrary.shared().performChanges {
-                PHAssetChangeRequest.creationRequestForAsset(from: ui)
-            }
-            flashToast(String(localized: "stitch.toast.saved"))
-        } catch {
-            flashToast(error.localizedDescription)
-        }
+    /// 仅写入 App Group，不自动进系统相册（相册由用户在预览里手动保存）
+    private func materialize(_ cg: CGImage, meta: String) throws -> StitchAttachment {
+        let path = try ImageStore.savePNG(cg)
+        let ui = UIImage(cgImage: cg)
+        return StitchAttachment(image: ui, path: path, meta: meta)
     }
-
-    private func prepareShare(_ image: CGImage) async {
-        let ui = UIImage(cgImage: image)
-        let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("ReadSnap-Stitch-\(UUID().uuidString).png")
-        guard let data = ui.pngData() else { return }
-        do {
-            try data.write(to: url)
-            shareURL = url
-        } catch {
-            flashToast(error.localizedDescription)
-        }
-    }
-
-    private func flashToast(_ text: String) {
-        withAnimation { toast = text }
-        Task {
-            try? await Task.sleep(nanoseconds: 2_000_000_000)
-            await MainActor.run {
-                withAnimation { toast = nil }
-            }
-        }
-    }
-}
-
-private struct ShareItem: Identifiable {
-    let url: URL
-    var id: String { url.path }
-}
-
-private struct ActivityView: UIViewControllerRepresentable {
-    let items: [Any]
-    func makeUIViewController(context: Context) -> UIActivityViewController {
-        UIActivityViewController(activityItems: items, applicationActivities: nil)
-    }
-    func updateUIViewController(_ uiViewController: UIActivityViewController, context: Context) {}
 }
 
 private extension UIImage {
