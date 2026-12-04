@@ -41,25 +41,37 @@ public struct StitchOptions: Sendable {
     }
 }
 
+/// 录屏滚动内容场景（自动粗分；不确定时默认正文笔记）。
+public enum VideoScrollScene: String, Sendable, Equatable {
+    /// 聊天气泡（灰底 + 左右泡体）
+    case chat
+    /// 白底正文 / 笔记 / 图文（默认兜底）
+    case textBody
+}
+
 public struct StitchMeta: Sendable {
     public let inputCount: Int
     public let segmentCount: Int
     public let outputWidth: Int
     public let outputHeight: Int
     public let fromVideo: Bool
+    /// 仅录屏路径有值；截图为 nil
+    public let videoScene: VideoScrollScene?
 
     public init(
         inputCount: Int,
         segmentCount: Int,
         outputWidth: Int,
         outputHeight: Int,
-        fromVideo: Bool = false
+        fromVideo: Bool = false,
+        videoScene: VideoScrollScene? = nil
     ) {
         self.inputCount = inputCount
         self.segmentCount = segmentCount
         self.outputWidth = outputWidth
         self.outputHeight = outputHeight
         self.fromVideo = fromVideo
+        self.videoScene = videoScene
     }
 }
 

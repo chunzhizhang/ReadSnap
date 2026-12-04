@@ -34,10 +34,12 @@ enum Main {
             )
             let result = try await StitchEngine.stitch(images: frames, fromVideo: true) { _ in }
             let t2 = CFAbsoluteTimeGetCurrent()
+            let scene = result.meta.videoScene?.rawValue ?? "nil"
             fputs(
                 String(
-                    format: "stitch %.2fs out=%dx%d total=%.2fs\n",
+                    format: "stitch %.2fs scene=%@ out=%dx%d total=%.2fs\n",
                     t2 - t1,
+                    scene as NSString,
                     result.image.width,
                     result.image.height,
                     t2 - t0
