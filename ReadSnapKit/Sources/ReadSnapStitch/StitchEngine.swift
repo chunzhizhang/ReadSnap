@@ -6,8 +6,8 @@ import Foundation
 ///
 /// 流程：
 /// 1. 跨帧比较，识别顶部/底部**固定栏**与中间**滚动区**
-/// 2. 录屏双核：聊天→列采样 MAD；正文→相位相关/条带位移；截图仍走滚动区重叠匹配
-/// 3. 合成 = 首帧顶栏 + 累积滚动内容 + 末帧底栏（双核路径按 sticky/crop 内建）
+/// 2. 录屏双核：聊天走滚动重叠；正文走相位相关
+/// 3. 合成 = 首帧顶栏 + 累积滚动内容 + 末帧底栏；固定栏不重复拼接
 public enum StitchEngine {
     public static func stitch(
         images: [CGImage],
@@ -32,17 +32,28 @@ public enum StitchEngine {
         let frames = try images.map { try normalizeWidth($0, targetWidth: width) }
         progress?(0.08)
 
-        let chrome = detectChrome(frames: frames, options: options)
+        var chrome = detectChrome(frames: frames, options: options)
+        // 截图：底栏若裁进正文末行，后续帧又把该行当重叠跳过 → 永久丢字（如「搬家到…异地去」）
+        if !fromVideo {
+            chrome = refineChromeAgainstContent(frames[0], chrome: chrome)
+        }
         progress?(0.12)
 
         if fromVideo {
-            // 录屏双核：聊天→列采样；正文/不确定→相位相关
+            // 双核：正文→相位（ed97945 提速+修漏段）；聊天→保留 72bb 滚动重叠（列 MAD 质量不可用）
             let scene = classifyVideoScrollScene(frames: frames, chrome: chrome)
-            fputs("videoScene=\(scene.rawValue) core=\(scene == .chat ? "columns" : "phase")\n", stderr)
+            let coreName = scene == .chat ? "chatScroll" : "phase"
+            fputs("videoScene=\(scene.rawValue) core=\(coreName)\n", stderr)
             let combined: CGImage
             switch scene {
             case .chat:
-                combined = try stitchVideoColumnCore(frames, chrome: chrome, progress: progress)
+                combined = try stitchScrollContent(
+                    frames,
+                    chrome: chrome,
+                    options: options,
+                    forceJoin: false,
+                    progress: progress
+                )
             case .textBody:
                 combined = try stitchVideoPhaseCore(frames, chrome: chrome, progress: progress)
             }
@@ -61,6 +72,7 @@ public enum StitchEngine {
             )
         }
 
+        // 截图路径引擎保留（feature flag 只关 UI 入口，§10.3）；恢复时接回动作面板即可
         return try stitchScreenshots(frames, chrome: chrome, options: options, progress: progress)
     }
 
@@ -207,21 +219,22 @@ public enum StitchEngine {
         chrome: Chrome,
         options: StitchOptions,
         forceJoin: Bool,
-        scene: VideoScrollScene = .textBody,
         progress: (@Sendable (Double) -> Void)?
     ) throws -> CGImage {
         let w = frames[0].width
         let h0 = frames[0].height
         let scrollH = h0 - chrome.top - chrome.bottom
         guard scrollH > 32 else { throw StitchError.concatFailed }
-        // 录屏参数包：聊天防整泡重贴；正文默认（含不确定）偏半行修复、不做气泡级去重
-        let isChatVideo = !forceJoin && scene == .chat
-        let isTextVideo = !forceJoin && scene == .textBody
 
         // 预计算每帧滚动区行剖面（去掉右侧滚动条列）
         let matchW = min(w, options.matchMaxWidth)
+        // 底带匹配用 2×matchMaxWidth；refine 用全宽。两者懒缓存，避免同帧反复 RGBA→Gray。
+        let bandMatchW = min(w, max(160, options.matchMaxWidth * 2))
+        let frameCount = frames.count
         var rowSigs: [RowProfile] = []
-        rowSigs.reserveCapacity(frames.count)
+        // 帧级 band 灰度懒缓存（宽≈560）；勿缓存全宽 float（每帧 ~10MB，内存抖动反而变慢）
+        var bandGrays: [GrayImage?] = Array(repeating: nil, count: frameCount)
+        rowSigs.reserveCapacity(frameCount)
         for frame in frames {
             guard let g = downscaleGray(frame, maxWidth: matchW) else {
                 throw StitchError.invalidImage
@@ -232,6 +245,13 @@ public enum StitchEngine {
             rowSigs.append(rowProfiles(g, y0: topS, y1: g.height - botS, ignoreRightBins: 1))
         }
 
+        func bandGray(_ idx: Int) -> GrayImage? {
+            if let g = bandGrays[idx] { return g }
+            let g = downscaleGray(frames[idx], maxWidth: bandMatchW)
+            bandGrays[idx] = g
+            return g
+        }
+
         guard let firstScroll = crop(
             frames[0],
             x: 0,
@@ -240,8 +260,21 @@ public enum StitchEngine {
             height: scrollH
         ) else { throw StitchError.concatFailed }
         var scrollCanvas = firstScroll
+        // 接缝路径对增高画布反复下采样：按宽度缓存，合并后清空
+        var canvasGrayByW: [Int: GrayImage] = [:]
         // 与「上一张已成功并入」的帧匹配；中间失败帧跳过，由后续帧一次补上位移
         var lastIdx = 0
+
+        func canvasGray(_ maxWidth: Int) -> GrayImage? {
+            let key = min(scrollCanvas.width, maxWidth)
+            if let g = canvasGrayByW[key] { return g }
+            let g = downscaleGray(scrollCanvas, maxWidth: key)
+            if let g { canvasGrayByW[key] = g }
+            return g
+        }
+
+        func refreshCanvasBandGray() -> GrayImage? { canvasGray(bandMatchW) }
+        func invalidateCanvasGray() { canvasGrayByW.removeAll(keepingCapacity: true) }
 
         for i in 1..<frames.count {
             progress?(0.12 + 0.8 * Double(i) / Double(frames.count))
@@ -250,38 +283,36 @@ public enum StitchEngine {
             guard nextScrollH > 32 else { continue }
 
             let gap = i - lastIdx
-            // 截图放宽；录屏：聊天 0.48 / 正文略紧 0.42，禁止 nearEnd 特例拧参
-            let adjacentCap: CGFloat = forceJoin ? 0.88 : (isChatVideo ? 0.48 : 0.42)
-            let skipCap: CGFloat = forceJoin ? 0.92 : (isChatVideo ? 0.72 : 0.68)
+            // 录屏稳定性基线：固定 adjacentCap（0.45～0.48），禁止 nearEnd/midCut 再拧上限。
+            // 截图（forceJoin）仍放宽，用户常半屏以上再截。
+            let adjacentCap: CGFloat = forceJoin ? 0.88 : 0.48
+            let skipCap: CGFloat = forceJoin ? 0.92 : 0.72
             let maxRatio = min(options.maxOverlapRatio, gap == 1 ? adjacentCap : skipCap)
             var maxTake = max(2, Int(CGFloat(nextScrollH) * maxRatio))
-            // 仅「照片纹理」收紧单帧 take，让大图跨多帧补全
-            if !forceJoin, canvasEndsMidPhoto(scrollCanvas) {
+            // 仅「照片纹理」收紧单帧 take，让大图跨多帧补全；气泡 midCut 不收紧以免丢尾句
+            if !forceJoin, canvasEndsMidPhoto(scrollCanvas, canvasGray: canvasGray(360)) {
                 maxTake = min(maxTake, max(96, nextScrollH / 4))
             }
 
             // 画布若收在笔画中间，先裁到上一处空白行，避免半截字 + 整行再贴一次。
-            // 正文录屏 / 截图都做；聊天录屏不做（泡垫易被误判半截字）。
-            var didTrimTail = false
-            if (forceJoin || isTextVideo),
-               let trimmed = trimTrailingPartialLine(
-                scrollCanvas,
-                maxLook: forceJoin ? 56 : 88,
-                maxInkRun: isTextVideo ? 52 : 40,
-                watermarkTolerant: isTextVideo
-               ) {
+            // 截图正文行高常落在 18–28px，过宽会把完整末行（如「搬家到…异地去。」）误判半截删掉。
+            if forceJoin, let trimmed = trimTrailingPartialLine(scrollCanvas, maxLook: 56) {
                 scrollCanvas = trimmed
-                didTrimTail = true
-            }
-            if !forceJoin, !didTrimTail {
+                invalidateCanvasGray()
+            } else if !forceJoin {
                 // 停滚：画布底与 next 底几乎相同 → 无新内容，跳过（仍推进 lastIdx）
-                if scrollBottomsNearlyEqual(canvas: scrollCanvas, next: next, chrome: chrome) {
+                if scrollBottomsNearlyEqual(
+                    canvas: scrollCanvas,
+                    next: next,
+                    chrome: chrome,
+                    canvasGray: canvasGray(280)
+                ) {
                     lastIdx = i
                     continue
                 }
             }
 
-            // 录屏：正文优先用「画布底」估 take（抗水印/半行）；聊天仍用上一帧底带。
+            // 录屏：画布底带优先。截图：全范围搜 + 偏大 take。
             var roughTake: Int?
             if forceJoin {
                 roughTake = estimateScreenshotTake(
@@ -295,80 +326,64 @@ public enum StitchEngine {
                     matchMaxWidth: options.matchMaxWidth,
                     maxRatio: maxRatio
                 )
-            } else if isTextVideo {
-                // 正文：画布底 + 上一帧底带双估，误差接近时取更小 take，减少叠行
-                let fromCanvas = estimateTakeFromCanvas(
+            } else {
+                if let band = estimateTakeByBottomBand(
+                    previous: frames[lastIdx],
+                    next: next,
+                    chrome: chrome,
+                    maxTake: maxTake,
+                    matchMaxWidth: options.matchMaxWidth,
+                    maxError: 0.07,
+                    previousGray: bandGray(lastIdx),
+                    nextGray: bandGray(i)
+                ) {
+                    roughTake = band.take
+                } else if let band = estimateTakeFromCanvas(
                     canvas: scrollCanvas,
                     next: next,
                     chrome: chrome,
                     maxTake: maxTake,
                     matchMaxWidth: options.matchMaxWidth,
-                    maxError: 0.06
-                )
-                let fromBand = estimateTakeByBottomBand(
-                    previous: frames[lastIdx],
-                    next: next,
-                    chrome: chrome,
-                    maxTake: maxTake,
-                    matchMaxWidth: options.matchMaxWidth,
-                    maxError: 0.07
-                )
-                if let a = fromCanvas, let b = fromBand {
-                    roughTake = abs(a.err - b.err) <= 0.015
-                        ? min(a.take, b.take)
-                        : (a.err <= b.err ? a.take : b.take)
-                } else {
-                    roughTake = fromCanvas?.take ?? fromBand?.take
-                }
-            } else if let band = estimateTakeByBottomBand(
-                previous: frames[lastIdx],
-                next: next,
-                chrome: chrome,
-                maxTake: maxTake,
-                matchMaxWidth: options.matchMaxWidth,
-                maxError: 0.07
-            ) {
-                roughTake = band.take
-            } else if let band = estimateTakeFromCanvas(
-                canvas: scrollCanvas,
-                next: next,
-                chrome: chrome,
-                maxTake: maxTake,
-                matchMaxWidth: options.matchMaxWidth,
-                maxError: 0.065
-            ) {
-                roughTake = band.take
-            } else if let dy = matchScrollDy(
-                prev: rowSigs[lastIdx],
-                next: rowSigs[i],
-                maxRatio: maxRatio,
-                minScore: 0.72
-            ) ?? matchScrollDy(
-                prev: rowSigs[lastIdx],
-                next: rowSigs[i],
-                maxRatio: maxRatio,
-                minScore: 0.60
-            ) {
-                let voteTake = min(
-                    scaleDy(dy, fromHeight: rowSigs[i].rowCount, toHeight: nextScrollH),
-                    nextScrollH,
-                    maxTake
-                )
-                if let verified = estimateTakeByBottomBand(
-                    previous: frames[lastIdx],
-                    next: next,
-                    chrome: chrome,
-                    maxTake: maxTake,
-                    matchMaxWidth: options.matchMaxWidth,
-                    preferAround: voteTake,
-                    maxError: 0.12
+                    maxError: 0.065,
+                    canvasGray: refreshCanvasBandGray(),
+                    nextGray: bandGray(i)
                 ) {
-                    roughTake = verified.take
+                    roughTake = band.take
+                } else if let dy = matchScrollDy(
+                    prev: rowSigs[lastIdx],
+                    next: rowSigs[i],
+                    maxRatio: maxRatio,
+                    minScore: 0.72
+                ) ?? matchScrollDy(
+                    prev: rowSigs[lastIdx],
+                    next: rowSigs[i],
+                    maxRatio: maxRatio,
+                    minScore: 0.60
+                ) {
+                    let voteTake = min(
+                        scaleDy(dy, fromHeight: rowSigs[i].rowCount, toHeight: nextScrollH),
+                        nextScrollH,
+                        maxTake
+                    )
+                    if let verified = estimateTakeByBottomBand(
+                        previous: frames[lastIdx],
+                        next: next,
+                        chrome: chrome,
+                        maxTake: maxTake,
+                        matchMaxWidth: options.matchMaxWidth,
+                        preferAround: voteTake,
+                        maxError: 0.12,
+                        previousGray: bandGray(lastIdx),
+                        nextGray: bandGray(i)
+                    ) {
+                        roughTake = verified.take
+                    }
                 }
             }
 
             if let roughTake, roughTake > 1 {
-                // 截图偏大；聊天录屏偏小防重贴；正文允许小幅双向吸附空白行
+                // 录屏：preferLarger 仅截图；偏小 take 防整段重贴
+                // refine 保持全宽现场转换（缓存全宽 float 会导致内存抖动变慢）
                 var take = refineTake(
                     previous: frames[lastIdx],
                     next: next,
@@ -379,18 +394,15 @@ public enum StitchEngine {
                 take = forceJoin
                     ? min(maxTake, max(take, roughTake - 12))
                     : min(take, roughTake)
-                // 正文不再强行缩小 take：收紧易把切口推进笔画，造成半截字
                 take = snapTakeToWhitespace(
                     next: next,
                     chrome: chrome,
                     take: take,
-                    maxDelta: forceJoin ? 36 : (isTextVideo ? 64 : 48),
-                    allowShrink: forceJoin || isTextVideo,
-                    preferGrowOnInk: isTextVideo
+                    maxDelta: forceJoin ? 36 : 48,
+                    allowShrink: forceJoin
                 )
-
                 // 仅照片 midCut 做有上限 grow；气泡 midCut 不 grow，避免假阳性把 take 抬飞
-                let midPhoto = !forceJoin && canvasEndsMidPhoto(scrollCanvas)
+                let midPhoto = !forceJoin && canvasEndsMidPhoto(scrollCanvas, canvasGray: canvasGray(360))
                 var grewTake = false
                 if midPhoto {
                     let grown = growTakeIfSkippedContentMissing(
@@ -423,6 +435,8 @@ public enum StitchEngine {
                                     bottom: rawSlice,
                                     blend: useBlend
                                 )
+                                // seam blend 改了接缝像素，整图缓存作废
+                                invalidateCanvasGray()
                             } else if var hard = crop(
                                 next,
                                 x: 0,
@@ -433,16 +447,24 @@ public enum StitchEngine {
                                 hard = trimOverlappingHead(
                                     canvas: scrollCanvas,
                                     slice: hard,
-                                    maxTrim: 72
+                                    maxTrim: 72,
+                                    canvasGray: canvasGray(360)
                                 ) ?? hard
                                 if hard.height > 1 {
                                     scrollCanvas = try stackNoOverlap(top: scrollCanvas, bottom: hard)
+                                    invalidateCanvasGray()
                                 }
                             }
                         }
                     } else {
                         // 视频主路径：seam → trim → append → 重复则回滚；失败也推进 lastIdx
                         var useTake = take
+                        let seamCanvasG = canvasGray(300)
+                        let seamNextG = bandGray(i).flatMap { abs($0.width - 300) <= 8 ? $0 : nil }
+                            ?? downscaleGray(next, maxWidth: 300)
+                        let trimCanvasG = canvasGray(360)
+                        let tailCanvasG = canvasGray(260)
+                        let dupCanvasG = canvasGray(280)
                         func seamPass(_ t: Int) -> Bool {
                             // 小位移免检；大 take / grow 后必须对齐，失败再回退
                             if t <= nextScrollH / 5 { return true }
@@ -450,17 +472,9 @@ public enum StitchEngine {
                                 canvas: scrollCanvas,
                                 next: next,
                                 chrome: chrome,
-                                take: t
-                            )
-                        }
-                        // 正文：切口吸附到行缝，避免横切汉字
-                        if isTextVideo {
-                            useTake = forceTakeCutOnWhitespace(
-                                next: next,
-                                chrome: chrome,
-                                take: useTake,
-                                maxGrow: 120,
-                                maxShrink: 48
+                                take: t,
+                                canvasGray: seamCanvasG,
+                                nextGray: seamNextG
                             )
                         }
                         var seamOK = seamPass(useTake)
@@ -473,17 +487,8 @@ public enum StitchEngine {
                                 max(2, min(roughTake, useTake) * 2 / 3),
                             ].compactMap { $0 }
                             for retry in retreats where retry > 1 && retry < useTake {
-                                let candidate = isTextVideo
-                                    ? forceTakeCutOnWhitespace(
-                                        next: next,
-                                        chrome: chrome,
-                                        take: retry,
-                                        maxGrow: 80,
-                                        maxShrink: 40
-                                    )
-                                    : retry
-                                if seamPass(candidate) {
-                                    useTake = candidate
+                                if seamPass(retry) {
+                                    useTake = retry
                                     seamOK = true
                                     break
                                 }
@@ -500,42 +505,30 @@ public enum StitchEngine {
                             hard = trimOverlappingHead(
                                 canvas: scrollCanvas,
                                 slice: hard,
-                                maxTrim: max(isTextVideo ? 200 : 120, nextScrollH / (isTextVideo ? 4 : 5))
+                                maxTrim: max(120, nextScrollH / 5),
+                                canvasGray: trimCanvasG
                             ) ?? hard
                             if hard.height > max(8, useTake / 10) {
                                 let before = scrollCanvas
-                                // 聊天防整泡；正文仅在片够长时拦截（防叠行，阈值已从严）
-                                let dupSlice = sliceAlreadyInCanvasTail(
+                                // 贴前拦截：新片已在画布近尾出现过 → 不追加（防整泡重贴）
+                                if sliceAlreadyInCanvasTail(
                                     canvas: before,
                                     slice: hard,
-                                    lookBack: min(
-                                        before.height,
-                                        max(isTextVideo ? 400 : 600, nextScrollH)
-                                    )
-                                ) && (isChatVideo || hard.height > 64)
-                                if dupSlice {
+                                    lookBack: min(before.height, max(600, nextScrollH)),
+                                    canvasGray: tailCanvasG
+                                ) {
                                     // skip
                                 } else {
                                     let merged = try stackNoOverlap(top: scrollCanvas, bottom: hard)
-                                    if appendedRegionDuplicatesTail(before: before, after: merged) {
+                                    if appendedRegionDuplicatesTail(
+                                        before: before,
+                                        after: merged,
+                                        beforeGray: dupCanvasG
+                                    ) {
                                         scrollCanvas = before
-                                    } else if isTextVideo,
-                                              joinCutsThroughGlyph(merged, joinY: before.height) {
-                                        // 接缝横切汉字：整帧回滚，后续帧再补，禁止半截字留在画布
-                                        scrollCanvas = before
-                                    } else if isTextVideo {
-                                        if let healed = trimTrailingPartialLine(
-                                            merged,
-                                            maxLook: 80,
-                                            maxInkRun: 48,
-                                            watermarkTolerant: true
-                                        ) {
-                                            scrollCanvas = healed
-                                        } else {
-                                            scrollCanvas = merged
-                                        }
                                     } else {
                                         scrollCanvas = merged
+                                        invalidateCanvasGray()
                                     }
                                 }
                             }
@@ -561,23 +554,18 @@ public enum StitchEngine {
             throw StitchError.unreliableMatch
         }
 
-        // 半行残影：正文只做一次 loose 全图扫（局部愈合已在贴边做完）
-        scrollCanvas = removePartialLineGhosts(scrollCanvas, loose: isTextVideo)
-        // 正文不做全图「重复行缝」裁切：水印底易误删，反而制造半截字
-        if !isTextVideo {
-            let seamLook = forceJoin
-                ? scrollCanvas.height
-                : min(scrollCanvas.height, 2200)
-            scrollCanvas = removeDuplicateLineSeams(scrollCanvas, lookBack: seamLook)
-        }
+        // 正文残影/重复行清理。录屏去重覆盖更深，但只裁「后块」且要求近邻重复。
+        scrollCanvas = removePartialLineGhosts(scrollCanvas)
+        let seamLook = forceJoin ? scrollCanvas.height : min(scrollCanvas.height, 2200)
+        scrollCanvas = removeDuplicateLineSeams(scrollCanvas, lookBack: seamLook)
         if forceJoin {
             scrollCanvas = removeDuplicateBlocks(
                 scrollCanvas,
                 maxBlock: min(280, scrollCanvas.height / 4),
                 searchHeight: min(1600, scrollCanvas.height)
             )
-        } else if isChatVideo {
-            // 聊天：全高近邻去重（整泡重贴）；正文不做，以免白底行/水印自相似误裁
+        } else {
+            // 录屏：全高近邻去重（中段也会整泡重贴，不能只扫末 2k）
             scrollCanvas = removeDuplicateBlocks(
                 scrollCanvas,
                 maxBlock: min(220, scrollCanvas.height / 5),
@@ -608,514 +596,8 @@ public enum StitchEngine {
         return out
     }
 
-    private static func growTakeIfSkippedContentMissing(
-        canvas: CGImage,
-        next: CGImage,
-        chrome: Chrome,
-        take: Int,
-        maxTake: Int,
-        matchMaxWidth: Int,
-        strictMissing: Bool = false
-    ) -> Int {
-        let scrollH = next.height - chrome.top - chrome.bottom
-        guard take > 1, take < scrollH - 8 else { return take }
-        let skippedH = scrollH - take
-        // 跳过不足约 8% 屏高：重叠合理
-        guard skippedH > max(24, scrollH / 12) else { return take }
+    // MARK: - Video dual-core (phase for text; chat keeps pre-ed97945 scroll)
 
-        guard let body = crop(next, x: 0, y: chrome.top, width: next.width, height: scrollH)
-        else { return take }
-
-        let matchW = min(canvas.width, max(160, matchMaxWidth * 2))
-        guard let cG = downscaleGray(canvas, maxWidth: matchW) else { return take }
-        let cSig = rowProfiles(cG, y0: 0, y1: cG.height, ignoreRightBins: 1)
-
-        // 带宽随分辨率缩放（在全分辨率像素上取，再随灰度图缩小）
-        let band = min(48, max(20, skippedH / 8))
-        // 在跳过区内取 3 个探针：避开最顶残影，覆盖中上/中/中下
-        let margins = max(band, skippedH / 10)
-        var probeYs: [Int] = []
-        if skippedH > band + margins * 2 {
-            probeYs = [
-                margins,
-                max(margins, (skippedH - band) / 2),
-                max(margins, skippedH - band - margins / 2)
-            ]
-        } else {
-            probeYs = [max(0, skippedH - band - 4)]
-        }
-        probeYs = Array(Set(probeYs)).sorted()
-
-        func probeScore(at bandY: Int) -> Float {
-            guard bandY >= 0, bandY + band <= body.height,
-                  let probe = crop(body, x: 0, y: bandY, width: body.width, height: band),
-                  let pG = downscaleGray(probe, maxWidth: matchW)
-            else { return -1 }
-            let pSig = rowProfiles(pG, y0: 0, y1: pG.height, ignoreRightBins: 1)
-            let rows = min(pSig.rowCount, max(10, pSig.rowCount))
-            guard rows >= 8, cSig.rowCount > rows else { return -1 }
-            // 重叠应在画布偏下部；搜底 60% 降低与文首假配
-            let searchLo = max(0, cSig.rowCount * 2 / 5)
-            let searchHi = cSig.rowCount - rows
-            guard searchLo <= searchHi else { return -1 }
-            var best: Float = -1
-            for y in stride(from: searchLo, through: searchHi, by: 2) {
-                let score = profileNCC(
-                    prev: cSig, prevStart: y,
-                    next: pSig, nextStart: 0,
-                    rows: rows
-                )
-                if score > best { best = score }
-                if best >= 0.94 { break }
-            }
-            return best
-        }
-
-        let scores = probeYs.map { probeScore(at: $0) }.filter { $0 >= 0 }
-        guard !scores.isEmpty else { return take }
-
-        // 多数探针高置信才认「已在画布」；正文页 NCC 假阳很常见
-        // 照片纹理（天空）更易假阳，strict 时抬高门槛
-        let hit = scores.filter { $0 >= (strictMissing ? 0.93 : 0.90) }.count
-        let strong = scores.filter { $0 >= (strictMissing ? 0.96 : 0.93) }.count
-        let avg = scores.reduce(0, +) / Float(scores.count)
-        let covered: Bool
-        if strictMissing {
-            covered = strong >= 2 && hit >= scores.count && avg >= 0.94
-        } else {
-            covered = strong >= 1 && hit >= (scores.count + 1) / 2 && avg >= 0.88
-        }
-        if covered { return take }
-
-        // 缺失：提到「重叠约 12%～18%」对应的 take；按屏高比例，避免绝对像素阈值在高分屏失效
-        let target = min(
-            maxTake,
-            max(
-                take + max(scrollH / 8, skippedH * 2 / 3),
-                Int(CGFloat(scrollH) * 0.86)
-            )
-        )
-
-        // 逐步加大，直到多探针重新判定「已覆盖」或到 target
-        var grown = take
-        let step = max(scrollH / 40, 24)
-        while grown + step <= maxTake {
-            grown += step
-            let newSkipped = scrollH - grown
-            if newSkipped <= band + scrollH / 20 {
-                return min(maxTake, max(grown, target))
-            }
-            let ys: [Int] = {
-                let m = max(band, newSkipped / 10)
-                if newSkipped > band + m * 2 {
-                    return Array(Set([
-                        m,
-                        max(m, (newSkipped - band) / 2),
-                        max(m, newSkipped - band - m / 2)
-                    ])).sorted()
-                }
-                return [max(0, newSkipped - band - 4)]
-            }()
-            let sc = ys.map { probeScore(at: $0) }.filter { $0 >= 0 }
-            let h = sc.filter { $0 >= 0.90 }.count
-            let s = sc.filter { $0 >= 0.93 }.count
-            let a = sc.isEmpty ? Float(0) : sc.reduce(0, +) / Float(sc.count)
-            if s >= 1, h >= (sc.count + 1) / 2, a >= 0.88 {
-                return min(maxTake, max(grown, target))
-            }
-            if grown >= target { break }
-        }
-        return min(maxTake, max(grown, target))
-    }
-
-
-    /// 检测 joinY 是否横切汉字：接缝上下都有墨迹，且短带结构对不齐（错位/半截）。
-    private static func joinCutsThroughGlyph(_ canvas: CGImage, joinY: Int) -> Bool {
-        guard joinY > 16, joinY < canvas.height - 16 else { return false }
-        let matchW = min(canvas.width, 480)
-        guard let g = downscaleGray(canvas, maxWidth: matchW) else { return false }
-        let scale = CGFloat(g.height) / CGFloat(canvas.height)
-        let y = Int((CGFloat(joinY) * scale).rounded())
-        guard y > 6, y < g.height - 6 else { return false }
-        let x0 = max(0, g.width / 9)
-        let x1 = min(g.width, g.width * 7 / 8)
-        let usableW = max(8, x1 - x0)
-        func inkAt(_ yy: Int) -> Float {
-            guard yy >= 0, yy < g.height else { return 0 }
-            return 1 - rowMeanRange(g, y: yy, x0: x0, x1: x1)
-        }
-        let above = inkAt(y - 1)
-        let below = inkAt(y)
-        // 接缝落在空白行缝 → 安全
-        if above < 0.04, below < 0.04 { return false }
-        // 一侧空一侧字：可能刚好贴在字脚/字头，再看邻域
-        if above < 0.035 || below < 0.035 {
-            let a2 = (inkAt(y - 2) + inkAt(y - 3)) / 2
-            let b2 = (inkAt(y + 1) + inkAt(y + 2)) / 2
-            if a2 < 0.04 || b2 < 0.04 { return false }
-        }
-        // 两侧都有明显墨迹：用短带 NCC 看是否同一字形结构
-        let band = max(3, Int((6 * scale).rounded()))
-        guard y - band >= 0, y + band <= g.height else { return true }
-        let ncc = rowBandNCC(
-            a: g, ay: y - band,
-            b: g, by: y,
-            rows: band,
-            width: usableW
-        )
-        // 完整行内相邻带应高度相似；横切错位时 NCC 会明显掉
-        if max(above, below) >= 0.06, ncc < 0.55 { return true }
-        // 字脚/字头残缺：接缝一侧墨迹覆盖明显稀于另一侧
-        if above >= 0.07, below >= 0.07 {
-            let ratio = min(above, below) / max(above, below)
-            if ratio < 0.45, ncc < 0.75 { return true }
-        }
-        return false
-    }
-
-    /// 正文 take 切口是否落在真行缝上（连续空白，非字内空隙）。
-    private static func textTakeCutOnGap(next: CGImage, chrome: Chrome, take: Int) -> Bool {
-        let scrollH = next.height - chrome.top - chrome.bottom
-        guard take > 8, take < scrollH - 2 else { return false }
-        let matchW = min(next.width, 480)
-        guard let g = downscaleGray(next, maxWidth: matchW) else { return false }
-        let scale = CGFloat(g.height) / CGFloat(next.height)
-        let topS = Int((CGFloat(chrome.top) * scale).rounded())
-        let botS = Int((CGFloat(chrome.bottom) * scale).rounded())
-        let scrollS = g.height - topS - botS
-        let tS = Int((CGFloat(take) * scale).rounded())
-        let y = topS + scrollS - tS
-        let x0 = max(0, g.width / 9)
-        let x1 = min(g.width, g.width * 7 / 8)
-        // 真行缝至少约 8px；2～4px 常见于笔画内空隙，不能当切口
-        let gapMin = max(3, Int((8 * scale).rounded()))
-        func inkAt(_ yy: Int) -> Float {
-            guard yy >= 0, yy < g.height else { return 0 }
-            return 1 - rowMeanRange(g, y: yy, x0: x0, x1: x1)
-        }
-        guard y > topS + 1, y < g.height - botS - 2 else { return false }
-        if inkAt(y) >= 0.045 { return false }
-        var run = 1
-        var y1 = y - 1
-        while y1 > topS, inkAt(y1) < 0.045, run < gapMin + 10 { run += 1; y1 -= 1 }
-        var y2 = y + 1
-        while y2 < g.height - botS, inkAt(y2) < 0.045, run < gapMin + 10 { run += 1; y2 += 1 }
-        guard run >= gapMin else { return false }
-        // 夹在两行字之间才算行缝
-        func hasInk(_ dir: Int) -> Bool {
-            var yy = y + dir
-            let lim = dir < 0 ? max(topS, y - max(8, Int((52 * scale).rounded()))) : min(g.height - botS - 1, y + max(8, Int((52 * scale).rounded())))
-            var hit = 0
-            while dir < 0 ? yy >= lim : yy <= lim {
-                if inkAt(yy) >= 0.055 {
-                    hit += 1
-                    if hit >= 2 { return true }
-                } else { hit = 0 }
-                yy += dir
-            }
-            return false
-        }
-        return hasInk(-1) && hasInk(1)
-    }
-
-    /// 正文：在 preferred 附近挑选「切口在行缝且接缝可过」的 take（单次灰度扫描）。
-    private static func pickTextTakeOnGap(
-        next: CGImage,
-        chrome: Chrome,
-        preferred: Int,
-        maxTake: Int,
-        scrollH: Int,
-        seamOK: (Int) -> Bool
-    ) -> Int {
-        let hi = min(scrollH - 2, max(preferred + 120, min(maxTake, preferred + 140)))
-        let lo = max(2, preferred - 56)
-        let snapped = forceTakeCutOnWhitespace(
-            next: next,
-            chrome: chrome,
-            take: min(hi, max(lo, preferred)),
-            maxGrow: 120,
-            maxShrink: 56
-        )
-        if snapped >= lo, snapped <= hi, seamOK(snapped) {
-            return snapped
-        }
-
-        let matchW = min(next.width, 480)
-        guard let g = downscaleGray(next, maxWidth: matchW) else {
-            return min(hi, max(lo, snapped))
-        }
-        let scale = CGFloat(g.height) / CGFloat(next.height)
-        let topS = Int((CGFloat(chrome.top) * scale).rounded())
-        let botS = Int((CGFloat(chrome.bottom) * scale).rounded())
-        let scrollS = g.height - topS - botS
-        let x0 = max(0, g.width / 9)
-        let x1 = min(g.width, g.width * 7 / 8)
-        let gapMin = max(3, Int((8 * scale).rounded()))
-        let bandReach = max(8, Int((52 * scale).rounded()))
-
-        func inkAt(_ y: Int) -> Float {
-            guard y >= 0, y < g.height else { return 0 }
-            return 1 - rowMeanRange(g, y: y, x0: x0, x1: x1)
-        }
-        func inkBandNearby(_ y: Int, dir: Int) -> Bool {
-            var yy = y + dir
-            let lim = dir < 0 ? max(topS, y - bandReach) : min(g.height - botS - 1, y + bandReach)
-            var run = 0
-            while dir < 0 ? yy >= lim : yy <= lim {
-                if inkAt(yy) >= 0.055 {
-                    run += 1
-                    if run >= max(2, gapMin) { return true }
-                } else { run = 0 }
-                yy += dir
-            }
-            return false
-        }
-        func isGap(_ y: Int) -> Bool {
-            guard y > topS + 1, y < g.height - botS - 2 else { return false }
-            if inkAt(y) >= 0.05 { return false }
-            var run = 1
-            var y1 = y - 1
-            while y1 > topS, inkAt(y1) < 0.05, run < gapMin + 6 { run += 1; y1 -= 1 }
-            var y2 = y + 1
-            while y2 < g.height - botS, inkAt(y2) < 0.05, run < gapMin + 6 { run += 1; y2 += 1 }
-            guard run >= gapMin else { return false }
-            let up = inkBandNearby(y, dir: -1)
-            let down = inkBandNearby(y, dir: 1)
-            if up && down { return true }
-            if y < topS + bandReach { return down }
-            if y > g.height - botS - bandReach { return up }
-            return false
-        }
-        func takeForCutY(_ y: Int) -> Int {
-            let tS = topS + scrollS - y
-            return min(scrollH - 2, max(2, Int((CGFloat(tS) / scale).rounded())))
-        }
-
-        var best: Int?
-        var bestScore = Int.max
-        let yLo = topS + scrollS - Int((CGFloat(hi) * scale).rounded())
-        let yHi = topS + scrollS - Int((CGFloat(lo) * scale).rounded())
-        var y = max(topS + 2, yLo)
-        let yEnd = min(g.height - botS - 2, yHi)
-        while y <= yEnd {
-            if isGap(y) {
-                var yTop = y
-                while yTop > topS, inkAt(yTop - 1) < 0.05 { yTop -= 1 }
-                var yBot = y
-                while yBot < g.height - botS - 1, inkAt(yBot + 1) < 0.05 { yBot += 1 }
-                let mid = (yTop + yBot) / 2
-                let t = takeForCutY(mid)
-                if t >= lo, t <= hi, seamOK(t) {
-                    let score = abs(t - preferred) * 2 + (t < preferred ? 12 : 0)
-                    if score < bestScore {
-                        bestScore = score
-                        best = t
-                        if score <= 4 { break }
-                    }
-                }
-                y = yBot + 1
-                continue
-            }
-            y += 2
-        }
-        if let best { return best }
-        return min(hi, max(lo, snapped))
-    }
-
-    /// 正文专用：把 take 切口推到空白行缝上，禁止切在笔画/头像中间。
-    private static func forceTakeCutOnWhitespace(
-        next: CGImage,
-        chrome: Chrome,
-        take: Int,
-        maxGrow: Int,
-        maxShrink: Int
-    ) -> Int {
-        let scrollH = next.height - chrome.top - chrome.bottom
-        guard take > 8, take < scrollH - 4 else { return take }
-        let matchW = min(next.width, 480)
-        guard let g = downscaleGray(next, maxWidth: matchW) else { return take }
-        let scale = CGFloat(g.height) / CGFloat(next.height)
-        let topS = Int((CGFloat(chrome.top) * scale).rounded())
-        let botS = Int((CGFloat(chrome.bottom) * scale).rounded())
-        let scrollS = g.height - topS - botS
-        let x0 = max(0, g.width / 9)
-        let x1 = min(g.width, g.width * 7 / 8)
-
-        func cutY(forTake t: Int) -> Int {
-            let tS = Int((CGFloat(t) * scale).rounded())
-            return topS + scrollS - tS
-        }
-        func inkAt(_ y: Int) -> Float {
-            guard y >= 0, y < g.height else { return 0 }
-            return 1 - rowMeanRange(g, y: y, x0: x0, x1: x1)
-        }
-        let gapMin = max(3, Int((8 * scale).rounded()))
-        let bandReach = max(8, Int((52 * scale).rounded()))
-        func inkBandNearby(_ y: Int, dir: Int) -> Bool {
-            var yy = y + dir
-            let lim = dir < 0 ? max(topS, y - bandReach) : min(g.height - botS - 1, y + bandReach)
-            var run = 0
-            while dir < 0 ? yy >= lim : yy <= lim {
-                if inkAt(yy) >= 0.055 {
-                    run += 1
-                    if run >= max(2, gapMin) { return true }
-                } else { run = 0 }
-                yy += dir
-            }
-            return false
-        }
-        func gapRun(at y: Int) -> Int {
-            guard y > topS + 1, y < g.height - botS - 2 else { return 0 }
-            if inkAt(y) >= 0.05 { return 0 }
-            var run = 1
-            var y1 = y - 1
-            while y1 > topS, inkAt(y1) < 0.05, run < gapMin + 8 {
-                run += 1
-                y1 -= 1
-            }
-            var y2 = y + 1
-            while y2 < g.height - botS, inkAt(y2) < 0.05, run < gapMin + 8 {
-                run += 1
-                y2 += 1
-            }
-            return run
-        }
-        func isGap(_ y: Int) -> Bool {
-            guard gapRun(at: y) >= gapMin else { return false }
-            let up = inkBandNearby(y, dir: -1)
-            let down = inkBandNearby(y, dir: 1)
-            if up && down { return true }
-            if y < topS + bandReach { return down }
-            if y > g.height - botS - bandReach { return up }
-            return false
-        }
-
-        let y0 = cutY(forTake: take)
-        if isGap(y0) { return take }
-
-        let growS = max(2, Int((CGFloat(maxGrow) * scale).rounded()))
-        let shrinkS = max(2, Int((CGFloat(maxShrink) * scale).rounded()))
-
-        var bestTake = take
-        var found = false
-        for dy in 1...growS {
-            let y = y0 - dy
-            if isGap(y) {
-                var yTop = y
-                while yTop > topS, inkAt(yTop - 1) < 0.05 { yTop -= 1 }
-                var yBot = y
-                while yBot < g.height - botS - 1, inkAt(yBot + 1) < 0.05 { yBot += 1 }
-                let mid = (yTop + yBot) / 2
-                let tS = topS + scrollS - mid
-                bestTake = Int((CGFloat(tS) / scale).rounded())
-                found = true
-                break
-            }
-        }
-        if found {
-            return min(scrollH - 2, max(2, bestTake))
-        }
-        for dy in 1...shrinkS {
-            let y = y0 + dy
-            if isGap(y) {
-                var yTop = y
-                while yTop > topS, inkAt(yTop - 1) < 0.05 { yTop -= 1 }
-                var yBot = y
-                while yBot < g.height - botS - 1, inkAt(yBot + 1) < 0.05 { yBot += 1 }
-                let mid = (yTop + yBot) / 2
-                let tS = topS + scrollS - mid
-                bestTake = Int((CGFloat(tS) / scale).rounded())
-                found = true
-                break
-            }
-        }
-        if found {
-            return min(scrollH - 2, max(2, bestTake))
-        }
-        if inkAt(y0) >= 0.045 {
-            for dy in 1...growS {
-                let y = y0 - dy
-                if gapRun(at: y) >= gapMin {
-                    let tS = topS + scrollS - y
-                    return min(scrollH - 2, max(2, Int((CGFloat(tS) / scale).rounded())))
-                }
-            }
-        }
-        return take
-    }
-
-    /// 正文片头落在半截字上时，裁到第一条行缝，避免「缺上半截」的残字。
-    private static func trimPartialLineHead(_ slice: CGImage, maxLook: Int) -> CGImage? {
-        guard slice.height > maxLook + 12, maxLook > 8 else { return nil }
-        let matchW = min(slice.width, 480)
-        guard let g = downscaleGray(slice, maxWidth: matchW) else { return nil }
-        let scale = CGFloat(g.height) / CGFloat(slice.height)
-        let lookS = max(8, Int((CGFloat(maxLook) * scale).rounded()))
-        let x0 = max(0, g.width / 9)
-        let x1 = min(g.width, g.width * 7 / 8)
-
-        func inkAt(_ y: Int) -> Float {
-            guard y >= 0, y < g.height else { return 0 }
-            return 1 - rowMeanRange(g, y: y, x0: x0, x1: x1)
-        }
-
-        if inkAt(0) < 0.03, inkAt(min(2, g.height - 1)) < 0.04 { return nil }
-        var inkRun = 0
-        while inkRun < lookS, inkAt(inkRun) >= 0.03 {
-            inkRun += 1
-        }
-        let inkRunFull = Int((CGFloat(inkRun) / scale).rounded())
-        var flatTop = false
-        if inkRunFull > 28, inkRunFull <= 56, inkRun >= 8 {
-            let tipRows = max(2, inkRun / 5)
-            let mid0 = inkRun / 3
-            let mid1 = min(inkRun - 1, (inkRun * 2) / 3)
-            var tipInk: Float = 0
-            var midInk: Float = 0
-            for i in 0..<tipRows { tipInk += inkAt(i) }
-            for i in mid0...mid1 { midInk += inkAt(i) }
-            tipInk /= Float(tipRows)
-            midInk /= Float(max(1, mid1 - mid0 + 1))
-            flatTop = midInk >= 0.08 && tipInk < midInk * 0.55
-        }
-        guard (inkRunFull >= 5 && inkRunFull <= 28) || flatTop else { return nil }
-
-        let gapMin = max(3, Int((8 * scale).rounded()))
-        var gapY: Int?
-        let hi = min(g.height - 2, lookS)
-        var y = inkRun
-        while y < hi {
-            if inkAt(y) < 0.05 {
-                var run = 0
-                var yy = y
-                while yy < hi, inkAt(yy) < 0.05, run < gapMin + 8 {
-                    run += 1
-                    yy += 1
-                }
-                if run >= gapMin {
-                    gapY = y + run / 2
-                    break
-                }
-                y = yy
-                continue
-            }
-            y += 1
-        }
-        guard let gapY, gapY > 2 else { return nil }
-        var afterRun = 0
-        var yy = min(g.height - 1, gapY + 1)
-        while yy < g.height, inkAt(yy) >= 0.03, afterRun < 60 {
-            afterRun += 1
-            yy += 1
-        }
-        let afterFull = Int((CGFloat(afterRun) / scale).rounded())
-        guard afterFull >= inkRunFull + 8 || flatTop else { return nil }
-        let drop = Int((CGFloat(gapY + 1) / scale).rounded())
-        guard drop >= 4, drop < slice.height - 12 else { return nil }
-        return crop(slice, x: 0, y: drop, width: slice.width, height: slice.height - drop)
-    }
-
-    /// 录屏场景粗分：仅在聊天特征足够强时返回 `.chat`，否则默认 `.textBody`。
     private static func classifyVideoScrollScene(frames: [CGImage], chrome: Chrome) -> VideoScrollScene {
         guard frames.count >= 2 else { return .textBody }
         var indices: [Int] = [0]
@@ -1138,9 +620,7 @@ public enum StitchEngine {
         return .textBody
     }
 
-    // MARK: - Video dual-core (columns / phase)
 
-    /// 正文核：sticky 区 + 中心条带相位相关估 dy，只追加底部新内容（hypr-longshot / OSS phase）。
     private static func stitchVideoPhaseCore(
         _ frames: [CGImage],
         chrome: Chrome,
@@ -1275,84 +755,6 @@ public enum StitchEngine {
         return canvas
     }
 
-    /// 聊天核：列采样 MAD 估 dy，只追加底部新内容（baotlake/screenshot-splicing 思路）。
-    private static func stitchVideoColumnCore(
-        _ frames: [CGImage],
-        chrome: Chrome,
-        progress: (@Sendable (Double) -> Void)?
-    ) throws -> CGImage {
-        guard frames.count >= 2 else { throw StitchError.tooFewImages }
-        let w = frames[0].width
-        let h = frames[0].height
-        let cropTop = max(chrome.top, Int(CGFloat(h) * 0.10))
-        let cropBottom = max(chrome.bottom, Int(CGFloat(h) * 0.10))
-        let scrollH = h - cropTop - cropBottom
-        guard scrollH > 80 else { throw StitchError.concatFailed }
-        let minOverlapFull = max(48, scrollH * 18 / 100)
-        let expectOffset = max(24, scrollH * 28 / 100)
-        let approxDiff: Float = 0.045
-
-        let matchW = min(w, 420)
-        var grays: [GrayImage] = []
-        var colsList: [[Float]] = []
-        grays.reserveCapacity(frames.count)
-        colsList.reserveCapacity(frames.count)
-        for f in frames {
-            guard let g = downscaleGray(f, maxWidth: matchW) else { throw StitchError.invalidImage }
-            let s = CGFloat(g.height) / CGFloat(h)
-            let t = Int((CGFloat(cropTop) * s).rounded())
-            let b = Int((CGFloat(cropBottom) * s).rounded())
-            grays.append(g)
-            colsList.append(columnSampleProfile(g, y0: t, y1: g.height - b))
-        }
-        let scaleY = CGFloat(h) / CGFloat(grays[0].height)
-        let minOverlapS = max(16, Int((CGFloat(minOverlapFull) / scaleY).rounded()))
-
-        guard var canvas = crop(frames[0], x: 0, y: 0, width: w, height: h - cropBottom) else {
-            throw StitchError.concatFailed
-        }
-
-        var results: [(idx: Int, offset: Int, diff: Float)] = []
-        var i = 1
-        var lastCols = colsList[0]
-        var stitches = 0
-        while i < frames.count {
-            progress?(0.15 + 0.75 * Double(i) / Double(frames.count))
-            let stepPred = columnPredictStep(history: results, expectOffset: expectOffset)
-            // predict 在全分辨率，换算到采样高度
-            let predictS = Int((CGFloat(stepPred.predict) / scaleY).rounded())
-            let (offsetS, diff) = columnDiffOverlap(
-                cols: lastCols,
-                cols2: colsList[i],
-                predict: predictS,
-                approxDiff: approxDiff,
-                minOverlap: minOverlapS
-            )
-            let offsetFull = Int((CGFloat(offsetS) * scaleY).rounded())
-            results.append((i, offsetFull, diff))
-
-            // 正向滚动：追加底部新条带
-            if offsetFull >= 4, offsetFull < scrollH - 8, diff < 0.12 {
-                let y0 = h - cropBottom - offsetFull
-                if let strip = crop(frames[i], x: 0, y: y0, width: w, height: offsetFull),
-                   strip.height > 1 {
-                    canvas = try stackNoOverlap(top: canvas, bottom: strip)
-                    stitches += 1
-                }
-            }
-
-            lastCols = colsList[i]
-            i += max(1, stepPred.step)
-        }
-
-        if cropBottom > 4,
-           let bot = crop(frames[frames.count - 1], x: 0, y: h - cropBottom, width: w, height: cropBottom) {
-            canvas = try stackNoOverlap(top: canvas, bottom: bot)
-        }
-        fputs("columns stitches=\(stitches) offsets=\(results.count) outH=\(canvas.height)\n", stderr)
-        if stitches == 0 { throw StitchError.unreliableMatch }
-        return canvas
-    }
 
     private static func detectStickyRows(grays: [GrayImage], thresh: Float) -> (top: Int, bot: Int) {
         guard let g0 = grays.first, grays.count >= 2 else {
@@ -1585,107 +987,6 @@ public enum StitchEngine {
         return (dyFull, bestDiff)
     }
 
-    private static func columnSampleProfile(_ g: GrayImage, y0: Int, y1: Int) -> [Float] {
-        let lo = max(0, y0)
-        let hi = min(g.height, y1)
-        let rows = max(0, hi - lo)
-        let w = g.width
-        let groups: [[Int]] = [
-            (0..<3).map { i in Int(20 + (Double(max(w / 4, 21) - 20) * Double(i) / 2.0)) },
-            (0..<3).map { i in Int(Double(w) / 2 + (Double(w) / 8) * Double(i) / 2.0) },
-            (0..<3).map { i in Int(Double(w) * 6 / 8 + (Double(w) / 8) * Double(i) / 2.0) },
-        ]
-        // Flatten to one profile: average of group averages per row → single Float per row
-        // For MAD we need multi-col stack; store interleaved or average groups into 1D.
-        // Use average across sample cols per row (robust enough for chat).
-        var cols = [Float](repeating: 0, count: rows)
-        for y in lo..<hi {
-            var sum: Float = 0
-            var n = 0
-            let base = y * w
-            for gcols in groups {
-                for x in gcols where x >= 0 && x < w {
-                    sum += g.pixels[base + x]
-                    n += 1
-                }
-            }
-            cols[y - lo] = sum / Float(max(n, 1))
-        }
-        return cols
-    }
-
-    private static func columnPredictStep(
-        history: [(idx: Int, offset: Int, diff: Float)],
-        expectOffset: Int
-    ) -> (step: Int, predict: Int) {
-        guard let last = history.last else { return (1, 0) }
-        guard history.count >= 2 else { return (1, last.offset) }
-        let pre = history[history.count - 2]
-        let df = max(1, last.idx - pre.idx)
-        let per = Double(last.offset) / Double(df)
-        if abs(per) < 0.5 {
-            return pre.offset == 0 ? (3, 0) : (1, pre.offset)
-        }
-        let dist = Int(floor(Double(expectOffset) / abs(per)))
-        let step = max(1, min(3, dist))
-        return (step, Int(Double(step) * per))
-    }
-
-    private static func columnDiffOverlap(
-        cols: [Float],
-        cols2: [Float],
-        predict: Int,
-        approxDiff: Float,
-        minOverlap: Int
-    ) -> (offset: Int, diff: Float) {
-        let n = min(cols.count, cols2.count)
-        guard n > minOverlap + 4 else { return (0, 1) }
-        let maxOff = n - minOverlap
-        var best = (0, Float(1))
-        var approach = 0
-        for i in columnPredictOffsetOrder(maxOffset: maxOff, predict: predict) {
-            let avg: Float
-            if i == 0 {
-                var s: Float = 0
-                for k in 0..<n { s += abs(cols[k] - cols2[k]) }
-                avg = s / Float(n)
-            } else if i > 0 {
-                let len = n - i
-                var s: Float = 0
-                for k in 0..<len { s += abs(cols[k + i] - cols2[k]) }
-                avg = s / Float(len)
-            } else {
-                let len = n + i
-                var s: Float = 0
-                for k in 0..<len { s += abs(cols[k] - cols2[k - i]) }
-                avg = s / Float(len)
-            }
-            if avg < best.1 { best = (i, avg) }
-            if best.1 < approxDiff {
-                approach += 1
-                if approach > 10 { return best }
-            } else if avg < approxDiff / 4 {
-                return best
-            }
-        }
-        return best
-    }
-
-    private static func columnPredictOffsetOrder(maxOffset: Int, predict: Int) -> [Int] {
-        let p = Swift.min(maxOffset, Swift.max(-maxOffset, predict))
-        var order: [Int] = [0]
-        // 从预测值向两侧展开，再补全
-        if p != 0 { order.append(p) }
-        var d = 1
-        while d <= maxOffset {
-            let a = p + d
-            let b = p - d
-            if a <= maxOffset, a >= -maxOffset, a != 0 { order.append(a) }
-            if b <= maxOffset, b >= -maxOffset, b != 0, b != a { order.append(b) }
-            d += 1
-        }
-        return order
-    }
 
     private enum LayoutScore {
         case chat
@@ -1752,6 +1053,8 @@ public enum StitchEngine {
     }
 
     /// 聊天灰底（非白/绿气泡）。
+
+    /// 聊天灰底（非白/绿气泡）。
     private static func isChatBackgroundMean(_ mean: Float, variance: Float) -> Bool {
         mean > 0.86 && mean < 0.97 && variance < 0.0028
     }
@@ -1806,60 +1109,12 @@ public enum StitchEngine {
         return isChatBackgroundMean(m, variance: v)
     }
 
-    /// 画布底若落在泡垫纯色上，裁回到灰缝（几何正确性，不插灰缝）。
-    private static func trimTrailingBubblePad(_ canvas: CGImage, maxLook: Int) -> CGImage? {
-        guard canvas.height > maxLook + 20, maxLook > 8 else { return nil }
-        let matchW = min(canvas.width, 360)
-        guard let g = downscaleGray(canvas, maxWidth: matchW) else { return nil }
-        let scale = CGFloat(g.height) / CGFloat(canvas.height)
-        let usableW = max(8, g.width * 11 / 12)
-        let lookS = min(g.height / 3, max(6, Int((CGFloat(maxLook) * scale).rounded())))
-        let bottom = g.height - 1
-        guard rowIsSolidBubblePad(g, y: bottom, width: usableW),
-              !rowIsChatBackground(g, y: bottom, width: usableW)
-        else { return nil }
-        var y = bottom
-        var cutS: Int?
-        while bottom - y < lookS {
-            if rowIsChatBackground(g, y: y, width: usableW) {
-                cutS = y + 1
-                break
-            }
-            if !rowIsSolidBubblePad(g, y: y, width: usableW),
-               rowVariance(g, y: y, width: usableW) > 0.006 {
-                // 碰到正文墨迹：裁到此行之上的泡垫
-                cutS = y + 1
-                break
-            }
-            y -= 1
-            if y <= 2 { break }
-        }
-        guard let cutS, cutS < g.height - 2 else { return nil }
-        let keepH = Int((CGFloat(cutS) / scale).rounded())
-        guard keepH > 40, keepH < canvas.height - 4 else { return nil }
-        return crop(canvas, x: 0, y: 0, width: canvas.width, height: keepH)
-    }
-
-    /// 画布底是否切在照片/气泡正文中间（而非聊天灰缝）。
-    private static func canvasEndsMidContent(_ canvas: CGImage) -> Bool {
-        let matchW = min(canvas.width, 360)
-        guard let g = downscaleGray(canvas, maxWidth: matchW), g.height > 20 else { return false }
-        let usableW = max(8, g.width * 11 / 12)
-        let bottom = g.height - 1
-        if rowIsChatBackground(g, y: bottom, width: usableW) { return false }
-        if rowIsSolidBubblePad(g, y: bottom, width: usableW) { return true }
-        var varSum: Float = 0
-        let n = min(8, bottom + 1)
-        for i in 0..<n {
-            varSum += rowVariance(g, y: bottom - i, width: usableW)
-        }
-        return varSum / Float(n) >= 0.0045
-    }
-
     /// 画布底是否切在照片纹理（高方差），用于收紧 take / 有限 grow。
-    private static func canvasEndsMidPhoto(_ canvas: CGImage) -> Bool {
+    private static func canvasEndsMidPhoto(_ canvas: CGImage, canvasGray: GrayImage? = nil) -> Bool {
         let matchW = min(canvas.width, 360)
-        guard let g = downscaleGray(canvas, maxWidth: matchW), g.height > 20 else { return false }
+        let g = canvasGray.flatMap { abs($0.width - matchW) <= 8 ? $0 : nil }
+            ?? downscaleGray(canvas, maxWidth: matchW)
+        guard let g, g.height > 20 else { return false }
         let usableW = max(8, g.width * 11 / 12)
         let bottom = g.height - 1
         if rowIsChatBackground(g, y: bottom, width: usableW) { return false }
@@ -1878,11 +1133,14 @@ public enum StitchEngine {
     private static func sliceAlreadyInCanvasTail(
         canvas: CGImage,
         slice: CGImage,
-        lookBack: Int
+        lookBack: Int,
+        canvasGray: GrayImage? = nil
     ) -> Bool {
         guard slice.height > 48, canvas.height > slice.height + 40, lookBack > 80 else { return false }
         let matchW = min(canvas.width, slice.width, 260)
-        guard let cG = downscaleGray(canvas, maxWidth: matchW),
+        let cG = canvasGray.flatMap { abs($0.width - matchW) <= 8 ? $0 : nil }
+            ?? downscaleGray(canvas, maxWidth: matchW)
+        guard let cG,
               let sG = downscaleGray(slice, maxWidth: matchW),
               sG.height > 20, cG.height > 40
         else { return false }
@@ -1912,11 +1170,17 @@ public enum StitchEngine {
     }
 
     /// 新追加段与追加前画布底是否高度重复。
-    private static func appendedRegionDuplicatesTail(before: CGImage, after: CGImage) -> Bool {
+    private static func appendedRegionDuplicatesTail(
+        before: CGImage,
+        after: CGImage,
+        beforeGray: GrayImage? = nil
+    ) -> Bool {
         let added = after.height - before.height
         guard added > 24, before.height > added + 16 else { return false }
         let matchW = min(before.width, after.width, 280)
-        guard let bG = downscaleGray(before, maxWidth: matchW),
+        let bG = beforeGray.flatMap { abs($0.width - matchW) <= 8 ? $0 : nil }
+            ?? downscaleGray(before, maxWidth: matchW)
+        guard let bG,
               let aG = downscaleGray(after, maxWidth: matchW)
         else { return false }
         let scale = CGFloat(aG.height) / CGFloat(after.height)
@@ -1976,11 +1240,16 @@ public enum StitchEngine {
         canvas: CGImage,
         next: CGImage,
         chrome: Chrome,
-        take: Int
+        take: Int,
+        canvasGray: GrayImage? = nil,
+        nextGray: GrayImage? = nil
     ) -> Bool {
         let matchW = min(canvas.width, next.width, 300)
-        guard let cG = downscaleGray(canvas, maxWidth: matchW),
-              let nG = downscaleGray(next, maxWidth: matchW),
+        let cG = canvasGray.flatMap { abs($0.width - matchW) <= 8 ? $0 : nil }
+            ?? downscaleGray(canvas, maxWidth: matchW)
+        let nG = nextGray.flatMap { abs($0.width - matchW) <= 8 ? $0 : nil }
+            ?? downscaleGray(next, maxWidth: matchW)
+        guard let cG, let nG,
               cG.height > 24, nG.height > 24, take > 1
         else { return false }
         let nScale = CGFloat(nG.height) / CGFloat(next.height)
@@ -2001,11 +1270,16 @@ public enum StitchEngine {
     private static func scrollBottomsNearlyEqual(
         canvas: CGImage,
         next: CGImage,
-        chrome: Chrome
+        chrome: Chrome,
+        canvasGray: GrayImage? = nil,
+        nextGray: GrayImage? = nil
     ) -> Bool {
         let matchW = min(canvas.width, next.width, 280)
-        guard let cG = downscaleGray(canvas, maxWidth: matchW),
-              let nG = downscaleGray(next, maxWidth: matchW),
+        let nG = nextGray.flatMap { abs($0.width - matchW) <= 8 ? $0 : nil }
+            ?? downscaleGray(next, maxWidth: matchW)
+        let cG = canvasGray.flatMap { abs($0.width - matchW) <= 8 ? $0 : nil }
+            ?? nG.flatMap { downscaleGray(canvas, maxWidth: $0.width) }
+        guard let nG, let cG,
               cG.height > 40, nG.height > 40
         else { return false }
         let nScale = CGFloat(nG.height) / CGFloat(next.height)
@@ -2040,15 +1314,15 @@ public enum StitchEngine {
         // 白泡文字带常约 70–100px，灰度图上可能只有 ~20 行
         let blockMinS = max(18, min(blockMaxS - 4, Int((36 * scale).rounded())))
         let searchS = min(g.height - 4, max(blockMaxS * 2, Int((CGFloat(searchHeight) * scale).rounded())))
-        // 近邻重贴：阈值从严，避免误删独特气泡（如「好家伙」）
-        let scoreHit: Float = adjacentOnly ? (maxBlock <= 180 ? 0.91 : 0.92) : (maxBlock <= 180 ? 0.93 : 0.94)
-        let maxGapS = adjacentOnly ? max(16, Int((120 * scale).rounded())) : Int.max
+        // 近邻重贴：整泡+灰缝再贴一次时间隙可达 ~200px；阈值偏严防误伤
+        let scoreHit: Float = adjacentOnly ? (maxBlock <= 180 ? 0.88 : 0.90) : (maxBlock <= 180 ? 0.93 : 0.94)
+        let maxGapS = adjacentOnly ? max(24, Int((240 * scale).rounded())) : Int.max
 
         var cutRanges: [(lo: Int, hi: Int)] = []
         // 从底部往上找：后块（新贴）与更早同高块高度相似 → 裁掉后块
         var y = g.height - blockMinS
         var probes = 0
-        let maxProbes = adjacentOnly ? 120 : 64
+        let maxProbes = adjacentOnly ? 400 : 64
         while y - blockMinS > g.height - searchS, probes < maxProbes {
             probes += 1
             // 固定几种块高，避免每个 y 扫全范围
@@ -2259,8 +1533,7 @@ public enum StitchEngine {
     }
 
     /// 去掉接缝处「半截字 + 下方完整同行」的残影
-    /// loose：正文/水印页放宽厚度与 NCC，多清半行鬼影
-    private static func removePartialLineGhosts(_ canvas: CGImage, loose: Bool = false) -> CGImage {
+    private static func removePartialLineGhosts(_ canvas: CGImage) -> CGImage {
         // 用更高分辨率做半截行检测，过小会把字脚差异放大
         let matchW = min(canvas.width, 540)
         guard let g = downscaleGray(canvas, maxWidth: matchW), g.height > 80 else { return canvas }
@@ -2268,25 +1541,24 @@ public enum StitchEngine {
         let usableW = max(8, g.width * 11 / 12)
 
         var cutRanges: [(lo: Int, hi: Int)] = [] // full-res y ranges to delete
-        let partialMin = max(loose ? 4 : 6, Int(((loose ? 8 : 12) * scale).rounded()))
-        let partialMax = max(partialMin + 1, Int(((loose ? 36 : 30) * scale).rounded()))
-        let nccHit: Float = loose ? 0.78 : 0.85
+        let partialMin = max(6, Int((12 * scale).rounded()))
+        let partialMax = max(partialMin + 1, Int((30 * scale).rounded()))
         var y = 8
         while y + partialMax * 2 + 4 < g.height {
             let ink = 1 - rowMean(g, y: y, width: usableW)
-            if ink < (loose ? 0.035 : 0.045) {
+            if ink < 0.045 {
                 y += 2
                 continue
             }
             // 量这段墨迹厚度
             var run = 0
-            while y + run < g.height, 1 - rowMean(g, y: y + run, width: usableW) >= (loose ? 0.028 : 0.035) {
+            while y + run < g.height, 1 - rowMean(g, y: y + run, width: usableW) >= 0.035 {
                 run += 1
                 if run > partialMax + 6 { break }
             }
             if run >= partialMin, run <= partialMax {
                 // 下方小间隙后，与完整行的上半或下半比对（半截可能是字头或字脚）
-                let gapMax = max(6, Int(((loose ? 28 : 22) * scale).rounded()))
+                let gapMax = max(6, Int((22 * scale).rounded()))
                 let lineMax = max(run + 2, Int((56 * scale).rounded()))
                 var matched = false
                 for gap in 0...gapMax {
@@ -2313,7 +1585,7 @@ public enum StitchEngine {
                         if bestNCC > 0.93 { break }
                     }
                     // 结构高度相似即视为半截残影（亮度差时 SAD 会偏高）
-                    if bestNCC >= nccHit {
+                    if bestNCC >= 0.85 {
                         let lo = Int((CGFloat(y) / scale).rounded())
                         let hi = Int((CGFloat(y + run + gap) / scale).rounded())
                         if hi > lo + 2 {
@@ -2367,7 +1639,7 @@ public enum StitchEngine {
                         if score > bestNCC { bestNCC = score }
                         if bestNCC > 0.93 { break }
                     }
-                    if bestNCC >= max(nccHit, loose ? 0.82 : 0.90) {
+                    if bestNCC >= 0.90 {
                         let lo = Int((CGFloat(y2) / scale).rounded())
                         let hi = Int((CGFloat(y2 + shortRun) / scale).rounded())
                         if hi > lo + 2 {
@@ -2620,28 +1892,43 @@ public enum StitchEngine {
         let nextScrollH = next.height - chrome.top - chrome.bottom
         var candidates: [(take: Int, err: Float, source: String)] = []
 
-        if let band = estimateTakeFromCanvas(
-            canvas: canvas,
-            next: next,
-            chrome: chrome,
-            maxTake: maxTake,
-            matchMaxWidth: matchMaxWidth,
-            preferLargerTake: true
-        ) {
-            candidates.append((band.take, band.err, "canvas"))
+        // 阅读 App 截图常在状态栏下有半透明残影，匹配顶缘要更松
+        let relaxedChrome = Chrome(top: chrome.top + max(24, chrome.top / 3), bottom: chrome.bottom)
+
+        for (label, errCap, ch) in [
+            ("canvas", Float(0.14), chrome),
+            ("canvas-soft", Float(0.22), chrome),
+            ("canvas-inset", Float(0.22), relaxedChrome)
+        ] as [(String, Float, Chrome)] {
+            if let band = estimateTakeFromCanvas(
+                canvas: canvas,
+                next: next,
+                chrome: ch,
+                maxTake: maxTake,
+                matchMaxWidth: matchMaxWidth,
+                preferLargerTake: true,
+                maxError: errCap
+            ) {
+                candidates.append((band.take, band.err, label))
+            }
         }
-        // 全范围搜，不用 preferAround，以免被偏小投票锁死
-        if let band = estimateTakeByBottomBand(
-            previous: previous,
-            next: next,
-            chrome: chrome,
-            maxTake: maxTake,
-            matchMaxWidth: matchMaxWidth,
-            preferAround: nil,
-            maxError: 0.14,
-            preferLargerTake: true
-        ) {
-            candidates.append((band.take, band.err, "bottom"))
+        for (label, errCap, ch) in [
+            ("bottom", Float(0.14), chrome),
+            ("bottom-soft", Float(0.22), chrome),
+            ("bottom-inset", Float(0.22), relaxedChrome)
+        ] as [(String, Float, Chrome)] {
+            if let band = estimateTakeByBottomBand(
+                previous: previous,
+                next: next,
+                chrome: ch,
+                maxTake: maxTake,
+                matchMaxWidth: matchMaxWidth,
+                preferAround: nil,
+                maxError: errCap,
+                preferLargerTake: true
+            ) {
+                candidates.append((band.take, band.err, label))
+            }
         }
 
         if let dy = matchScrollDy(
@@ -2662,7 +1949,6 @@ public enum StitchEngine {
                 nextScrollH,
                 maxTake
             )
-            // 投票只作提示：在其邻域验证；同时保留全范围结果作对照
             if let verified = estimateTakeByBottomBand(
                 previous: previous,
                 next: next,
@@ -2670,23 +1956,244 @@ public enum StitchEngine {
                 maxTake: maxTake,
                 matchMaxWidth: matchMaxWidth,
                 preferAround: voteTake,
-                maxError: 0.14,
+                maxError: 0.22,
                 preferLargerTake: true
             ) {
                 candidates.append((verified.take, verified.err, "vote-band"))
+            } else if let verified = estimateTakeByBottomBand(
+                previous: previous,
+                next: next,
+                chrome: relaxedChrome,
+                maxTake: maxTake,
+                matchMaxWidth: matchMaxWidth,
+                preferAround: voteTake,
+                maxError: 0.22,
+                preferLargerTake: true
+            ) {
+                candidates.append((verified.take, verified.err, "vote-inset"))
             } else {
-                candidates.append((voteTake, 0.09, "vote"))
+                // 裸投票不可靠：仅当 take 足够大才纳入，避免中部假缝
+                if voteTake >= max(120, maxTake * 2 / 5) {
+                    candidates.append((voteTake, 0.11, "vote"))
+                }
             }
+        }
+
+        if let softTake = estimateTakeBySoftJoin(
+            canvas: canvas,
+            next: next,
+            chrome: chrome,
+            maxTake: maxTake,
+            matchMaxWidth: matchMaxWidth
+        ) {
+            candidates.append((softTake.take, softTake.err, "soft"))
+        }
+        if let softTake = estimateTakeBySoftJoin(
+            canvas: canvas,
+            next: next,
+            chrome: relaxedChrome,
+            maxTake: maxTake,
+            matchMaxWidth: matchMaxWidth
+        ) {
+            candidates.append((softTake.take, softTake.err, "soft-inset"))
         }
 
         guard !candidates.isEmpty else { return nil }
 
-        let minErr = candidates.map(\.err).min() ?? 1
-        // 在接近最优误差的候选里取最大 take（丢内容比轻微重复更糟）
-        let near = candidates.filter { $0.err <= minErr + 0.012 }
-        let pool = near.isEmpty ? candidates : near
-        let best = pool.max(by: { $0.take < $1.take })
-        return best.map { min(max(2, $0.take), maxTake) }
+        // 正文页小 take 常因行结构相似而 SAD/NCC「更好」，不能只围着 minErr 挑。
+        // 策略：绝对误差过关的候选里，优先较大 take；若存在明显更大且仍可接受的，用它。
+        let hardOK = candidates.filter { $0.err <= 0.12 }
+        let softOK = candidates.filter { $0.err <= 0.18 }
+        let basePool = softOK.isEmpty ? candidates : softOK
+        guard var best = basePool.max(by: { $0.take < $1.take }) else { return nil }
+        if let solid = hardOK.max(by: { $0.take < $1.take }),
+           solid.take >= best.take * 4 / 5 {
+            // 高置信大 take 优先
+            best = solid.take >= best.take ? solid : best
+        }
+        // 若最大 take 明显大于高置信小 take，且误差仍可接受，取大者
+        if let largest = softOK.max(by: { $0.take < $1.take }),
+           let tight = (hardOK.isEmpty ? softOK : hardOK).min(by: { $0.err < $1.err }),
+           largest.take >= tight.take + max(80, maxTake / 5),
+           largest.err <= 0.17 {
+            best = largest
+        }
+        var take = min(max(2, best.take), maxTake)
+        // 若「视为重叠而跳过」的 next 顶段其实不在画布里，说明 take 偏小，向上扩展
+        take = growTakeIfSkippedContentMissing(
+            canvas: canvas,
+            next: next,
+            chrome: chrome,
+            take: take,
+            maxTake: maxTake,
+            matchMaxWidth: matchMaxWidth
+        )
+        return take
+    }
+
+    /// 多探针校验：被跳过的 next 顶段是否真在画布里。高分辨率下单探针易假阳，导致「第二日…」整段丢失。
+    private static func growTakeIfSkippedContentMissing(
+        canvas: CGImage,
+        next: CGImage,
+        chrome: Chrome,
+        take: Int,
+        maxTake: Int,
+        matchMaxWidth: Int,
+        strictMissing: Bool = false
+    ) -> Int {
+        let scrollH = next.height - chrome.top - chrome.bottom
+        guard take > 1, take < scrollH - 8 else { return take }
+        let skippedH = scrollH - take
+        // 跳过不足约 8% 屏高：重叠合理
+        guard skippedH > max(24, scrollH / 12) else { return take }
+
+        guard let body = crop(next, x: 0, y: chrome.top, width: next.width, height: scrollH)
+        else { return take }
+
+        let matchW = min(canvas.width, max(160, matchMaxWidth * 2))
+        guard let cG = downscaleGray(canvas, maxWidth: matchW) else { return take }
+        let cSig = rowProfiles(cG, y0: 0, y1: cG.height, ignoreRightBins: 1)
+
+        // 带宽随分辨率缩放（在全分辨率像素上取，再随灰度图缩小）
+        let band = min(48, max(20, skippedH / 8))
+        // 在跳过区内取 3 个探针：避开最顶残影，覆盖中上/中/中下
+        let margins = max(band, skippedH / 10)
+        var probeYs: [Int] = []
+        if skippedH > band + margins * 2 {
+            probeYs = [
+                margins,
+                max(margins, (skippedH - band) / 2),
+                max(margins, skippedH - band - margins / 2)
+            ]
+        } else {
+            probeYs = [max(0, skippedH - band - 4)]
+        }
+        probeYs = Array(Set(probeYs)).sorted()
+
+        func probeScore(at bandY: Int) -> Float {
+            guard bandY >= 0, bandY + band <= body.height,
+                  let probe = crop(body, x: 0, y: bandY, width: body.width, height: band),
+                  let pG = downscaleGray(probe, maxWidth: matchW)
+            else { return -1 }
+            let pSig = rowProfiles(pG, y0: 0, y1: pG.height, ignoreRightBins: 1)
+            let rows = min(pSig.rowCount, max(10, pSig.rowCount))
+            guard rows >= 8, cSig.rowCount > rows else { return -1 }
+            // 重叠应在画布偏下部；搜底 60% 降低与文首假配
+            let searchLo = max(0, cSig.rowCount * 2 / 5)
+            let searchHi = cSig.rowCount - rows
+            guard searchLo <= searchHi else { return -1 }
+            var best: Float = -1
+            for y in stride(from: searchLo, through: searchHi, by: 2) {
+                let score = profileNCC(
+                    prev: cSig, prevStart: y,
+                    next: pSig, nextStart: 0,
+                    rows: rows
+                )
+                if score > best { best = score }
+                if best >= 0.94 { break }
+            }
+            return best
+        }
+
+        let scores = probeYs.map { probeScore(at: $0) }.filter { $0 >= 0 }
+        guard !scores.isEmpty else { return take }
+
+        // 多数探针高置信才认「已在画布」；正文页 NCC 假阳很常见
+        // 照片纹理（天空）更易假阳，strict 时抬高门槛
+        let hit = scores.filter { $0 >= (strictMissing ? 0.93 : 0.90) }.count
+        let strong = scores.filter { $0 >= (strictMissing ? 0.96 : 0.93) }.count
+        let avg = scores.reduce(0, +) / Float(scores.count)
+        let covered: Bool
+        if strictMissing {
+            covered = strong >= 2 && hit >= scores.count && avg >= 0.94
+        } else {
+            covered = strong >= 1 && hit >= (scores.count + 1) / 2 && avg >= 0.88
+        }
+        if covered { return take }
+
+        // 缺失：提到「重叠约 12%～18%」对应的 take；按屏高比例，避免绝对像素阈值在高分屏失效
+        let target = min(
+            maxTake,
+            max(
+                take + max(scrollH / 8, skippedH * 2 / 3),
+                Int(CGFloat(scrollH) * 0.86)
+            )
+        )
+
+        // 逐步加大，直到多探针重新判定「已覆盖」或到 target
+        var grown = take
+        let step = max(scrollH / 40, 24)
+        while grown + step <= maxTake {
+            grown += step
+            let newSkipped = scrollH - grown
+            if newSkipped <= band + scrollH / 20 {
+                return min(maxTake, max(grown, target))
+            }
+            let ys: [Int] = {
+                let m = max(band, newSkipped / 10)
+                if newSkipped > band + m * 2 {
+                    return Array(Set([
+                        m,
+                        max(m, (newSkipped - band) / 2),
+                        max(m, newSkipped - band - m / 2)
+                    ])).sorted()
+                }
+                return [max(0, newSkipped - band - 4)]
+            }()
+            let sc = ys.map { probeScore(at: $0) }.filter { $0 >= 0 }
+            let h = sc.filter { $0 >= 0.90 }.count
+            let s = sc.filter { $0 >= 0.93 }.count
+            let a = sc.isEmpty ? Float(0) : sc.reduce(0, +) / Float(sc.count)
+            if s >= 1, h >= (sc.count + 1) / 2, a >= 0.88 {
+                return min(maxTake, max(grown, target))
+            }
+            if grown >= target { break }
+        }
+        return min(maxTake, max(grown, target))
+    }
+
+    /// 把 softJoin 的重叠位置换算成 take，作为截图候选
+    private static func estimateTakeBySoftJoin(
+        canvas: CGImage,
+        next: CGImage,
+        chrome: Chrome,
+        maxTake: Int,
+        matchMaxWidth: Int
+    ) -> (take: Int, err: Float)? {
+        let scrollH = next.height - chrome.top - chrome.bottom
+        guard scrollH > 32,
+              let body = crop(next, x: 0, y: chrome.top, width: next.width, height: scrollH)
+        else { return nil }
+        guard let cG = downscaleGray(canvas, maxWidth: matchMaxWidth),
+              let bG = downscaleGray(body, maxWidth: matchMaxWidth)
+        else { return nil }
+        let cSig = rowProfiles(cG, y0: 0, y1: cG.height, ignoreRightBins: 1)
+        let bSig = rowProfiles(bG, y0: 0, y1: bG.height, ignoreRightBins: 1)
+        let win = max(10, min(36, cSig.rowCount / 18))
+        guard cSig.rowCount > win, bSig.rowCount > win * 2 else { return nil }
+
+        let templStart = cSig.rowCount - win
+        let maxSearch = max(0, bSig.rowCount - win)
+        var bestScore: Float = -1
+        var bestY = 0
+        for y in 0...maxSearch {
+            let score = profileNCC(
+                prev: cSig, prevStart: templStart,
+                next: bSig, nextStart: y,
+                rows: win
+            )
+            if score > bestScore {
+                bestScore = score
+                bestY = y
+            }
+        }
+        guard bestScore >= 0.52 else { return nil }
+        let overlapSmall = bestY + win
+        let scale = CGFloat(body.height) / CGFloat(bG.height)
+        let overlap = Int((CGFloat(overlapSmall) * scale).rounded())
+        let take = body.height - overlap
+        guard take > 2, take <= maxTake else { return nil }
+        return (take, max(0.02, 1 - bestScore))
     }
 
     /// 误差接近时的 take 选择：截图偏大位移，录屏偏小位移防重复。
@@ -2694,9 +2201,12 @@ public enum StitchEngine {
         _ candidates: [(take: Int, err: Float)],
         preferLargerTake: Bool
     ) -> (take: Int, err: Float)? {
-        guard !candidates.isEmpty else { return nil }
-        return candidates.min(by: {
-            if abs($0.err - $1.err) > 0.004 { return $0.err < $1.err }
+        guard let minErr = candidates.map(\.err).min() else { return nil }
+        // 只在接近全局最优的候选里做大小偏好，避免周期纹理选到远端假峰
+        let near = candidates.filter { $0.err <= minErr + 0.004 }
+        let pool = near.isEmpty ? candidates : near
+        return pool.min(by: {
+            if abs($0.err - $1.err) > 0.002 { return $0.err < $1.err }
             if preferLargerTake { return $0.take > $1.take }
             return $0.take < $1.take
         })
@@ -2710,15 +2220,19 @@ public enum StitchEngine {
         maxTake: Int,
         matchMaxWidth: Int,
         preferLargerTake: Bool = false,
-        maxError: Float = 0.085
+        maxError: Float = 0.085,
+        canvasGray: GrayImage? = nil,
+        nextGray: GrayImage? = nil
     ) -> (take: Int, err: Float)? {
         let nextScrollH = next.height - chrome.top - chrome.bottom
         guard canvas.height > 40, nextScrollH > 40, maxTake > 1 else { return nil }
 
         let matchW = min(canvas.width, next.width, max(160, matchMaxWidth * 2))
-        guard let cG = downscaleGray(canvas, maxWidth: matchW),
-              let nG = downscaleGray(next, maxWidth: matchW)
-        else { return nil }
+        let cG = canvasGray.flatMap { $0.width == matchW || abs($0.width - matchW) <= 8 ? $0 : nil }
+            ?? downscaleGray(canvas, maxWidth: matchW)
+        let nG = nextGray.flatMap { $0.width == matchW || abs($0.width - matchW) <= 8 ? $0 : nil }
+            ?? downscaleGray(next, maxWidth: matchW)
+        guard let cG, let nG else { return nil }
 
         let nScale = CGFloat(nG.height) / CGFloat(next.height)
         let nTop = Int((CGFloat(chrome.top) * nScale).rounded())
@@ -2796,67 +2310,6 @@ public enum StitchEngine {
         return (min(max(0, take), min(maxTake, nextScrollH)), best.err)
     }
 
-    /// 录屏聊天：把 take 切线吸到气泡之间的灰缝，避免切在泡内造成间距被压扁。
-    /// preferGrow=true 时只允许增大 take（补全截断图/泡）；否则可小幅双向对齐灰缝。
-    private static func snapTakeToChatGutter(
-        next: CGImage,
-        chrome: Chrome,
-        take: Int,
-        maxDelta: Int,
-        preferGrow: Bool
-    ) -> Int {
-        let scrollH = next.height - chrome.top - chrome.bottom
-        guard take > 4, take < scrollH, maxDelta > 0 else { return take }
-        let matchW = min(next.width, 420)
-        guard let g = downscaleGray(next, maxWidth: matchW) else { return take }
-        let scale = CGFloat(g.height) / CGFloat(next.height)
-        let topS = Int((CGFloat(chrome.top) * scale).rounded())
-        let botS = Int((CGFloat(chrome.bottom) * scale).rounded())
-        let scrollS = g.height - topS - botS
-        let takeS = Int((CGFloat(take) * scale).rounded())
-        let cutY = topS + scrollS - takeS
-        guard cutY > topS + 2, cutY < g.height - botS - 2 else { return take }
-
-        let usableW = max(8, g.width * 11 / 12)
-        // 已在灰缝上：保持
-        if rowIsChatBackground(g, y: cutY, width: usableW) { return take }
-
-        // 切在泡内时加大搜索，尽量落到灰缝，避免半泡残留
-        let onBubble = rowIsSolidBubblePad(g, y: cutY, width: usableW)
-        let deltaS = max(2, Int((CGFloat(onBubble ? max(maxDelta, 120) : maxDelta) * scale).rounded()))
-        let yLo = max(topS + 1, cutY - deltaS)
-        let yHi = preferGrow ? cutY : min(g.height - botS - 1, cutY + deltaS)
-
-        var bestY: Int?
-        var bestDist = Int.max
-        // 灰缝至少与邻行之一连续，避开泡内反光噪点
-        for y in yLo...max(yLo, yHi) {
-            guard rowIsChatBackground(g, y: y, width: usableW) else { continue }
-            let neighOK = rowIsChatBackground(g, y: max(topS, y - 1), width: usableW)
-                || rowIsChatBackground(g, y: min(g.height - 1, y + 1), width: usableW)
-            guard neighOK else { continue }
-            let dist = abs(y - cutY)
-            // 同等距离：preferGrow 时偏上（更大 take）；否则偏更近
-            if dist < bestDist || (dist == bestDist && preferGrow && y < (bestY ?? y)) {
-                bestDist = dist
-                bestY = y
-            }
-        }
-        guard let bestY else {
-            // 找不到灰缝时退回「更亮行」启发式（正文页）
-            return snapTakeToWhitespace(
-                next: next,
-                chrome: chrome,
-                take: take,
-                maxDelta: maxDelta,
-                allowShrink: !preferGrow
-            )
-        }
-        let newTakeS = topS + scrollS - bestY
-        let newTake = Int((CGFloat(newTakeS) / scale).rounded())
-        return min(max(2, newTake), scrollH)
-    }
-
     /// 切割线落在笔画上时，吸附到附近更白的行
     private static func snapTakeToWhitespace(
         next: CGImage,
@@ -2864,12 +2317,14 @@ public enum StitchEngine {
         take: Int,
         maxDelta: Int,
         allowShrink: Bool = true,
-        preferGrowOnInk: Bool = false
+        nextGray: GrayImage? = nil
     ) -> Int {
         let scrollH = next.height - chrome.top - chrome.bottom
         guard take > 4, take < scrollH, maxDelta > 0 else { return take }
         let matchW = min(next.width, 420)
-        guard let g = downscaleGray(next, maxWidth: matchW) else { return take }
+        let g = nextGray.flatMap { abs($0.width - matchW) <= 8 ? $0 : nil }
+            ?? downscaleGray(next, maxWidth: matchW)
+        guard let g else { return take }
         let scale = CGFloat(g.height) / CGFloat(next.height)
         let topS = Int((CGFloat(chrome.top) * scale).rounded())
         let botS = Int((CGFloat(chrome.bottom) * scale).rounded())
@@ -2883,29 +2338,23 @@ public enum StitchEngine {
         // 朋友圈水印会把「白底」拉到 ~0.88，阈值不能按纯白来
         if white0 > 0.88 { return take }
 
-        let onInk = preferGrowOnInk && (1 - white0) >= 0.04
-        let deltaS = max(2, Int((CGFloat(onInk ? max(maxDelta, 80) : maxDelta) * scale).rounded()))
+        let deltaS = max(2, Int((CGFloat(maxDelta) * scale).rounded()))
         var bestY = cutY
         var bestWhite = white0
-        // 切在笔画上时优先上移切口（增大 take）把整行收进片内
-        let yLo = max(topS + 1, cutY - deltaS)
-        let yHi = (allowShrink && !onInk)
-            ? min(g.height - botS - 1, cutY + deltaS)
-            : cutY
+        let yLo = allowShrink ? max(topS + 1, cutY - deltaS) : max(topS + 1, cutY - deltaS)
+        let yHi = allowShrink ? min(g.height - botS - 1, cutY + deltaS) : cutY
         for y in yLo...max(yLo, yHi) {
             let white = rowMean(g, y: y, width: usableW)
             let neigh = (rowMean(g, y: max(topS, y - 1), width: usableW)
                 + rowMean(g, y: min(g.height - 1, y + 1), width: usableW)) / 2
             // 真正的行缝：本行和邻行都相对更白
             let gapWhite = min(white, neigh)
-            if gapWhite > bestWhite + 0.02 {
+            if gapWhite > bestWhite + 0.025 {
                 bestWhite = gapWhite
                 bestY = y
             }
         }
-        let whiteNeed: Float = onInk ? 0.82 : 0.84
-        let improveNeed: Float = onInk ? 0.025 : 0.035
-        guard bestWhite > whiteNeed, bestWhite > white0 + improveNeed else { return take }
+        guard bestWhite > 0.84, bestWhite > white0 + 0.035 else { return take }
         // bestY 上移 → take 变大；下移 → take 变小（录屏禁用缩小，避免切气泡底）
         if !allowShrink, bestY > cutY { return take }
         let newTakeS = topS + scrollS - bestY
@@ -2915,58 +2364,35 @@ public enum StitchEngine {
 
     /// 仅当画布底是「半截字」（底部墨迹带明显短于一行）时，回退到上一空白缝。
     /// 完整一行收尾不裁，避免把正常段尾吃掉。
-    private static func trimTrailingPartialLine(
-        _ canvas: CGImage,
-        maxLook: Int,
-        maxInkRun: Int = 40,
-        watermarkTolerant: Bool = false
-    ) -> CGImage? {
+    private static func trimTrailingPartialLine(_ canvas: CGImage, maxLook: Int) -> CGImage? {
         guard canvas.height > maxLook + 8, maxLook > 8 else { return nil }
-        let matchW = min(canvas.width, watermarkTolerant ? 480 : 420)
+        let matchW = min(canvas.width, 420)
         guard let g = downscaleGray(canvas, maxWidth: matchW) else { return nil }
         let scale = CGFloat(g.height) / CGFloat(canvas.height)
         let lookS = max(8, Int((CGFloat(maxLook) * scale).rounded()))
-        let x0 = watermarkTolerant ? max(0, g.width / 9) : 0
-        let x1 = watermarkTolerant ? min(g.width, g.width * 7 / 8) : min(g.width, max(8, g.width * 11 / 12))
+        let usableW = max(8, g.width * 11 / 12)
         let bottom = g.height - 1
-        let bottomInkStop: Float = watermarkTolerant ? 0.028 : 0.04
-        if 1 - rowMeanRange(g, y: bottom, x0: x0, x1: x1) < bottomInkStop { return nil }
+        if rowMean(g, y: bottom, width: usableW) > 0.88 { return nil }
 
-        let inkStop: Float = watermarkTolerant ? 0.032 : 0.04
+        // 从底往上量连续墨迹厚度
         var inkRun = 0
         while inkRun < lookS {
             let y = bottom - inkRun
             if y < 0 { break }
-            if 1 - rowMeanRange(g, y: y, x0: x0, x1: x1) < inkStop { break }
+            if 1 - rowMean(g, y: y, width: usableW) < 0.04 { break }
             inkRun += 1
         }
+        // 半截字大约 4～40px（1080 宽正文含字脚残段）；完整一行通常更厚
         let inkRunFull = Int((CGFloat(inkRun) / scale).rounded())
-        var tipCut = false
-        if inkRunFull > maxInkRun, inkRunFull <= maxInkRun + 28, inkRun >= 8 {
-            let tipRows = max(2, inkRun / 5)
-            let mid0 = inkRun / 3
-            let mid1 = min(inkRun - 1, (inkRun * 2) / 3)
-            var tipInk: Float = 0
-            var midInk: Float = 0
-            for i in 0..<tipRows {
-                tipInk += 1 - rowMeanRange(g, y: bottom - i, x0: x0, x1: x1)
-            }
-            let midCount = max(1, mid1 - mid0 + 1)
-            for i in mid0...mid1 {
-                midInk += 1 - rowMeanRange(g, y: bottom - i, x0: x0, x1: x1)
-            }
-            tipInk /= Float(tipRows)
-            midInk /= Float(midCount)
-            tipCut = midInk >= 0.08 && tipInk < midInk * 0.55
-        }
-        guard inkRunFull >= 4, inkRunFull <= maxInkRun || tipCut else { return nil }
+        guard inkRunFull >= 4, inkRunFull <= 40 else { return nil }
 
+        // 聊天气泡底是大面积纯色，横向方差极低；误当半截字会切平气泡下缘
         if inkRun >= 3 {
             var varSum: Float = 0
             let sampleRows = min(inkRun, max(3, inkRun / 2))
             for i in 0..<sampleRows {
                 let y = bottom - i
-                varSum += rowVarianceRange(g, y: y, x0: x0, x1: x1)
+                varSum += rowVariance(g, y: y, width: usableW)
             }
             if varSum / Float(sampleRows) < 0.0025 { return nil }
         }
@@ -2974,19 +2400,9 @@ public enum StitchEngine {
         var gapY: Int?
         let lo = max(0, g.height - lookS)
         for y in stride(from: bottom - inkRun, through: lo, by: -1) {
-            let ink = 1 - rowMeanRange(g, y: y, x0: x0, x1: x1)
-            let neigh = y > 0 ? (1 - rowMeanRange(g, y: y - 1, x0: x0, x1: x1)) : ink
-            if watermarkTolerant {
-                if ink < 0.03, neigh < 0.04 {
-                    gapY = y
-                    break
-                }
-                let above = y > 1 ? (1 - rowMeanRange(g, y: y - 2, x0: x0, x1: x1)) : ink
-                if ink < 0.05, above >= 0.055, ink <= above * 0.55 {
-                    gapY = y
-                    break
-                }
-            } else if ink < 0.04, neigh < 0.05 {
+            let white = rowMean(g, y: y, width: usableW)
+            let neigh = y > 0 ? rowMean(g, y: y - 1, width: usableW) : white
+            if white > 0.86, neigh > 0.84 {
                 gapY = y
                 break
             }
@@ -3001,11 +2417,14 @@ public enum StitchEngine {
     private static func trimOverlappingHead(
         canvas: CGImage,
         slice: CGImage,
-        maxTrim: Int
+        maxTrim: Int,
+        canvasGray: GrayImage? = nil
     ) -> CGImage? {
         guard canvas.height > 16, slice.height > 16, maxTrim > 4 else { return slice }
         let matchW = min(canvas.width, slice.width, 360)
-        guard let cG = downscaleGray(canvas, maxWidth: matchW),
+        let cG = canvasGray.flatMap { abs($0.width - matchW) <= 8 ? $0 : nil }
+            ?? downscaleGray(canvas, maxWidth: matchW)
+        guard let cG,
               let sG = downscaleGray(slice, maxWidth: matchW)
         else { return slice }
 
@@ -3066,17 +2485,23 @@ public enum StitchEngine {
         maxTake: Int,
         matchMaxWidth: Int,
         preferAround: Int? = nil,
+        /// 全分辨率邻域半径；nil 时沿用旧公式（截图偏大 / 录屏 maxTakeS/8）
+        aroundRadius: Int? = nil,
         maxError: Float = 0.085,
-        preferLargerTake: Bool = false
+        preferLargerTake: Bool = false,
+        previousGray: GrayImage? = nil,
+        nextGray: GrayImage? = nil
     ) -> (take: Int, err: Float)? {
         let scrollH = previous.height - chrome.top - chrome.bottom
         let nextScrollH = next.height - chrome.top - chrome.bottom
         guard scrollH > 40, nextScrollH > 40, maxTake > 1 else { return nil }
 
         let matchW = min(previous.width, next.width, max(160, matchMaxWidth * 2))
-        guard let pG = downscaleGray(previous, maxWidth: matchW),
-              let nG = downscaleGray(next, maxWidth: matchW)
-        else { return nil }
+        let pG = previousGray.flatMap { abs($0.width - matchW) <= 8 ? $0 : nil }
+            ?? downscaleGray(previous, maxWidth: matchW)
+        let nG = nextGray.flatMap { abs($0.width - matchW) <= 8 ? $0 : nil }
+            ?? downscaleGray(next, maxWidth: matchW)
+        guard let pG, let nG else { return nil }
 
         let pScale = CGFloat(pG.height) / CGFloat(previous.height)
         let nScale = CGFloat(nG.height) / CGFloat(next.height)
@@ -3105,15 +2530,19 @@ public enum StitchEngine {
             width: usableW
         ) else { return nil }
 
-        // 若有投票提示，先在其邻域搜；否则全范围
+        // 若有投票提示，先在其邻域搜；否则全范围（粗步长再精修）
         let centerS = preferAround.map { Int((CGFloat($0) * nScale).rounded()) }
         let searchLo: Int
         let searchHi: Int
         if let c = centerS {
-            // 截图投票位移可能偏差较大，邻域放宽以免精修跑飞
-            let radius = preferLargerTake
-                ? max(36, maxTakeS / 4)
-                : max(24, maxTakeS / 8)
+            let radius: Int
+            if let aroundRadius {
+                radius = max(24, Int((CGFloat(aroundRadius) * nScale).rounded()))
+            } else if preferLargerTake {
+                radius = max(36, maxTakeS / 4)
+            } else {
+                radius = max(24, maxTakeS / 8)
+            }
             searchLo = max(0, c - radius)
             searchHi = min(maxTakeS, c + radius)
         } else {
@@ -3157,10 +2586,8 @@ public enum StitchEngine {
         if candidates.isEmpty {
             candidates = samples.filter { $0.err <= goodLimit }
         }
-        guard var best = candidates.min(by: {
-            if $0.take != $1.take { return $0.take < $1.take }
-            return $0.err < $1.err
-        }) else { return nil }
+        guard var best = pickTakeCandidate(candidates, preferLargerTake: preferLargerTake)
+        else { return nil }
 
         // 邻域精修
         let refineLo = max(searchLo, best.take - 3)
@@ -3175,9 +2602,9 @@ public enum StitchEngine {
                     rows: band,
                     width: usableW
                 )
-                if err < best.err - 1e-6 || (abs(err - best.err) <= 1e-6 && t < best.take) {
-                    best = (t, err)
-                }
+                let better = err < best.err - 1e-6
+                    || (abs(err - best.err) <= 1e-6 && (preferLargerTake ? t > best.take : t < best.take))
+                if better { best = (t, err) }
             }
         }
 
@@ -3290,60 +2717,191 @@ public enum StitchEngine {
         options: StitchOptions,
         progress: (@Sendable (Double) -> Void)?
     ) throws -> StitchResult {
-        // 截图：先按滚动匹配分组，组内增量拼，组间断链
-        let matchW = min(frames[0].width, options.matchMaxWidth)
-        var sigs: [RowProfile] = []
-        for frame in frames {
-            guard let g = downscaleGray(frame, maxWidth: matchW) else { throw StitchError.invalidImage }
-            let scale = CGFloat(g.height) / CGFloat(frame.height)
-            let topS = Int((CGFloat(chrome.top) * scale).rounded())
-            let botS = Int((CGFloat(chrome.bottom) * scale).rounded())
-            sigs.append(rowProfiles(g, y0: topS, y1: g.height - botS))
-        }
-
-        var segments: [[CGImage]] = [[frames[0]]]
-        for i in 1..<frames.count {
-            progress?(0.15 + 0.7 * Double(i) / Double(frames.count))
-            if let dy = matchScrollDy(prev: sigs[i - 1], next: sigs[i], maxRatio: options.maxOverlapRatio),
-               dy > 2 {
-                // 分数已在 match 内阈值；截图再用 breakThreshold 近似：能匹配即连
-                segments[segments.count - 1].append(frames[i])
-            } else {
-                segments.append([frames[i]])
-            }
-        }
-
-        progress?(0.9)
-        var segmentImages: [CGImage] = []
-        for seg in segments {
-            if seg.count == 1 {
-                segmentImages.append(seg[0])
-            } else {
-                segmentImages.append(
-                    try stitchScrollContent(seg, chrome: chrome, options: options, forceJoin: true, progress: nil)
-                )
-            }
-        }
-
-        let combined: CGImage
-        if segmentImages.count == 1 {
-            combined = segmentImages[0]
-        } else {
-            combined = try stackVertically(segmentImages, gap: 24)
-        }
+        // 先按滚动重叠自动重排，再整段拼接（避免相册多选乱序）
+        progress?(0.14)
+        let ordered = orderScreenshotFrames(frames, chrome: chrome, options: options)
+        progress?(0.18)
+        let combined = try stitchScrollContent(
+            ordered,
+            chrome: chrome,
+            options: options,
+            forceJoin: true,
+            progress: progress
+        )
         progress?(1.0)
-
         return StitchResult(
             image: combined,
-            segments: segmentImages,
+            segments: [combined],
             meta: StitchMeta(
                 inputCount: frames.count,
-                segmentCount: segmentImages.count,
+                segmentCount: 1,
                 outputWidth: combined.width,
                 outputHeight: combined.height,
                 fromVideo: false
             )
         )
+    }
+
+    /// 按「上帧底 ↔ 下帧顶」重叠把截图排成自上而下的阅读顺序；置信不足则保持原序。
+    private static func orderScreenshotFrames(
+        _ frames: [CGImage],
+        chrome: Chrome,
+        options: StitchOptions
+    ) -> [CGImage] {
+        let n = frames.count
+        guard n >= 2 else { return frames }
+
+        let matchW = min(frames[0].width, options.matchMaxWidth)
+        var sigs: [RowProfile] = []
+        sigs.reserveCapacity(n)
+        for frame in frames {
+            guard let g = downscaleGray(frame, maxWidth: matchW) else { return frames }
+            let scale = CGFloat(g.height) / CGFloat(frame.height)
+            let topS = Int((CGFloat(chrome.top) * scale).rounded())
+            let botS = Int((CGFloat(chrome.bottom) * scale).rounded())
+            sigs.append(rowProfiles(g, y0: topS, y1: g.height - botS, ignoreRightBins: 1))
+        }
+
+        // weight[i][j]：i 在上、j 在下的边权；无可靠重叠为 0
+        var weight = [[Float]](repeating: [Float](repeating: 0, count: n), count: n)
+        var edgeCount = 0
+        for i in 0..<n {
+            for j in 0..<n where i != j {
+                if let link = matchScrollLink(
+                    prev: sigs[i],
+                    next: sigs[j],
+                    maxRatio: options.maxOverlapRatio,
+                    minScore: 0.55,
+                    includeBottomAnchors: true
+                ), link.dy > 2 {
+                    weight[i][j] = link.score
+                    edgeCount += 1
+                }
+            }
+        }
+        guard edgeCount >= n - 1 else { return frames }
+
+        let originalPath = Array(0..<n)
+        let originalScore = pathScore(originalPath, weight: weight)
+
+        let bestPath: [Int]
+        if n <= 8 {
+            bestPath = bestHamiltonPathDP(n: n, weight: weight) ?? originalPath
+        } else {
+            bestPath = bestHamiltonPathGreedy(n: n, weight: weight) ?? originalPath
+        }
+
+        let bestScore = pathScore(bestPath, weight: weight)
+        let bestEdges = validEdgeCount(bestPath, weight: weight)
+        // 不优于原序，或路径上有效边不够，避免乱排
+        guard bestEdges >= n - 1, bestScore > originalScore + 0.05 else { return frames }
+
+        return bestPath.map { frames[$0] }
+    }
+
+    private static func pathScore(_ path: [Int], weight: [[Float]]) -> Float {
+        guard path.count >= 2 else { return 0 }
+        var sum: Float = 0
+        for k in 0..<(path.count - 1) {
+            sum += weight[path[k]][path[k + 1]]
+        }
+        return sum
+    }
+
+    private static func validEdgeCount(_ path: [Int], weight: [[Float]]) -> Int {
+        guard path.count >= 2 else { return 0 }
+        var c = 0
+        for k in 0..<(path.count - 1) {
+            if weight[path[k]][path[k + 1]] > 0 { c += 1 }
+        }
+        return c
+    }
+
+    /// 最大权 Hamilton 路径（恰好访问每个节点一次），N≤8
+    private static func bestHamiltonPathDP(n: Int, weight: [[Float]]) -> [Int]? {
+        let full = 1 << n
+        // dp[mask][end] = 最佳分数；prevNode[mask][end] = 前驱
+        var dp = [[Float]](repeating: [Float](repeating: -Float.greatestFiniteMagnitude, count: n), count: full)
+        var prevNode = [[Int]](repeating: [Int](repeating: -1, count: n), count: full)
+        for i in 0..<n {
+            dp[1 << i][i] = 0
+        }
+        for mask in 0..<full {
+            for end in 0..<n where (mask & (1 << end)) != 0 {
+                let cur = dp[mask][end]
+                guard cur > -Float.greatestFiniteMagnitude / 2 else { continue }
+                for nxt in 0..<n where (mask & (1 << nxt)) == 0 {
+                    let w = weight[end][nxt]
+                    let cand = cur + w
+                    let nmask = mask | (1 << nxt)
+                    if cand > dp[nmask][nxt] {
+                        dp[nmask][nxt] = cand
+                        prevNode[nmask][nxt] = end
+                    }
+                }
+            }
+        }
+        let all = full - 1
+        var bestEnd = 0
+        var bestVal = dp[all][0]
+        for end in 1..<n where dp[all][end] > bestVal {
+            bestVal = dp[all][end]
+            bestEnd = end
+        }
+        guard bestVal > -Float.greatestFiniteMagnitude / 2 else { return nil }
+
+        var pathRev: [Int] = []
+        var mask = all
+        var cur = bestEnd
+        while cur >= 0 {
+            pathRev.append(cur)
+            let p = prevNode[mask][cur]
+            if p < 0 { break }
+            mask ^= (1 << cur)
+            cur = p
+        }
+        return pathRev.reversed()
+    }
+
+    /// N>8：从入边最弱的若干起点贪心延长
+    private static func bestHamiltonPathGreedy(n: Int, weight: [[Float]]) -> [Int]? {
+        var inSum = [Float](repeating: 0, count: n)
+        for i in 0..<n {
+            for j in 0..<n where i != j {
+                inSum[j] += weight[i][j]
+            }
+        }
+        let starts = (0..<n).sorted { inSum[$0] < inSum[$1] }.prefix(min(6, n))
+        var bestPath: [Int]?
+        var bestScore: Float = -Float.greatestFiniteMagnitude
+        for start in starts {
+            var used = [Bool](repeating: false, count: n)
+            var path = [start]
+            used[start] = true
+            while path.count < n {
+                let last = path[path.count - 1]
+                var pick = -1
+                var pickW: Float = -1
+                for j in 0..<n where !used[j] {
+                    let w = weight[last][j]
+                    if w > pickW {
+                        pickW = w
+                        pick = j
+                    }
+                }
+                if pick < 0 { break }
+                // 无正权边时仍接上，保证路径完整；分数会偏低并触发回退
+                used[pick] = true
+                path.append(pick)
+            }
+            guard path.count == n else { continue }
+            let score = pathScore(path, weight: weight)
+            if score > bestScore {
+                bestScore = score
+                bestPath = path
+            }
+        }
+        return bestPath
     }
 
     // MARK: - Gray / row signatures
@@ -3369,9 +2927,17 @@ public enum StitchEngine {
         ctx.interpolationQuality = .low
         ctx.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
         guard let data = ctx.data else { return nil }
-        let ptr = data.bindMemory(to: UInt8.self, capacity: w * h)
-        var pixels = [Float](repeating: 0, count: w * h)
-        for i in 0..<(w * h) { pixels[i] = Float(ptr[i]) / 255 }
+        let count = w * h
+        let ptr = data.bindMemory(to: UInt8.self, capacity: count)
+        var pixels = [Float](repeating: 0, count: count)
+        // UInt8→Float /255：vDSP 比逐像素循环快一个数量级
+        pixels.withUnsafeMutableBufferPointer { out in
+            vDSP_vfltu8(ptr, 1, out.baseAddress!, 1, vDSP_Length(count))
+        }
+        var scale: Float = 1.0 / 255.0
+        pixels.withUnsafeMutableBufferPointer { out in
+            vDSP_vsmul(out.baseAddress!, 1, &scale, out.baseAddress!, 1, vDSP_Length(count))
+        }
         return GrayImage(width: w, height: h, pixels: pixels)
     }
 
@@ -3426,18 +2992,29 @@ public enum StitchEngine {
         next: CGImage,
         chrome: Chrome,
         roughTake: Int,
-        preferLargerTake: Bool = false
+        preferLargerTake: Bool = false,
+        previousGray: GrayImage? = nil,
+        nextGray: GrayImage? = nil
     ) -> Int {
         let scrollH = previous.height - chrome.top - chrome.bottom
         let nextScrollH = next.height - chrome.top - chrome.bottom
         guard roughTake > 4, scrollH > 16, nextScrollH > 16 else { return roughTake }
 
         let band = min(24, max(12, scrollH / 50))
-        // 帧已是 720 宽时不再降采样，避免精修再引入取整误差
-        let matchW = min(previous.width, next.width)
-        guard let pG = downscaleGray(previous, maxWidth: matchW),
-              let nG = downscaleGray(next, maxWidth: matchW)
-        else { return roughTake }
+        // 优先复用调用方缓存灰度（录屏可用 bandMatchW）；否则全宽精修
+        let pG: GrayImage
+        let nG: GrayImage
+        if let pg = previousGray, let ng = nextGray, abs(pg.width - ng.width) <= 8 {
+            pG = pg
+            nG = ng
+        } else {
+            let matchW = min(previous.width, next.width)
+            guard let a = downscaleGray(previous, maxWidth: matchW),
+                  let b = downscaleGray(next, maxWidth: matchW)
+            else { return roughTake }
+            pG = a
+            nG = b
+        }
 
         let nScale = CGFloat(nG.height) / CGFloat(next.height)
         let bandS = max(8, Int((CGFloat(band) * nScale).rounded()))

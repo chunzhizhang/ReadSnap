@@ -1,3 +1,4 @@
+import Accelerate
 import AVFoundation
 import CoreGraphics
 import Foundation
@@ -132,9 +133,16 @@ public enum VideoFrameExtractor {
         ) else { return nil }
         ctx.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
         guard let data = ctx.data else { return nil }
-        let ptr = data.bindMemory(to: UInt8.self, capacity: w * h)
-        var out = [Float](repeating: 0, count: w * h)
-        for i in 0..<(w * h) { out[i] = Float(ptr[i]) / 255 }
+        let count = w * h
+        let ptr = data.bindMemory(to: UInt8.self, capacity: count)
+        var out = [Float](repeating: 0, count: count)
+        out.withUnsafeMutableBufferPointer { buf in
+            vDSP_vfltu8(ptr, 1, buf.baseAddress!, 1, vDSP_Length(count))
+        }
+        var scale: Float = 1.0 / 255.0
+        out.withUnsafeMutableBufferPointer { buf in
+            vDSP_vsmul(buf.baseAddress!, 1, &scale, buf.baseAddress!, 1, vDSP_Length(count))
+        }
         return out
     }
 
