@@ -3,7 +3,7 @@ import SwiftData
 import UIKit
 import ReadSnapShareSupport
 
-/// 主 App 消费 Share Extension 暂存队列：OCR + 写入 SwiftData。
+/// 主 App 消费 Share Extension 暂存队列：写入 SwiftData（图片默认不 OCR，按需在详情页提取）。
 @MainActor
 public enum ShareInboxProcessor {
     /// - Returns: 是否因免费版条数上限被拦住（剩余条目已 requeue）
@@ -84,21 +84,16 @@ public enum ShareInboxProcessor {
                 throw ProcessorError.missingImage
             }
 
-            var ocrText = ""
-            if let image = UIImage(contentsOfFile: fileURL.path) {
-                // recognize 内部已 cleanOCRText；再兜底一次保证入库干净
-                ocrText = ((try? await OCRService.recognize(image: image)) ?? "").cleanOCRText()
-            }
-
+            // v7.15：分享截图也默认不 OCR，入库即可见图；文字由用户在详情页主动提取
             let permanentPath = try ImageStore.promoteFromInbox(relativePath: relative)
             let inferred = SourceInference.infer(
                 hostBundleID: nil,
                 hostAppName: item.hostAppName,
-                textSample: ocrText.isEmpty ? nil : ocrText,
+                textSample: nil,
                 isImage: true
             )
 
-            // suggestedName 清洗标签优先；没有则只靠 OCR 书名 / 来源 chip 兜底
+            // suggestedName 清洗标签优先；否则用来源 chip 兜底
             var tags = inferred.tags
             if let suggested = item.suggestedTag?.trimmingCharacters(in: .whitespacesAndNewlines),
                !suggested.isEmpty,
@@ -109,7 +104,7 @@ public enum ShareInboxProcessor {
             note = Note(
                 createdAt: item.createdAt,
                 title: item.title,
-                sourceText: ocrText.isEmpty ? nil : ocrText,
+                sourceText: nil,
                 imagePath: permanentPath,
                 tags: tags,
                 source: inferred.sourceName

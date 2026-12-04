@@ -28,6 +28,7 @@ struct NoteDetailView: View {
     @State private var isEditingTitle = false
     @State private var titleDraft = ""
     @State private var ocrExpanded = false
+    @State private var isExtractingOCR = false
     @FocusState private var ocrFocused: Bool
     @FocusState private var composerFocused: Bool
     @FocusState private var editingFocused: Bool
@@ -434,10 +435,8 @@ struct NoteDetailView: View {
                     ocrBody(text: text)
                         .padding(.top, 8)
                 } else {
-                    Text("detail.image.noOCR")
-                        .font(AppTheme.sans(12))
-                        .foregroundStyle(AppTheme.inkFaint)
-                        .padding(.top, 14)
+                    pendingOCRRow
+                        .padding(.top, 12)
                 }
             } else {
                 TextField("", text: Binding(
@@ -499,10 +498,7 @@ struct NoteDetailView: View {
                     .allowsHitTesting(false)
                 }
             } else {
-                TextField("", text: Binding(
-                    get: { note.sourceText ?? "" },
-                    set: { note.sourceText = $0 }
-                ), axis: .vertical)
+                TextField("", text: ocrTextBinding, axis: .vertical)
                 .font(AppTheme.serif(17.5))
                 .foregroundStyle(AppTheme.sourceText)
                 .lineSpacing(6)
@@ -529,6 +525,51 @@ struct NoteDetailView: View {
         }
     }
 
+    /// 清空 OCR 文本即回到「未提取」态（v7.15）
+    private var ocrTextBinding: Binding<String> {
+        Binding(
+            get: { note.sourceText ?? "" },
+            set: { newValue in
+                let trimmed = newValue.trimmingCharacters(in: .whitespacesAndNewlines)
+                note.sourceText = trimmed.isEmpty ? nil : newValue
+            }
+        )
+    }
+
+    private var pendingOCRRow: some View {
+        Button {
+            guard !isExtractingOCR else { return }
+            Task { await extractOCRFromNoteImages() }
+        } label: {
+            HStack(spacing: 8) {
+                Text("detail.ocr.pendingTag")
+                    .font(AppTheme.sans(10, weight: .medium))
+                    .foregroundStyle(Color(hex: 0x8A8375))
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(Color(hex: 0xEFE8D2))
+                    .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
+
+                if isExtractingOCR {
+                    ProgressView()
+                        .controlSize(.mini)
+                    Text("detail.ocr.extracting")
+                        .font(AppTheme.sans(10))
+                        .foregroundStyle(AppTheme.goldMuted)
+                } else {
+                    Text("detail.ocr.pendingHint")
+                        .font(AppTheme.sans(10))
+                        .foregroundStyle(AppTheme.goldMuted)
+                        .multilineTextAlignment(.leading)
+                }
+                Spacer(minLength: 0)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(isExtractingOCR || noteViewerImages.isEmpty)
+    }
+
     private func scrubExistingOCRIfNeeded() {
         guard let raw = note.sourceText, raw.looksLikeDirtyOCR else { return }
         let cleaned = raw.cleanOCRText()
@@ -546,6 +587,28 @@ struct NoteDetailView: View {
             return []
         }()
         return paths.compactMap { ImageStore.load(relativePath: $0) }
+    }
+
+    /// 详情页「未提取 · 点击提取」：对本条全部图片跑 Vision，写入 sourceText
+    @MainActor
+    private func extractOCRFromNoteImages() async {
+        let images = noteViewerImages
+        guard !images.isEmpty else { return }
+        isExtractingOCR = true
+        defer { isExtractingOCR = false }
+
+        var chunks: [String] = []
+        for image in images {
+            if let text = try? await OCRService.recognize(image: image) {
+                let cleaned = text.cleanOCRText()
+                if !cleaned.isEmpty { chunks.append(cleaned) }
+            }
+        }
+        let merged = chunks.joined(separator: "\n\n").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !merged.isEmpty else { return }
+        note.sourceText = merged
+        ocrExpanded = true
+        try? modelContext.save()
     }
 
     /// 查看器「提取文字」：写入本条笔记原文，不新建笔记、不占条数

@@ -53,12 +53,16 @@ struct ComposeSheet: View {
     }
 
     private var saveTitle: String {
-        if hasLongImage {
+        let shots = media.filter { !$0.isLongImage }.count
+        let longs = media.filter(\.isLongImage).count
+        if shots > 0, longs > 0 {
+            return String(localized: "compose.savePhotosWithLong \(shots)")
+        }
+        if longs > 0 {
             return String(localized: "compose.saveWithLong")
         }
-        let shots = media.filter { !$0.isLongImage }.count
         if shots > 0 {
-            return String(localized: "compose.saveOCR \(shots)")
+            return String(localized: "compose.savePhotos \(shots)")
         }
         return String(localized: "compose.save")
     }
@@ -507,7 +511,7 @@ struct ComposeSheet: View {
         }
         if label.hasPrefix("#") { label = String(label.dropFirst()) }
 
-        var ocrChunks: [String] = []
+        // v7.15：保存不跑 OCR——图片即存即见；需要文字在详情页 / 查看器按需提取
         var paths: [String] = []
         let shots = media.filter { !$0.isLongImage }
         let longs = media.filter(\.isLongImage)
@@ -516,10 +520,6 @@ struct ComposeSheet: View {
             guard case .image(let image) = item.kind else { continue }
             if let path = try? ImageStore.save(image) {
                 paths.append(path)
-            }
-            if let ocr = try? await OCRService.recognize(image: image),
-               !ocr.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                ocrChunks.append(ocr)
             }
         }
         for item in longs {
@@ -531,15 +531,11 @@ struct ComposeSheet: View {
             }
         }
 
-        var bodyParts: [String] = []
-        if let src = split.sourceText?.trimmingCharacters(in: .whitespacesAndNewlines), !src.isEmpty {
-            bodyParts.append(src)
-        }
-        // 截图才 OCR；纯长图笔记不识别文字（提取走详情查看器）
-        if !shots.isEmpty {
-            bodyParts.append(contentsOf: ocrChunks)
-        }
-        let merged = bodyParts.joined(separator: "\n\n")
+        let typedBody = split.sourceText?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let body: String? = {
+            guard let typedBody, !typedBody.isEmpty else { return nil }
+            return typedBody
+        }()
 
         let source: String
         if !longs.isEmpty && shots.isEmpty {
@@ -556,12 +552,6 @@ struct ComposeSheet: View {
                 return String(localized: "compose.defaultTitle.long")
             }
             return nil
-        }()
-
-        let body: String? = {
-            if paths.isEmpty { return split.sourceText }
-            if merged.isEmpty { return nil }
-            return merged
         }()
 
         let note = Note(
