@@ -34,12 +34,6 @@ enum PremiumPaperCopy {
             tag: String(localized: "license.feature.export.tag")
         ),
         Benefit(
-            id: "templates",
-            title: String(localized: "license.feature.templates.title"),
-            subtitle: String(localized: "license.feature.templates.sub"),
-            tag: nil
-        ),
-        Benefit(
             id: "family",
             title: String(localized: "license.status.family"),
             subtitle: String(localized: "license.feature.family.sub"),

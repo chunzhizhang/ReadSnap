@@ -734,19 +734,42 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Screen-to-long-image is a Premium feature. Upgrade or use it during the trial."
+            "value" : "Daily recording-stitch quota used up (3/day after trial). Try again tomorrow."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "録画の長画像変換はプレミアム機能です。アップグレードするか試用中にご利用ください。"
+            "value" : "本日の録画結合回数を使い切りました（試用終了後は1日3回）。また明日お試しください。"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "录屏转长图是高级版功能，请先升级或在试用期内使用。"
+            "value" : "今日录屏转长图额度已用完（试用结束后每日 3 次），请明天再试。"
+          }
+        }
+      }
+    },
+    "broadcast.error.quotaExhausted" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Today’s 3 recording stitches used up (live & import share). Try again tomorrow."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本日の録画結合 3 回を使い切りました（リアルタイム／読込共用）。また明日お試しください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今日 3 次录屏转长图额度已用完（实时与导入共用），请明天再试。"
           }
         }
       }
@@ -2425,19 +2448,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Start system recording to stitch live\nPremium · free during trial"
+            "value" : "Tap to start system recording and stitch live\nUnlimited in trial · 3/day after (shared with import)"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "システム画面収録を開始してライブ結合\nプレミアム · 試用中は利用可"
+            "value" : "システム録画を開始してリアルタイム結合\n試用中無制限 · 終了後は1日3回（読込と共用）"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "点此开始系统录屏，边录边拼\n高级版功能 · 试用期内可体验"
+            "value" : "点此开始系统录屏，边录边拼\n试用期内畅用 · 结束后每日 3 次（与导入共用）"
           }
         }
       }
@@ -2448,19 +2471,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Stitch while recording · %lld free left today (unlimited on Premium)"
+            "value" : "Stitch while recording · %lld left today (shared with import)"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "録画しながら結合 · 本日の無料残り %lld 回（プレミアム無制限）"
+            "value" : "録画しながら結合 · 本日あと %lld 回（読込と共用）"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "边录边拼，停止录制即得 · 今日免费额度剩 %lld 次（高级版不限）"
+            "value" : "边录边拼，停止录制即得 · 今日额度剩 %lld 次（与导入共用）"
           }
         }
       }
@@ -2470,19 +2493,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Stitch while recording · Free: 3/day (unlimited on Premium)"
+            "value" : "Stitch while recording · Unlimited in trial; 3/day after (shared with import)"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "録画しながら結合 · 無料は1日3回（プレミアム無制限）"
+            "value" : "録画しながら結合 · 試用中無制限、終了後は1日3回（読込と共用）"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "边录边拼，停止录制即得 · 免费版每日 3 次（高级版不限）"
+            "value" : "边录边拼，停止录制即得 · 试用期内畅用，结束后每日 3 次（与导入共用）"
           }
         }
       }
@@ -2493,19 +2516,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Stitch while recording · Unlimited"
+            "value" : "Stitch while recording · Unlimited during trial"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "録画しながら結合 · 無制限"
+            "value" : "録画しながら結合 · 試用中は無制限"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "边录边拼，停止录制即得 · 不限次"
+            "value" : "边录边拼，停止录制即得 · 试用期内畅用"
           }
         }
       }
@@ -2605,19 +2628,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pick a screen recording to turn into a long image · Free: 3/day (unlimited on Premium)"
+            "value" : "Pick a screen recording to turn into a long image · Unlimited in trial; 3/day after"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "画面録画を選んで長画像に · 無料は1日3回（プレミアム無制限）"
+            "value" : "画面録画を選んで長画像に · 試用中無制限、終了後は1日3回"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "选择已录制的屏幕视频，自动转长图 · 免费版每日 3 次（高级版不限）"
+            "value" : "选择已录制的屏幕视频，自动转长图 · 试用期内畅用，结束后每日 3 次"
           }
         }
       }
@@ -2671,19 +2694,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : " to auto-stitch · Free: 3/day (unlimited on Premium)"
+            "value" : " to auto-stitch · Unlimited in trial; 3/day after (shared with live)"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "を自動で長画像に · 無料は1日3回（プレミアム無制限）"
+            "value" : "を自動で長画像に · 試用中無制限、終了後は1日3回（リアルタイムと共用）"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "，自动转长图 · 免费版每日 3 次（高级版不限）"
+            "value" : "，自动转长图 · 试用期内畅用，结束后每日 3 次（与实时共用）"
           }
         }
       }
@@ -2706,6 +2729,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "导入已录视频"
+          }
+        }
+      }
+    },
+    "compose.stitch.quotaExhaustedToast" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Today’s 3 recording stitches used up (live & import share). Try again tomorrow."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本日の録画結合 3 回を使い切りました（リアルタイム／読込共用）。また明日お試しください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今日 3 次录屏转长图额度已用完（实时与导入共用），请明天再试。"
           }
         }
       }
@@ -4556,67 +4601,67 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bild · TXT"
+            "value" : "Bild · TXT · Markdown"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Image · TXT"
+            "value" : "Image · TXT · Markdown"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Imagen · TXT"
+            "value" : "Imagen · TXT · Markdown"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Image · TXT"
+            "value" : "Image · TXT · Markdown"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Immagine · TXT"
+            "value" : "Immagine · TXT · Markdown"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "長画像 · TXT"
+            "value" : "長画像 · TXT · Markdown"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "긴 이미지 · TXT"
+            "value" : "긴 이미지 · TXT · Markdown"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Imagem · TXT"
+            "value" : "Imagem · TXT · Markdown"
           }
         },
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ảnh dài · TXT"
+            "value" : "Ảnh dài · TXT · Markdown"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "长图 · TXT"
+            "value" : "长图 · TXT · Markdown"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "長圖 · TXT"
+            "value" : "長圖 · TXT · Markdown"
           }
         }
       }
@@ -4766,19 +4811,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Unlimited live stitch & import; Free gets 3/day"
+            "value" : "Live stitch & import video · Unlimited in trial; 3/day after (shared)"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "リアルタイム／動画読み込み無制限（無料は1日3回）"
+            "value" : "リアルタイム／動画読込 · 試用中は無制限、終了後は1日3回（共用）"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "不限次边录边拼，也可导入已录视频（免费版每日 3 次）"
+            "value" : "实时录屏与导入视频 · 试用期内畅用，结束后每日 3 次（共用）"
           }
         }
       }
@@ -4810,24 +4855,25 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Unlimited recording → long image"
+            "value" : "Recording → long image"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "録画→長画像が無制限"
+            "value" : "録画→長画像"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "录屏转长图不限次"
+            "value" : "录屏转长图"
           }
         }
       }
     },
     "license.feature.templates.sub" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -4898,6 +4944,7 @@
       }
     },
     "license.feature.templates.title" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -7154,19 +7201,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "You’ve used today’s 3 free recording stitches. Upgrade for unlimited live & imported video stitching."
+            "value" : "You’ve used today’s 3 recording stitches (live & import share the quota). Try again tomorrow."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "本日の無料録画結合 3 回を使い切りました。アップグレードでリアルタイム／動画読み込みが無制限になります。"
+            "value" : "本日の録画結合 3 回（リアルタイム／読込共用）を使い切りました。また明日お試しください。"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "今日 3 次免费录屏额度已用完。升级高级版不限次边录边拼、导入视频。"
+            "value" : "今日 3 次录屏转长图额度已用完（实时与导入共用），请明天再试。"
           }
         }
       }

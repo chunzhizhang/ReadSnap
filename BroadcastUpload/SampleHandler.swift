@@ -20,11 +20,17 @@ final class SampleHandler: RPBroadcastSampleHandler {
                 userInfo: [
                     NSLocalizedDescriptionKey: String(
                         localized: "broadcast.error.quotaExhausted",
-                        defaultValue: "今日 3 次免费录屏额度已用完。升级高级版可不限次边录边拼。"
+                        defaultValue: "今日 3 次录屏转长图额度已用完（实时与导入共用），请明天再试。"
                     )
                 ]
             )
-            LicenseGate.markPendingPaywall(.screenRec)
+            // 额度用尽：只记错误提示，不再引导「升级不限次」（试用结束后高级版同样每日 3 次）
+            let defaults = AppGroup.sharedDefaults
+            defaults.set(
+                err.localizedDescription,
+                forKey: BroadcastInbox.lastErrorKey
+            )
+            defaults.synchronize()
             finishBroadcastWithError(err)
             return
         }
@@ -79,7 +85,6 @@ final class SampleHandler: RPBroadcastSampleHandler {
             image = image.oriented(forExifOrientation: Int32(orientation.rawValue))
         }
 
-        // oriented 后 origin 可能非 0，先归零再取整，避免裁出错位条带
         let e0 = image.extent
         if e0.origin != .zero {
             image = image.transformed(

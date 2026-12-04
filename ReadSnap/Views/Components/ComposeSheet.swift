@@ -473,7 +473,7 @@ struct ComposeSheet: View {
                     .contentShape(Rectangle())
                     .onTapGesture {
                         showStitchMenu = false
-                        onScreenRecPaywall?()
+                        flash(String(localized: "compose.stitch.quotaExhaustedToast"))
                     }
             }
         }
@@ -481,7 +481,7 @@ struct ComposeSheet: View {
         .fixedSize(horizontal: false, vertical: true)
     }
 
-    /// 与「导入已录视频」同口径：免费每日 3 次 · 高级版不限（不因试用态改成「不限次」）
+    /// 与「导入已录视频」同口径：试用期内畅用；结束后每日 3 次（实时与导入共用）
     private var liveSubtitle: String {
         String(localized: "compose.stitch.liveSubQuotaHint")
     }
@@ -619,12 +619,10 @@ struct ComposeSheet: View {
         }
 
         if !videos.isEmpty {
-            guard canUseScreenRec else {
-                await MainActor.run { onScreenRecPaywall?() }
-                return
-            }
-            guard license.consumeScreenRecQuota() else {
-                await MainActor.run { onScreenRecPaywall?() }
+            guard canUseScreenRec, license.consumeScreenRecQuota() else {
+                await MainActor.run {
+                    flash(String(localized: "compose.stitch.quotaExhaustedToast"))
+                }
                 return
             }
             await MainActor.run {

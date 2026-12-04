@@ -18,7 +18,7 @@ public enum PaywallReason: String, Sendable {
 public enum LicenseGate {
     public static let freeNoteLimit = 30
     public static let trialDays = 7
-    /// 免费版录屏转长图每日额度（实时 + 导入视频共用；试用/高级版不限）
+    /// 录屏转长图每日额度（实时 + 导入视频共用；仅试用期内不限，试用结束后含高级版均为每日限额）
     public static let freeScreenRecDailyLimit = 3
     public static let productID = "chriszhang.ReadSnap.fullVersion"
 
@@ -142,24 +142,24 @@ public enum LicenseGate {
         isFullyUnlocked
     }
 
-    /// 录屏转长图（实时 Broadcast + 相册导入视频）：试用/高级无限；免费版每日额度内可用
+    /// 录屏转长图（实时 Broadcast + 相册导入视频）：试用期内不限；试用结束后每日额度内可用（高级版同样限额）
     public static var canUseScreenRec: Bool {
-        if isFullyUnlocked { return true }
+        if status == .trial { return true }
         return remainingScreenRecQuota > 0
     }
 
-    /// 今日剩余免费录屏次数；试用/高级版返回较大值表示不限
+    /// 今日剩余录屏次数；试用期内返回较大值表示不限
     public static var remainingScreenRecQuota: Int {
-        if isFullyUnlocked { return .max }
+        if status == .trial { return .max }
         refreshScreenRecDayIfNeeded()
         let used = AppGroup.sharedDefaults.integer(forKey: screenRecCountKey)
         return max(0, freeScreenRecDailyLimit - used)
     }
 
-    /// 消耗一次录屏额度（仅免费版计数）；额度不足返回 false
+    /// 消耗一次录屏额度（试用期不计数）；额度不足返回 false
     @discardableResult
     public static func consumeScreenRecQuota() -> Bool {
-        if isFullyUnlocked { return true }
+        if status == .trial { return true }
         refreshScreenRecDayIfNeeded()
         let defaults = AppGroup.sharedDefaults
         let used = defaults.integer(forKey: screenRecCountKey)
