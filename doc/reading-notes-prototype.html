@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>ReadSnap 秒记书摘 · 交互原型 v7.15</title>
+<title>ReadSnap 秒记书摘 · 交互原型 v7.18</title>
 <style>
   * { margin:0; padding:0; box-sizing:border-box; -webkit-font-smoothing:antialiased; }
   body {
@@ -780,6 +780,17 @@
   .act-item.gold b { color:#854F0B; }
   .act-cancel { display:block; width:100%; background:#fff; border:none; border-radius:12px;
     padding:12px; font-size:15px; font-weight:600; color:#2C2C2A; cursor:pointer; font-family:inherit; }
+  /* 实时录屏首次引导（三步卡，只出现一次；复用 act-mask 层级） */
+  .guide-sheet { width:100%; background:#F6F4EE; border-radius:18px; padding:16px 16px 12px; }
+  .guide-title { font-size:16px; font-weight:700; color:#2C2C2A; }
+  .guide-sub { font-size:11.5px; color:#9C9585; margin:3px 0 10px; }
+  .guide-step { display:flex; gap:11px; padding:9px 0; align-items:flex-start; }
+  .guide-no { width:22px; height:22px; border-radius:50%; background:#854F0B; color:#fff; font-size:12px;
+    font-weight:700; display:flex; align-items:center; justify-content:center; flex-shrink:0; margin-top:1px; }
+  .guide-step b { display:block; font-size:13.5px; color:#2C2C2A; }
+  .guide-step span { display:block; font-size:11.5px; color:#8C887D; line-height:1.55; margin-top:2px; }
+  .guide-note { font-size:10.5px; color:#9C9585; background:#FBFAF6; border-radius:8px;
+    padding:7px 10px; margin:6px 0 12px; line-height:1.6; }
   .nav-txt { background:none; border:none; font-size:15px; color:#8C887D; cursor:pointer; font-family:inherit; padding:6px 2px; min-width:52px; text-align:left; }
   .nav-save { background:none; border:none; font-size:15px; font-weight:500; color:#854F0B; cursor:pointer;
     font-family:inherit; padding:6px 2px; min-width:52px; text-align:right; }
@@ -809,7 +820,6 @@
     align-items:center; justify-content:center; font-size:12px; }
   /* 相册选择器（模拟 PHPicker，实机由系统呈现） */
   .pk-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-bottom:12px; }
-  .pk-grid.stitch-mode .pk-cell.shot { opacity:.32; pointer-events:auto; }   /* 截图拼接熔断期：拼长图只可选录屏视频 */
   .pk-cell { aspect-ratio:9/14; border-radius:8px; position:relative; cursor:pointer;
     border:2px solid transparent; background:#F0EEE7; }
   .pk-cell.sel { border-color:#854F0B; }
@@ -874,7 +884,7 @@
 <body>
 
 <div class="proto-head">
-  <h1>ReadSnap 秒记书摘 · 交互原型 v7.15</h1>
+  <h1>ReadSnap 秒记书摘 · 交互原型 v7.18</h1>
   <p>V1.0 范围：列表（含多选批量删除）· 详情（含想法编辑态）· 分享面板 · 导出（含加载态）· 授权状态（7 天试用 / 免费版 / ¥12 买断）· <b>拼长图集成（v7.8：新建笔记 = 备忘录式整页输入「页面即纸」，底部浮动工具条「图片·相机·拼长图·标签」，聚焦正文时工具条悬浮键盘上缘；多选合并为一条笔记，实时录屏转长图，长图全屏查看器含保存/分享/提取文字）</b>｜ 录入端只有一个选填单行框，想法留给详情页 ｜ 语音输入 = iOS 系统键盘听写 ｜ 桌面小组件为后续版本设计稿</p>
 </div>
 
@@ -1058,9 +1068,25 @@
         <div class="act-mask" id="stitch-menu" onclick="if(event.target===this)closeStitchMenu()">
           <div class="act-sheet">
             <div class="act-title">拼长图</div>
-            <button class="act-item" onclick="stitchFromAlbum()"><b>导入已录视频</b><span>选择<b>已录制的屏幕视频</b>，自动转长图 · 免费版每日 3 次（高级版不限）</span></button>
+            <button class="act-item" onclick="stitchFromAlbum()"><b>从相册选择</b><span>截图、照片或<b>已录制的屏幕视频</b>皆可 · 拼图免费，录屏每日免费 3 次（高级版不限）</span></button>
             <button class="act-item gold" onclick="stitchLive()"><b>⏺ 实时录屏转长图</b><span id="live-sub">边录边拼，停止录制即得 · 免费版每日 3 次，高级版不限</span></button>
             <button class="act-cancel" onclick="closeStitchMenu()">取消</button>
+          </div>
+        </div>
+        <!-- 实时录屏首次引导（三步卡，仅首次出现；对应 DEV-SPEC §10.4 教育设计） -->
+        <div class="act-mask" id="live-guide" onclick="if(event.target===this)closeLiveGuide()">
+          <div class="guide-sheet">
+            <div class="guide-title">第一次用实时录屏？三步就够</div>
+            <div class="guide-sub">全程在本机完成，画面不会离开你的设备</div>
+            <div class="guide-step"><div class="guide-no">1</div><div><b>停在起点，再开录屏</b><span>先停在要收集页面的顶部；触发后系统弹「屏幕共享」，选秒记书摘点「开始共享」（iOS 对录屏的叫法，放心点），立即切回目标页面</span></div></div>
+            <div class="guide-step"><div class="guide-no">2</div><div><b>等红点出现，慢慢滑</b><span>灵动岛出现红色录制指示后，再缓慢匀速滑到页面底部；慢一点拼得更完整</span></div></div>
+            <div class="guide-step"><div class="guide-no">3</div><div><b>点红点，停止</b><span>点灵动岛红点，弹窗点「停止」，自动回到 App——长图已生成，预览后点右上角保存</span></div></div>
+            <div class="guide-note">小技巧：滚动慢一点、每屏多停一秒，拼接更完整 · 免费版每日 3 次，高级版不限</div>
+            <button class="btn primary" style="width:100%;padding:13px;font-size:15px" onclick="guideStart()">开始录制</button>
+            <div style="display:flex;justify-content:center;gap:16px;margin-top:8px">
+              <button class="btn" style="border:none;background:none;color:#8C887D;font-size:12px" onclick="guideSkip()">直接开始，不再显示</button>
+              <button class="btn" style="border:none;background:none;color:#854F0B;font-size:12px;font-weight:600" onclick="showToast('图文教程：readsnap.dopabits.com/record')">查看图文教程</button>
+            </div>
           </div>
         </div>
       </div>
@@ -2205,10 +2231,15 @@
     closeStitchMenu();
     openPicker('stitch');
   }
+  let liveGuideSeen = false;   // 首次实时录屏引导只出现一次（真机：UserDefaults bool，跨版本不重弹）
   function stitchLive() {
+    if (!liveGuideSeen) { closeStitchMenu(); document.getElementById('live-guide').classList.add('open'); return; }
     closeStitchMenu();
     startLive();
   }
+  function closeLiveGuide() { document.getElementById('live-guide').classList.remove('open'); }
+  function guideStart() { closeLiveGuide(); liveGuideSeen = true; startLive(); }   // 看完引导直接开录
+  function guideSkip() { closeLiveGuide(); liveGuideSeen = true; startLive(); }    // 跳过引导 = 也算已读
   function saveCompose() {
     const v = document.getElementById('compose-input').value.trim();
     const shots = noteSel.filter(s => s.type !== 'long');
@@ -2261,10 +2292,8 @@
   function openPicker(ctx) {
     pkCtx = ctx;
     document.querySelectorAll('#pk-grid .pk-cell').forEach(c => c.classList.remove('sel'));
-    const g = document.getElementById('pk-grid');
-    g.classList.toggle('stitch-mode', ctx === 'stitch');   // 截图拼接熔断期：拼长图只选录屏视频，截图置灰
     document.getElementById('pk-note').textContent = ctx === 'stitch'
-      ? '选择已录制的屏幕视频转长图 · 截图拼接打磨中，即将上线'
+      ? '选择截图 / 照片拼长图，或选已录制的屏幕视频转长图（v7.16 恢复双素材）'
       : '系统相册选择器（PHPicker · 原型模拟）· 实机由系统呈现，App 内不重复展示相册';
     updatePkBtn();
     document.getElementById('picker-sheet').style.display = 'block';
@@ -2275,7 +2304,6 @@
       if (pkCtx === 'note') { showToast('笔记只支持图片素材 · 录屏请在「拼长图」中使用'); return; }
       if (!licOpen() && recQuotaLeft() <= 0) { closePicker(); openPaywall('screen-rec'); return; }   // 免费版：每日额度用尽 → 付费墙
     }
-    if (pkCtx === 'stitch' && el.dataset.type !== 'video') { showToast('截图拼接打磨中 · 现在可用录屏转长图，或把截图存进笔记'); return; }
     el.classList.toggle('sel');
     updatePkBtn();
   }

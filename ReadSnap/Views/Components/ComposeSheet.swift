@@ -37,7 +37,11 @@ struct ComposeSheet: View {
     @State private var previewItem: ComposeMediaItem?
     /// Broadcast 已拼好 PNG：导入附件时的遮罩态
     @State private var isImportingBroadcast = false
+    /// 首次实时录屏三步引导（只出现一次）
+    @State private var showLiveGuide = false
+    @AppStorage(LiveBroadcastGuideSheet.seenKey) private var liveGuideSeen = false
     @FocusState private var editorFocused: Bool
+    @Environment(\.openURL) private var openURL
 
     private var composeSplit: DerivedTitle.ComposeSplit {
         DerivedTitle.splitCompose(text)
@@ -94,6 +98,23 @@ struct ComposeSheet: View {
                 stitchActionOverlay
             }
 
+            if showLiveGuide {
+                LiveBroadcastGuideSheet(
+                    onDismissMask: { showLiveGuide = false },
+                    onStartRecording: {
+                        // 只开录，不永久关闭引导
+                        showLiveGuide = false
+                    },
+                    onDontShowAgain: {
+                        liveGuideSeen = true
+                        showLiveGuide = false
+                    },
+                    onOpenTutorial: {
+                        openURL(LiveBroadcastGuideSheet.tutorialURL)
+                    }
+                )
+            }
+
             if isImportingBroadcast {
                 Color.black.opacity(0.28)
                     .ignoresSafeArea()
@@ -110,7 +131,7 @@ struct ComposeSheet: View {
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if !showStitchMenu {
+            if !showStitchMenu, !showLiveGuide {
                 bottomChrome
             }
         }
@@ -466,8 +487,17 @@ struct ComposeSheet: View {
             )
 
             if canUseScreenRec {
-                BroadcastPickerView(onActivate: { showStitchMenu = false })
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                if liveGuideSeen {
+                    BroadcastPickerView(onActivate: { showStitchMenu = false })
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else {
+                    Color.clear
+                        .contentShape(Rectangle())
+                        .onTapGesture {
+                            showStitchMenu = false
+                            showLiveGuide = true
+                        }
+                }
             } else {
                 Color.clear
                     .contentShape(Rectangle())
