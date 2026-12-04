@@ -8,6 +8,8 @@ import ReadSnapShareSupport
 struct BroadcastPickerView: UIViewRepresentable {
     var preferredExtension: String = BroadcastInbox.extensionBundleID
     var showsMicrophoneButton: Bool = false
+    /// 用户点到系统共享按钮时回调（用于立刻收起拼长图菜单，避免录完后菜单还挂着）
+    var onActivate: (() -> Void)? = nil
 
     func makeUIView(context: Context) -> RPSystemBroadcastPickerView {
         let picker = RPSystemBroadcastPickerView(frame: .zero)
@@ -19,6 +21,7 @@ struct BroadcastPickerView: UIViewRepresentable {
         picker.setContentHuggingPriority(.defaultLow, for: .vertical)
         picker.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         picker.setContentCompressionResistancePriority(.defaultLow, for: .vertical)
+        context.coordinator.onActivate = onActivate
         context.coordinator.cloak(picker)
         return picker
     }
@@ -26,6 +29,7 @@ struct BroadcastPickerView: UIViewRepresentable {
     func updateUIView(_ uiView: RPSystemBroadcastPickerView, context: Context) {
         uiView.preferredExtension = preferredExtension
         uiView.showsMicrophoneButton = showsMicrophoneButton
+        context.coordinator.onActivate = onActivate
         context.coordinator.cloak(uiView)
     }
 
@@ -33,12 +37,22 @@ struct BroadcastPickerView: UIViewRepresentable {
         CGSize(width: proposal.width ?? 0, height: proposal.height ?? 0)
     }
 
-    func makeCoordinator() -> Coordinator { Coordinator() }
+    func makeCoordinator() -> Coordinator { Coordinator(onActivate: onActivate) }
 
-    final class Coordinator {
+    final class Coordinator: NSObject {
+        var onActivate: (() -> Void)?
+
+        init(onActivate: (() -> Void)? = nil) {
+            self.onActivate = onActivate
+        }
+
+        @objc func handlePickerTouch() {
+            onActivate?()
+        }
+
         func cloak(_ picker: RPSystemBroadcastPickerView) {
-            let apply = { [weak picker] in
-                guard let picker else { return }
+            let apply = { [weak self, weak picker] in
+                guard let self, let picker else { return }
                 for view in picker.subviews {
                     guard let button = view as? UIButton else {
                         view.isHidden = true
@@ -55,6 +69,8 @@ struct BroadcastPickerView: UIViewRepresentable {
                     button.imageView?.isHidden = true
                     button.frame = picker.bounds
                     button.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+                    button.removeTarget(self, action: #selector(handlePickerTouch), for: .touchUpInside)
+                    button.addTarget(self, action: #selector(handlePickerTouch), for: .touchUpInside)
                 }
             }
             apply()
@@ -67,6 +83,7 @@ struct BroadcastPickerView: UIViewRepresentable {
 struct LiveBroadcastCard: View {
     var onPaywall: (() -> Void)?
     var unlocked: Bool
+    var onBroadcastActivate: (() -> Void)? = nil
 
     var body: some View {
         ZStack {
@@ -91,7 +108,7 @@ struct LiveBroadcastCard: View {
             )
 
             if unlocked {
-                BroadcastPickerView()
+                BroadcastPickerView(onActivate: onBroadcastActivate)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .allowsHitTesting(true)
             } else {

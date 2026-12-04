@@ -466,7 +466,7 @@ struct ComposeSheet: View {
             )
 
             if canUseScreenRec {
-                BroadcastPickerView()
+                BroadcastPickerView(onActivate: { showStitchMenu = false })
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 Color.clear
