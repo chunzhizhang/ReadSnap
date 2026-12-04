@@ -35,7 +35,7 @@ struct ComposeSheet: View {
     @State private var stitchPhotoItems: [PhotosPickerItem] = []
     @State private var stitchJob: StitchJob?
     @State private var previewItem: ComposeMediaItem?
-    /// 实时录屏产物：直接附件化，不进处理页（避免大图解码卡死）
+    /// Broadcast 已拼好 PNG：导入附件时的遮罩态
     @State private var isImportingBroadcast = false
     @FocusState private var editorFocused: Bool
 
@@ -159,8 +159,12 @@ struct ComposeSheet: View {
                     if added {
                         flash(String(localized: "stitch.toast.attached"))
                     }
+                    cleanupBroadcastArtifacts(job)
                 },
-                onClose: { stitchJob = nil }
+                onClose: {
+                    cleanupBroadcastArtifacts(job)
+                    stitchJob = nil
+                }
             )
         }
         .fullScreenCover(item: $previewItem) { item in
@@ -656,6 +660,28 @@ struct ComposeSheet: View {
     /// 录屏扩展已拼好 PNG：直接进附件，不走 StitchFlowView（否则大图同步解码会卡在「分析素材」）
     private func consumeBroadcast(_ url: URL) {
         incomingBroadcastURL = nil
+
+        let ext = url.pathExtension.lowercased()
+        // 实验期关键帧 / MP4：丢弃并提示重录
+        var isDir: ObjCBool = false
+        let isFrameSession =
+            FileManager.default.fileExists(atPath: url.path, isDirectory: &isDir)
+            && isDir.boolValue
+        if isFrameSession || ext == "mp4" || ext == "mov" || ext == "m4v" {
+            try? FileManager.default.removeItem(at: url)
+            BroadcastInbox.clearPendingMarker()
+            BroadcastInbox.clearLastError()
+            BroadcastInbox.purgeObsoleteArtifacts()
+            flash("实时录屏已恢复边录边拼，请重新录制一段")
+            return
+        }
+
+        guard ext == "png" else {
+            BroadcastInbox.clearPendingMarker()
+            flash("未识别的录屏结果，请重新录制")
+            return
+        }
+
         guard !isImportingBroadcast else { return }
         isImportingBroadcast = true
 
@@ -679,7 +705,6 @@ struct ComposeSheet: View {
                     let detail = BroadcastInbox.lastErrorMessage()
                         ?? error.localizedDescription
                     flash(detail)
-                    // 失败也清标记，避免反复打开同一坏结果；扩展侧 lastError 仍可展示一次
                     BroadcastInbox.clearPendingMarker()
                 }
             }
@@ -710,6 +735,19 @@ struct ComposeSheet: View {
             throw ImageStore.StoreError.missingFile
         }
         return StitchAttachment(image: image, path: storedPath, meta: meta)
+    }
+
+    /// 用完即删 App Group 临时录屏/关键帧，避免占空间
+    private func cleanupBroadcastArtifacts(_ job: StitchJob) {
+        guard let root = BroadcastInbox.directory?.standardizedFileURL.path else { return }
+        let prefix = root.hasSuffix("/") ? root : root + "/"
+        var urls = job.videoURLs
+        if let dir = job.frameDirectoryURL { urls.append(dir) }
+        for url in urls {
+            let path = url.standardizedFileURL.path
+            guard path.hasPrefix(prefix) else { continue }
+            try? FileManager.default.removeItem(at: url)
+        }
     }
 
     private func appendShot(_ image: UIImage, label: String) {

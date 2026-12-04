@@ -5,6 +5,7 @@ import QuartzCore
 /// Broadcast 扩展用的流式拼接会话（低内存：只保留画布 + 上一帧）
 ///
 /// 用法：密来的视频帧先 `shouldKeep` 去重/降频，再 `ingest`；结束时 `finish()`。
+/// 相册「添加视频」仍走主 App `StitchEngine`，与本路径分离。
 public final class LiveStitchSession: @unchecked Sendable {
     public struct Options: Sendable {
         public var maxWidth: Int
@@ -16,10 +17,12 @@ public final class LiveStitchSession: @unchecked Sendable {
 
         public static let `default` = Options(
             maxWidth: 540,
-            topCropRatio: 0.08,
-            bottomCropRatio: 0.06,
-            dedupThreshold: 0.024,
-            minInterval: 0.30,
+            // 微信顶栏（状态+导航）/ 底栏（输入框+Home条）常超过 8%/6%，裁小了会把输入框拼进正文
+            topCropRatio: 0.11,
+            bottomCropRatio: 0.12,
+            // 回到 040ef1c 稳定采样：更密关键帧，重叠更足
+            dedupThreshold: 0.016,
+            minInterval: 0.22,
             maxScrollHeight: 16_000
         )
 
@@ -52,6 +55,8 @@ public final class LiveStitchSession: @unchecked Sendable {
     private var lastAcceptedAt: CFTimeInterval = 0
     private var ingestedCount = 0
     private var bootstrap: [CGImage] = []
+    /// 连续匹配失败次数。停顿后再滑、速度不均时，先锚定上一成功帧等待重叠恢复，而不是丢锚乱接。
+    private var matchFailStreak = 0
 
     public init(options: Options = .default) {
         self.options = options
@@ -172,8 +177,9 @@ public final class LiveStitchSession: @unchecked Sendable {
         let scaleY = CGFloat(fallbackTop + fallbackBottom > 0 ? 1 : 1)
         _ = scaleY
         // a/b 与帧同尺寸
-        let t = top < 8 ? fallbackTop : top
-        let bt = bottom < 8 ? fallbackBottom : bottom
+        // 检测偏小则用回退；检测结果不得小于回退（避免微信输入框漏进滚动区）
+        let t = max(fallbackTop, top < 8 ? fallbackTop : top)
+        let bt = max(fallbackBottom, bottom < 8 ? fallbackBottom : bottom)
         if t + bt > h / 2 { return (fallbackTop, fallbackBottom) }
         return (t, bt)
     }
@@ -188,24 +194,47 @@ public final class LiveStitchSession: @unchecked Sendable {
                 scrollCanvas = body
             }
             lastFrame = frame
+            matchFailStreak = 0
             return
         }
-
-        defer { lastFrame = frame }
 
         guard let canvas = scrollCanvas else { return }
         if canvas.height >= options.maxScrollHeight { return }
 
-        let dy = estimateDy(previous: previous, next: frame)
-        guard let dy, dy > 2 else { return }
+        // 兼容「滚一段 → 停一下 → 再滚」：匹配失败时不挪锚点，等后续帧重新出现重叠再接。
+        // 连续多次仍对不上（滑太猛已无重叠）才丢锚重同步，宁可漏一小段也不把输入框拼进正文。
+        guard let dy = estimateDy(previous: previous, next: frame), dy > 2 else {
+            matchFailStreak += 1
+            if matchFailStreak >= 4 {
+                lastFrame = frame
+                matchFailStreak = 0
+            }
+            return
+        }
 
-        let take = min(dy, scrollH)
+        // 单次追加封顶，防止灰底假峰一次吞半屏；不要求匀速，只要求相邻可对齐帧别跳太狠
+        let take = min(dy, Int(CGFloat(scrollH) * 0.48), scrollH)
+        guard take > 2 else {
+            matchFailStreak += 1
+            return
+        }
         let blend = min(5, max(2, take / 80))
         let sliceH = min(take + blend, scrollH)
         let sliceY = frame.height - chromeBottom - sliceH
-        guard let slice = crop(frame, x: 0, y: sliceY, width: frame.width, height: sliceH) else { return }
+        guard sliceY >= chromeTop else {
+            matchFailStreak += 1
+            return
+        }
+        guard let slice = crop(frame, x: 0, y: sliceY, width: frame.width, height: sliceH) else {
+            matchFailStreak += 1
+            return
+        }
         if let merged = try? stackWithDarkBlend(top: canvas, bottom: slice, blend: min(blend, sliceH - 1)) {
             scrollCanvas = merged
+            lastFrame = frame
+            matchFailStreak = 0
+        } else {
+            matchFailStreak += 1
         }
     }
 
@@ -225,7 +254,8 @@ public final class LiveStitchSession: @unchecked Sendable {
 
         let win = max(14, n / 8)
         let templStart = min(n - win - 1, n * 2 / 3)
-        let maxDy = Int(CGFloat(n) * 0.55)
+        // 搜索略放宽以兼容变速；大位移必须更高置信度
+        let maxDy = Int(CGFloat(n) * 0.50)
 
         var bestScore: Float = -1
         var second: Float = -1
@@ -240,13 +270,18 @@ public final class LiveStitchSession: @unchecked Sendable {
             } else if score > second {
                 second = score
             }
-            s -= 2
+            s -= 1
         }
-        guard bestScore >= 0.68 else { return nil }
-        if second > 0, bestScore - second < 0.02, bestScore < 0.92 { return nil }
 
         let dySmall = templStart - bestStart
         guard dySmall > 0, dySmall <= maxDy else { return nil }
+        let ratio = CGFloat(dySmall) / CGFloat(n)
+        // 小步（停顿后轻滑）门槛略松；大步必须峰更尖，避免误拼
+        let minScore: Float = ratio <= 0.28 ? 0.72 : 0.82
+        let minMargin: Float = ratio <= 0.28 ? 0.025 : 0.04
+        guard bestScore >= minScore else { return nil }
+        if second > 0, bestScore - second < minMargin, bestScore < 0.94 { return nil }
+
         let scale = CGFloat(next.height - chromeTop - chromeBottom) / CGFloat(n)
         return max(1, Int((CGFloat(dySmall) * scale).rounded()))
     }

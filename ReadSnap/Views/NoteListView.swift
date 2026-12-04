@@ -538,7 +538,7 @@ struct NoteListView: View {
 
     private func presentBroadcastResultIfNeeded() {
         if let pending = BroadcastInbox.peekPending() {
-            // 成功消费前不清标记，便于附件化失败后重试；ComposeSheet 成功后再 clear
+            // ComposeSheet 消费 PNG 附件化后再 clear；失败也可重试
             incomingBroadcastURL = pending.absoluteURL
             if !showCompose {
                 showCompose = true

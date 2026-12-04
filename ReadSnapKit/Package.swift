@@ -9,7 +9,7 @@ let package = Package(
         .library(name: "ReadSnapKit", targets: ["ReadSnapKit"]),
         /// Share Extension：仅 App Group 中转，不链 SwiftData / Vision
         .library(name: "ReadSnapShareSupport", targets: ["ReadSnapShareSupport"]),
-        /// 拼长图引擎（主 App / Broadcast Upload 共用）
+        /// 拼长图引擎（主 App 视频/截图；Broadcast 边录边拼共用 LiveStitchSession）
         .library(name: "ReadSnapStitch", targets: ["ReadSnapStitch"]),
     ],
     targets: [

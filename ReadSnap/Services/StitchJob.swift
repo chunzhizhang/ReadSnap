@@ -9,22 +9,28 @@ struct StitchJob: Identifiable, Equatable {
     let images: [UIImage]
     /// 录屏视频（相册导入）
     let videoURLs: [URL]
-    /// Broadcast 已拼好的 PNG（跳过处理，直接附件化）
+    /// Broadcast JPEG 关键帧目录（含 manifest.json）；主 App 喂 StitchEngine
+    let frameDirectoryURL: URL?
+    /// 旧版 Broadcast 已拼好的 PNG（跳过处理，直接附件化）
     let readyPNGURL: URL?
 
     init(
         id: UUID = UUID(),
         images: [UIImage] = [],
         videoURLs: [URL] = [],
+        frameDirectoryURL: URL? = nil,
         readyPNGURL: URL? = nil
     ) {
         self.id = id
         self.images = images
         self.videoURLs = videoURLs
+        self.frameDirectoryURL = frameDirectoryURL
         self.readyPNGURL = readyPNGURL
     }
 
-    var usesScreenRecording: Bool { !videoURLs.isEmpty || readyPNGURL != nil }
+    var usesScreenRecording: Bool {
+        !videoURLs.isEmpty || frameDirectoryURL != nil || readyPNGURL != nil
+    }
     var isReadyResult: Bool { readyPNGURL != nil }
 
     static func == (lhs: StitchJob, rhs: StitchJob) -> Bool { lhs.id == rhs.id }

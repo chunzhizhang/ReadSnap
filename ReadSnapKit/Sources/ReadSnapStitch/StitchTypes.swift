@@ -14,6 +14,8 @@ public struct StitchOptions: Sendable {
     public var maxOverlapRatio: CGFloat
     /// 行差低于此值视为「该行未变」（固定栏）
     public var chromeRowDiff: Float
+    /// 录屏相邻帧单次 take 上限（占滚动区比）。相册视频默认 0.48；Broadcast 关键帧更疏，可提到 0.8+
+    public var videoAdjacentCap: CGFloat
 
     public static let `default` = StitchOptions(
         topCropRatio: 0.08,
@@ -21,7 +23,8 @@ public struct StitchOptions: Sendable {
         breakThreshold: 0.55,
         matchMaxWidth: 280,
         maxOverlapRatio: 0.92,
-        chromeRowDiff: 0.02
+        chromeRowDiff: 0.02,
+        videoAdjacentCap: 0.48
     )
 
     public init(
@@ -30,7 +33,8 @@ public struct StitchOptions: Sendable {
         breakThreshold: Float,
         matchMaxWidth: Int,
         maxOverlapRatio: CGFloat,
-        chromeRowDiff: Float = 0.02
+        chromeRowDiff: Float = 0.02,
+        videoAdjacentCap: CGFloat = 0.48
     ) {
         self.topCropRatio = topCropRatio
         self.bottomCropRatio = bottomCropRatio
@@ -38,6 +42,7 @@ public struct StitchOptions: Sendable {
         self.matchMaxWidth = matchMaxWidth
         self.maxOverlapRatio = maxOverlapRatio
         self.chromeRowDiff = chromeRowDiff
+        self.videoAdjacentCap = videoAdjacentCap
     }
 }
 

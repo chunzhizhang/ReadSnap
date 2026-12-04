@@ -283,10 +283,10 @@ public enum StitchEngine {
             guard nextScrollH > 32 else { continue }
 
             let gap = i - lastIdx
-            // 录屏稳定性基线：固定 adjacentCap（0.45～0.48），禁止 nearEnd/midCut 再拧上限。
+            // 录屏：默认 adjacentCap≈0.48（相册视频密帧）；Broadcast 关键帧可经 options.videoAdjacentCap 放宽。
             // 截图（forceJoin）仍放宽，用户常半屏以上再截。
-            let adjacentCap: CGFloat = forceJoin ? 0.88 : 0.48
-            let skipCap: CGFloat = forceJoin ? 0.92 : 0.72
+            let adjacentCap: CGFloat = forceJoin ? 0.88 : min(0.88, max(0.40, options.videoAdjacentCap))
+            let skipCap: CGFloat = forceJoin ? 0.92 : max(0.72, adjacentCap + 0.12)
             let maxRatio = min(options.maxOverlapRatio, gap == 1 ? adjacentCap : skipCap)
             var maxTake = max(2, Int(CGFloat(nextScrollH) * maxRatio))
             // 仅「照片纹理」收紧单帧 take，让大图跨多帧补全；气泡 midCut 不收紧以免丢尾句

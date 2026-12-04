@@ -4,6 +4,7 @@
 //
 
 import SwiftUI
+import ImageIO
 import ReadSnapKit
 import ReadSnapStitch
 import ReadSnapShareSupport
@@ -18,6 +19,7 @@ struct StitchFlowView: View {
     @State private var stageTitle = String(localized: "stitch.stage.analyze")
     @State private var stageDesc = String(localized: "stitch.stage.analyzeDesc")
     @State private var errorMessage: String?
+    @State private var debugDetail: String?
     @State private var didStart = false
     @State private var didFinish = false
 
@@ -87,6 +89,13 @@ struct StitchFlowView: View {
                 .foregroundStyle(AppTheme.ink)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 28)
+            if let debugDetail {
+                Text(debugDetail)
+                    .font(AppTheme.sans(12))
+                    .foregroundStyle(AppTheme.inkMuted)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 28)
+            }
             Button(action: onClose) {
                 Text("detail.done")
                     .font(AppTheme.sans(15))
@@ -152,8 +161,34 @@ struct StitchFlowView: View {
 
             var frames: [CGImage] = []
             let fromVideo = job.usesScreenRecording
+            let isBroadcastFrames = job.frameDirectoryURL != nil
+            var loadedKeyframeCount = 0
 
-            if fromVideo {
+            if let frameDir = job.frameDirectoryURL {
+                stageTitle = String(localized: "stitch.stage.video")
+                let urls = try BroadcastInbox.frameURLs(inSessionDirectory: frameDir)
+                stageDesc = "关键帧 \(urls.count) 张 · 高质量拼接"
+                guard urls.count >= 2 else {
+                    debugDetail = "关键帧仅 \(urls.count) 张，无法拼接"
+                    throw StitchError.tooFewImages
+                }
+                var loaded: [CGImage] = []
+                for (idx, url) in urls.enumerated() {
+                    guard let cg = Self.loadCGImage(at: url) else { continue }
+                    loaded.append(cg)
+                    let p = Double(idx + 1) / Double(max(urls.count, 1))
+                    progress = p * 0.40
+                }
+                loadedKeyframeCount = loaded.count
+                guard loaded.count >= 2 else {
+                    debugDetail = "关键帧文件损坏或无法解码"
+                    throw StitchError.tooFewImages
+                }
+                // ≤48 全用（保重叠）；更多再按时序抽到 48，对齐相册视频量级
+                frames = Self.subsampleFrames(loaded, maxCount: 48)
+                stageDesc = "已载入 \(loaded.count) 帧 · 选用 \(frames.count) 帧对齐"
+                debugDetail = "关键帧诊断：载入\(loaded.count)→选用\(frames.count) · \(frames[0].width)×\(frames[0].height)"
+            } else if fromVideo {
                 stageTitle = String(localized: "stitch.stage.video")
                 stageDesc = String(localized: "stitch.stage.videoDesc")
                 guard !job.videoURLs.isEmpty else {
@@ -177,38 +212,64 @@ struct StitchFlowView: View {
                 }
             }
 
-            guard frames.count >= 2 || (fromVideo && frames.count >= 1) else {
+            // 录屏/关键帧禁止「单帧当长图」假成功（那就是用户看到的一屏残片）
+            guard frames.count >= 2 else {
+                if fromVideo {
+                    debugDetail = "有效帧不足 2 张，请边录边滚动并多录几秒"
+                }
                 throw StitchError.tooFewImages
             }
 
-            // 单帧录屏：直接作为长图附件
-            if frames.count == 1, let only = frames.first {
-                let attachment = try materialize(
-                    only,
-                    meta: String(localized: "stitch.attach.metaVideo")
-                )
-                deliverAttachment(attachment)
-                return
+            stageTitle = String(localized: "stitch.stage.align")
+            let frameInfo = "\(frames.count)帧 · \(frames[0].width)×\(frames[0].height)"
+            stageDesc = isBroadcastFrames
+                ? "关键帧对齐中 · \(frameInfo)"
+                : String(localized: "stitch.stage.alignDesc")
+            if isBroadcastFrames, debugDetail == nil {
+                debugDetail = "关键帧诊断：\(frameInfo)"
             }
 
-            stageTitle = String(localized: "stitch.stage.align")
-            stageDesc = String(localized: "stitch.stage.alignDesc")
+            var options = StitchOptions.default
+            if isBroadcastFrames {
+                // 关键帧仍可能比相册密帧略疏
+                options.videoAdjacentCap = 0.82
+                options.maxOverlapRatio = 0.92
+            }
 
             let stitched = try await StitchEngine.stitch(
                 images: frames,
+                options: options,
                 fromVideo: fromVideo
             ) { p in
                 Task { @MainActor in
                     progress = 0.45 + p * 0.55
                     if p > 0.7 {
                         stageTitle = String(localized: "stitch.stage.render")
-                        stageDesc = String(localized: "stitch.stage.renderDesc")
+                        stageDesc = isBroadcastFrames
+                            ? "渲染长图 · \(frameInfo)"
+                            : String(localized: "stitch.stage.renderDesc")
                     }
                 }
             }
 
-            let meta: String
+            // 几乎没变高 = 没接上滚动，禁止再交出「一屏」当成功
             if fromVideo {
+                let firstH = frames[0].height
+                let minGrow = max(120, firstH / 4)
+                if stitched.image.height < firstH + minGrow {
+                    let src = isBroadcastFrames
+                        ? "关键帧载入\(loadedKeyframeCount)选用\(frames.count)"
+                        : "视频抽帧\(frames.count)"
+                    debugDetail =
+                        "\(src)，但位移匹配失败（出图 \(stitched.image.height)px ≈ 单帧 \(firstH)px）。请放慢滚动，停顿后再继续也可以。"
+                    throw StitchError.unreliableMatch
+                }
+            }
+
+            let meta: String
+            if isBroadcastFrames {
+                meta = "实时录屏·关键帧\(loadedKeyframeCount)"
+            } else if fromVideo {
                 meta = String(localized: "stitch.attach.metaVideo")
             } else {
                 meta = String(localized: "stitch.attach.metaShots \(job.images.count)")
@@ -219,6 +280,9 @@ struct StitchFlowView: View {
         } catch {
             if let stitchError = error as? StitchError, stitchError == .unreliableMatch {
                 errorMessage = String(localized: "stitch.failedUnreliable")
+                if debugDetail == nil {
+                    debugDetail = "拼接未拉长画面。请删除 App 重装后重录，并确认出现「关键帧 N 张」。"
+                }
             } else {
                 errorMessage = error.localizedDescription
             }
@@ -238,6 +302,24 @@ struct StitchFlowView: View {
         let path = try ImageStore.savePNG(cg)
         let ui = UIImage(cgImage: cg)
         return StitchAttachment(image: ui, path: path, meta: meta)
+    }
+
+    private static func loadCGImage(at url: URL) -> CGImage? {
+        guard let src = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
+        return CGImageSourceCreateImageAtIndex(src, 0, nil)
+    }
+
+    /// 按时序均匀抽到上限，保留首尾（对齐 VideoFrameExtractor 的密度策略）
+    private static func subsampleFrames(_ frames: [CGImage], maxCount: Int) -> [CGImage] {
+        guard frames.count > maxCount, maxCount >= 2 else { return frames }
+        var indices: [Int] = []
+        let last = frames.count - 1
+        for i in 0..<maxCount {
+            let idx = i == maxCount - 1 ? last : Int((Double(i) / Double(maxCount - 1)) * Double(last))
+            if indices.last != idx { indices.append(idx) }
+        }
+        if indices.last != last { indices.append(last) }
+        return indices.map { frames[$0] }
     }
 }
 

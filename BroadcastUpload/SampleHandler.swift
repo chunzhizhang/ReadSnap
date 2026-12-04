@@ -13,7 +13,6 @@ final class SampleHandler: RPBroadcastSampleHandler {
     private var frameIndex = 0
 
     override func broadcastStarted(withSetupInfo setupInfo: [String: NSObject]?) {
-        // 配额：试用/高级无限；免费版每日 3 次，用尽则结束并提示升级
         guard LicenseGate.canUseScreenRec, LicenseGate.consumeScreenRecQuota() else {
             let err = NSError(
                 domain: "chunzhi-zhang.ReadSnap.BroadcastUpload",
@@ -29,6 +28,9 @@ final class SampleHandler: RPBroadcastSampleHandler {
             finishBroadcastWithError(err)
             return
         }
+        BroadcastInbox.clearPendingMarker()
+        BroadcastInbox.clearLastError()
+        BroadcastInbox.purgeObsoleteArtifacts()
         session = LiveStitchSession()
         frameIndex = 0
     }
@@ -39,7 +41,6 @@ final class SampleHandler: RPBroadcastSampleHandler {
     override func processSampleBuffer(_ sampleBuffer: CMSampleBuffer, with sampleBufferType: RPSampleBufferType) {
         guard sampleBufferType == .video, let session else { return }
         frameIndex += 1
-        // 先粗跳帧，再交给 session 做去重/降频
         if frameIndex % 2 != 0 { return }
 
         guard let cg = makeCGImage(from: sampleBuffer) else { return }
@@ -55,11 +56,9 @@ final class SampleHandler: RPBroadcastSampleHandler {
             let image = try session.finish()
             _ = try BroadcastInbox.publishPNG(image)
         } catch {
-            // 结束时失败不抛给系统（用户已停录）；主 App 读 lastError 提示
             let defaults = AppGroup.sharedDefaults
             defaults.set(error.localizedDescription, forKey: BroadcastInbox.lastErrorKey)
             defaults.synchronize()
-            // 仍通知主 App，便于弹出失败提示而不是干等
             CFNotificationCenterPostNotification(
                 CFNotificationCenterGetDarwinNotifyCenter(),
                 CFNotificationName(rawValue: BroadcastInbox.darwinNotificationName),
@@ -80,6 +79,13 @@ final class SampleHandler: RPBroadcastSampleHandler {
             image = image.oriented(forExifOrientation: Int32(orientation.rawValue))
         }
 
+        // oriented 后 origin 可能非 0，先归零再取整，避免裁出错位条带
+        let e0 = image.extent
+        if e0.origin != .zero {
+            image = image.transformed(
+                by: CGAffineTransform(translationX: -e0.origin.x, y: -e0.origin.y)
+            )
+        }
         let extent = image.extent.integral
         guard extent.width > 2, extent.height > 2 else { return nil }
         return ciContext.createCGImage(image, from: extent)
@@ -92,7 +98,6 @@ final class SampleHandler: RPBroadcastSampleHandler {
             attachmentModeOut: nil
         ) as? NSNumber
         else { return nil }
-        // ReplayKit 给的是 CGImagePropertyOrientation raw value
         return CGImagePropertyOrientation(rawValue: attachment.uint32Value)
     }
 }
