@@ -41,19 +41,21 @@ enum NoteExporter {
         var htmlSections: [String] = []
 
         for note in notes {
-            var imageRelative: String?
-            var imageData: Data?
-            if let path = note.primaryImagePath,
-               let image = ImageStore.load(relativePath: path),
-               let data = image.jpegData(compressionQuality: 0.92) {
+            var imageRelatives: [String] = []
+            var imageJPEGs: [Data] = []
+            for path in note.allImagePaths {
+                guard let image = ImageStore.load(relativePath: path),
+                      let data = image.jpegData(compressionQuality: 0.92)
+                else { continue }
                 imageIndex += 1
                 let name = String(format: "shot-%03d.jpg", imageIndex)
-                imageRelative = "images/\(name)"
-                imageData = data
-                entries.append((path: "\(rootName)/\(imageRelative!)", data: data))
+                let relative = "images/\(name)"
+                imageRelatives.append(relative)
+                imageJPEGs.append(data)
+                entries.append((path: "\(rootName)/\(relative)", data: data))
             }
-            mdParts.append(markdownBlock(for: note, imageRelativePath: imageRelative))
-            htmlSections.append(htmlBlock(for: note, imageJPEG: imageData))
+            mdParts.append(markdownBlock(for: note, imageRelativePaths: imageRelatives))
+            htmlSections.append(htmlBlock(for: note, imageJPEGs: imageJPEGs))
         }
 
         let markdown = mdParts.joined(separator: "\n\n---\n\n") + "\n"
@@ -75,7 +77,7 @@ enum NoteExporter {
         return [htmlURL, zipURL]
     }
 
-    private static func markdownBlock(for note: Note, imageRelativePath: String?) -> String {
+    private static func markdownBlock(for note: Note, imageRelativePaths: [String]) -> String {
         let title = note.title?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
             ?? note.displayTitle.nilIfEmpty
             ?? String(localized: "未命名")
@@ -94,14 +96,17 @@ enum NoteExporter {
         }
         lines.append("")
         lines.append("## \(String(localized: "原文/截图"))")
-        // 与详情页一致：先截图，再 OCR 文字
-        if let imageRelativePath {
-            lines.append("![\(shotLabel)](./\(imageRelativePath))")
+        // 与详情页一致：先全部截图，再 OCR 文字
+        for (idx, imageRelativePath) in imageRelativePaths.enumerated() {
+            let alt = imageRelativePaths.count > 1
+                ? "\(shotLabel) \(idx + 1)"
+                : shotLabel
+            lines.append("![\(alt)](./\(imageRelativePath))")
             lines.append("")
         }
         if let text = note.sourceText?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty {
             lines.append(text)
-        } else if imageRelativePath == nil {
+        } else if imageRelativePaths.isEmpty {
             lines.append(String(localized: "（无文字）"))
         }
         lines.append("")
@@ -118,7 +123,7 @@ enum NoteExporter {
         return lines.joined(separator: "\n")
     }
 
-    private static func htmlBlock(for note: Note, imageJPEG: Data?) -> String {
+    private static func htmlBlock(for note: Note, imageJPEGs: [Data]) -> String {
         let title = (note.title?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
             ?? note.displayTitle.nilIfEmpty
             ?? String(localized: "未命名")).htmlEscaped
@@ -138,14 +143,17 @@ enum NoteExporter {
         }
         body += "<p class=\"meta\">\(meta.htmlEscaped)</p>\n"
         body += "<h2>\(String(localized: "原文/截图").htmlEscaped)</h2>\n"
-        // 与详情页一致：先截图，再 OCR 文字
-        if let imageJPEG {
+        // 与详情页一致：先全部截图，再 OCR 文字
+        for (idx, imageJPEG) in imageJPEGs.enumerated() {
             let b64 = imageJPEG.base64EncodedString()
-            body += "<img class=\"shot\" alt=\"\(shotLabel.htmlEscaped)\" src=\"data:image/jpeg;base64,\(b64)\">\n"
+            let alt = imageJPEGs.count > 1
+                ? "\(shotLabel) \(idx + 1)"
+                : shotLabel
+            body += "<img class=\"shot\" alt=\"\(alt.htmlEscaped)\" src=\"data:image/jpeg;base64,\(b64)\">\n"
         }
         if let text = note.sourceText?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty {
             body += "<p class=\"body\">\(text.htmlEscaped.replacingOccurrences(of: "\n", with: "<br>"))</p>\n"
-        } else if imageJPEG == nil {
+        } else if imageJPEGs.isEmpty {
             body += "<p class=\"muted\">\(String(localized: "（无文字）").htmlEscaped)</p>\n"
         }
         body += "<h2>\(String(localized: "我的想法").htmlEscaped)</h2>\n"
@@ -281,8 +289,9 @@ enum NoteExporter {
         h += 8
         h += 16 // meta
         h += 14
-        if note.isScreenshot, let path = note.primaryImagePath, let img = ImageStore.load(relativePath: path) {
-            // 按内容宽度等比完整显示，不裁切；顺序与详情页一致：图在前
+        // 按内容宽度等比完整显示全部图片，不裁切；顺序与详情页一致：图在前
+        for path in note.allImagePaths {
+            guard let img = ImageStore.load(relativePath: path) else { continue }
             let ratio = img.size.height / max(img.size.width, 1)
             h += contentWidth * ratio + 12
         }
@@ -325,7 +334,8 @@ enum NoteExporter {
             color: UIColor(red: 0x88 / 255, green: 0x87 / 255, blue: 0x80 / 255, alpha: 1)
         ) + 10
 
-        if note.isScreenshot, let path = note.primaryImagePath, let img = ImageStore.load(relativePath: path) {
+        for path in note.allImagePaths {
+            guard let img = ImageStore.load(relativePath: path) else { continue }
             let ratio = img.size.height / max(img.size.width, 1)
             let drawH = width * ratio
             let rect = CGRect(x: x, y: y, width: width, height: drawH)

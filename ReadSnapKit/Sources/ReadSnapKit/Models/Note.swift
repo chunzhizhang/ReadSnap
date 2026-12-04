@@ -108,6 +108,14 @@ public final class Note {
         return images.first ?? imagePath
     }
 
+    /// 全部图片附件（优先 `images`；遗留单图走 `imagePath`）
+    public var allImagePaths: [String] {
+        guard isBoundToContext else { return [] }
+        if !images.isEmpty { return images }
+        if let imagePath, !imagePath.isEmpty { return [imagePath] }
+        return []
+    }
+
     /// 无有效标题/OCR 的纯截图
     public var isPureImage: Bool {
         guard isScreenshot else { return false }
