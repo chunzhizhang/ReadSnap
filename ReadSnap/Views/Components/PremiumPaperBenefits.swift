@@ -14,6 +14,7 @@ enum PremiumPaperCopy {
         let tag: String?
     }
 
+    /// 与原型付费墙一致：录屏 / 批量导出 / 无限笔记（家庭共享放 CTA 下方）
     static var benefits: [Benefit] {[
         Benefit(
             id: "screenRec",
@@ -22,21 +23,15 @@ enum PremiumPaperCopy {
             tag: String(localized: "license.feature.screenRec.tag")
         ),
         Benefit(
-            id: "notes",
-            title: String(localized: "license.feature.unlimited.title"),
-            subtitle: String(localized: "license.feature.unlimited.sub"),
-            tag: nil
-        ),
-        Benefit(
             id: "export",
             title: String(localized: "license.feature.export.title"),
             subtitle: String(localized: "license.feature.export.sub"),
-            tag: String(localized: "license.feature.export.tag")
+            tag: nil
         ),
         Benefit(
-            id: "family",
-            title: String(localized: "license.status.family"),
-            subtitle: String(localized: "license.feature.family.sub"),
+            id: "notes",
+            title: String(localized: "license.feature.unlimited.title"),
+            subtitle: String(localized: "license.feature.unlimited.sub"),
             tag: nil
         ),
     ]}
@@ -147,15 +142,12 @@ struct PremiumBenefitRow: View {
                         .foregroundStyle(Color(hex: 0x2A2823))
                     if let tag = benefit.tag {
                         Text(tag)
-                            .font(AppTheme.serif(11, weight: .medium))
-                            .tracking(1.6)
-                            .foregroundStyle(AppTheme.premiumGold)
-                            .padding(.horizontal, 7)
-                            .padding(.vertical, 2)
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 4, style: .continuous)
-                                    .stroke(Color(hex: 0xE0D3B4), lineWidth: 1)
-                            )
+                            .font(AppTheme.sans(9, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 1)
+                            .background(Color(hex: 0xB44A3C))
+                            .clipShape(RoundedRectangle(cornerRadius: 3, style: .continuous))
                     }
                 }
                 .padding(.top, 4)

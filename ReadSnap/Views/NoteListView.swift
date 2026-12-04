@@ -129,7 +129,7 @@ struct NoteListView: View {
                     license: license,
                     onClose: { showPaywall = false }
                 )
-                .presentationDetents([.large, .medium])
+                .presentationDetents([.height(500), .medium])
                 .presentationDragIndicator(.visible)
                 .presentationBackground(AppTheme.premiumPaper)
             }
