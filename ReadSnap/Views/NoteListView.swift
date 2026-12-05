@@ -25,6 +25,7 @@ struct NoteListView: View {
     @State private var showExport = false
     @State private var showTimeRange = false
     @State private var showPaywall = false
+    @State private var paywallHeight: CGFloat = 390
     @State private var showLicenseStatus = false
     @State private var showMoreApps = false
     @State private var paywallReason: PaywallReason?
@@ -127,9 +128,10 @@ struct NoteListView: View {
                 PaywallSheet(
                     reason: paywallReason,
                     license: license,
-                    onClose: { showPaywall = false }
+                    onClose: { showPaywall = false },
+                    fittedHeight: $paywallHeight
                 )
-                .presentationDetents([.height(500), .medium])
+                .presentationDetents([.height(paywallHeight)])
                 .presentationDragIndicator(.visible)
                 .presentationBackground(AppTheme.premiumPaper)
             }

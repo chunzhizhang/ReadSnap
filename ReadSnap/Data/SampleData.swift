@@ -40,7 +40,7 @@ enum SampleData {
             title: content.title,
             sourceText: content.sourceText,
             thoughts: thoughts,
-            tags: ["教程"],
+            tags: [String(localized: "教程")],
             source: "",
             isTutorial: true
         )
