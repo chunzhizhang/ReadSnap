@@ -143,16 +143,13 @@ struct StitchFlowView: View {
                 stageTitle = String(localized: "stitch.stage.render")
                 stageDesc = String(localized: "compose.broadcast.importing")
                 progress = 0.2
+                let meta = String(localized: "stitch.attach.metaVideo")
                 let attachment = try await Task.detached(priority: .userInitiated) {
                     let path = try ImageStore.promoteFile(from: url)
                     guard let image = ImageStore.load(relativePath: path) else {
                         throw StitchError.invalidImage
                     }
-                    return StitchAttachment(
-                        image: image,
-                        path: path,
-                        meta: String(localized: "stitch.attach.metaVideo")
-                    )
+                    return StitchAttachment(image: image, path: path, meta: meta)
                 }.value
                 progress = 1
                 deliverAttachment(attachment)

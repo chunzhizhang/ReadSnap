@@ -36,22 +36,22 @@ struct StitchJob: Identifiable, Equatable {
     static func == (lhs: StitchJob, rhs: StitchJob) -> Bool { lhs.id == rhs.id }
 }
 
-/// 拼接完成后回到编辑页的长图附件
-struct StitchAttachment: Identifiable, Equatable {
+/// 拼接完成后回到编辑页的长图附件（纯数据，允许在后台 Task 中构造）
+nonisolated struct StitchAttachment: Identifiable, Equatable, @unchecked Sendable {
     let id: UUID
     let image: UIImage
     /// ImageStore 相对路径（已落盘）
     let path: String
     let meta: String
 
-    init(id: UUID = UUID(), image: UIImage, path: String, meta: String) {
+    nonisolated init(id: UUID = UUID(), image: UIImage, path: String, meta: String) {
         self.id = id
         self.image = image
         self.path = path
         self.meta = meta
     }
 
-    static func == (lhs: StitchAttachment, rhs: StitchAttachment) -> Bool { lhs.id == rhs.id }
+    nonisolated static func == (lhs: StitchAttachment, rhs: StitchAttachment) -> Bool { lhs.id == rhs.id }
 }
 
 struct ComposeMediaItem: Identifiable {
