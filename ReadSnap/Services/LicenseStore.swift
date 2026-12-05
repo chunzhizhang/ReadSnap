@@ -48,10 +48,10 @@ final class LicenseStore {
 
     var canBatchExport: Bool { LicenseGate.canBatchExport }
 
-    /// 录屏转长图是否还可使用（试用期内不限；结束后看每日额度，高级版同样限额）
+    /// 录屏转长图是否还可使用（试用 / 高级版不限；免费版看每日额度）
     var canUseScreenRec: Bool { LicenseGate.canUseScreenRec }
 
-    /// 今日剩余录屏次数；试用期内为 Int.max
+    /// 今日剩余录屏次数；试用 / 高级版为 Int.max
     var remainingScreenRecQuota: Int { LicenseGate.remainingScreenRecQuota }
 
     @discardableResult

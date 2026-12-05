@@ -14,17 +14,17 @@ final class SampleHandler: RPBroadcastSampleHandler {
 
     override func broadcastStarted(withSetupInfo setupInfo: [String: NSObject]?) {
         guard LicenseGate.canUseScreenRec, LicenseGate.consumeScreenRecQuota() else {
+            // 仅免费版会走到这里；试用 / 高级版不限次
             let err = NSError(
                 domain: "chunzhi-zhang.ReadSnap.BroadcastUpload",
                 code: 402,
                 userInfo: [
                     NSLocalizedDescriptionKey: String(
                         localized: "broadcast.error.quotaExhausted",
-                        defaultValue: "今日 3 次录屏转长图额度已用完（实时与导入共用），请明天再试。"
+                        defaultValue: "今日 3 次免费录屏额度已用完。升级高级版不限次边录边拼、导入视频。"
                     )
                 ]
             )
-            // 额度用尽：只记错误提示，不再引导「升级不限次」（试用结束后高级版同样每日 3 次）
             let defaults = AppGroup.sharedDefaults
             defaults.set(
                 err.localizedDescription,
