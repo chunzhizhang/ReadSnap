@@ -2,10 +2,10 @@ import CoreGraphics
 import Foundation
 import QuartzCore
 
-/// Broadcast 扩展用的流式拼接会话（低内存：只保留画布 + 上一帧）
+/// 流式滚动拼接会话（低内存：只保留画布 + 上一帧）
 ///
 /// 用法：密来的视频帧先 `shouldKeep` 去重/降频，再 `ingest`；结束时 `finish()`。
-/// 相册「添加视频」仍走主 App `StitchEngine`，与本路径分离。
+/// Broadcast 边录边拼与相册导入「聊天」场景共用；正文笔记仍走 `StitchEngine` 相位核。
 public final class LiveStitchSession: @unchecked Sendable {
     public struct Options: Sendable {
         public var maxWidth: Int

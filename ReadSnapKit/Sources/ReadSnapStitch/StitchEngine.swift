@@ -40,20 +40,14 @@ public enum StitchEngine {
         progress?(0.12)
 
         if fromVideo {
-            // 双核：正文→相位（ed97945 提速+修漏段）；聊天→保留 72bb 滚动重叠（列 MAD 质量不可用）
+            // 双核：正文→相位；聊天→LiveStitch（慢滚/气泡假峰下旧 chatScroll 易整段重复）
             let scene = classifyVideoScrollScene(frames: frames, chrome: chrome)
-            let coreName = scene == .chat ? "chatScroll" : "phase"
+            let coreName = scene == .chat ? "chatLive" : "phase"
             fputs("videoScene=\(scene.rawValue) core=\(coreName)\n", stderr)
             let combined: CGImage
             switch scene {
             case .chat:
-                combined = try stitchScrollContent(
-                    frames,
-                    chrome: chrome,
-                    options: options,
-                    forceJoin: false,
-                    progress: progress
-                )
+                combined = try stitchVideoChatLive(frames, progress: progress)
             case .textBody:
                 combined = try stitchVideoPhaseCore(frames, chrome: chrome, progress: progress)
             }
@@ -155,10 +149,35 @@ public enum StitchEngine {
         }
 
         let scale = CGFloat(frames[0].height) / CGFloat(h)
+        // 与 Live 一致：检测不得小于回退比例（微信输入栏漏进滚动区会假峰重复）
+        let floorTop = Int(CGFloat(frames[0].height) * options.topCropRatio)
+        let floorBottom = Int(CGFloat(frames[0].height) * options.bottomCropRatio)
         return Chrome(
-            top: max(1, Int((CGFloat(topSmall) * scale).rounded())),
-            bottom: max(1, Int((CGFloat(bottomSmall) * scale).rounded()))
+            top: max(floorTop, max(1, Int((CGFloat(topSmall) * scale).rounded()))),
+            bottom: max(floorBottom, max(1, Int((CGFloat(bottomSmall) * scale).rounded())))
         )
+    }
+
+    /// 相册导入聊天：离线喂帧进 LiveStitch（Broadcast 同核，顶底裁切更稳）
+    private static func stitchVideoChatLive(
+        _ frames: [CGImage],
+        progress: (@Sendable (Double) -> Void)?
+    ) throws -> CGImage {
+        let opts = LiveStitchSession.Options(
+            maxWidth: min(frames[0].width, 1080),
+            topCropRatio: 0.11,
+            bottomCropRatio: 0.12,
+            dedupThreshold: 0.014,
+            minInterval: 0,
+            maxScrollHeight: 20_000
+        )
+        let session = LiveStitchSession(options: opts)
+        let n = max(frames.count, 1)
+        for (i, frame) in frames.enumerated() {
+            session.ingest(frame, now: CFTimeInterval(i))
+            progress?(0.15 + 0.8 * Double(i + 1) / Double(n))
+        }
+        return try session.finish()
     }
 
     private static func percentile(_ values: [Float], _ p: Float) -> Float {
